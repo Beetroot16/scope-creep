@@ -3,6 +3,11 @@
 Usage: .venv/bin/python server.py [--public]
 Opens the game at http://127.0.0.1:8765. With --public it also prints a
 temporary public link (needs cloudflared) that works while this is running.
+
+Every call is saved in private/calls as a .json (what was said, the meter and
+offer after each turn, timings, result, coaching note) and a .wav of both sides.
+private/ is never committed. Calls are not saved with --public, because those
+players have not agreed to be recorded; add --save to save them anyway.
 """
 import io
 import json
@@ -43,6 +48,9 @@ MIN_SPEECH_MS = 250       # ignore clicks and coughs
 MAX_TURN_S = 28           # the speech API accepts at most 30 seconds
 IDLE_LIMIT_S = 45         # end the call if nobody speaks
 VOICES = ThreadPoolExecutor(8)
+SAVE = "--public" not in sys.argv or "--save" in sys.argv
+RECORDING_NOTICE = (b'<p style="font-size:15px;text-align:center;margin-top:12px">This call is recorded (voice and text) '
+                    b'so the team can improve the game. Your speech is processed by Sarvam AI.</p>')
 
 
 def wav_bytes(pcm, rate):
@@ -72,6 +80,39 @@ def speech_detector():
         return int(detector.is_speech_detected())
 
     return speech
+
+
+class Recording:
+    """One call on disk. Written after every turn, so a dropped call is still kept."""
+
+    def __init__(self, scenario, carry):
+        folder = ROOT / "private" / "calls"
+        folder.mkdir(parents=True, exist_ok=True)
+        self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{os.getpid()}_{threading.get_ident() % 10000}.json"
+        self.audio = bytearray()
+        self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "carry": list(carry),
+                     "turns": [], "result": None, "debrief": None}
+
+    def _at(self):
+        return round(len(self.audio) / 2 / VOICE_RATE, 2)
+
+    def add(self, game, turn, audio, heard=None, pcm=None, delay=None):
+        entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay,
+                 "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
+                 "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over}
+        if pcm:                                   # the player's side, from 16 to 24 kHz
+            mic = np.frombuffer(pcm, np.int16).astype(np.float32)
+            points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
+            self.audio += np.interp(points, np.arange(len(mic)), mic).astype(np.int16).tobytes()
+            entry["reply_at_s"] = self._at()
+        for part in audio:
+            self.audio += part + bytes(int(0.3 * VOICE_RATE) * 2)
+        self.data["turns"].append(entry)
+        self.write()
+
+    def write(self):
+        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1))
+        self.path.with_suffix(".wav").write_bytes(wav_bytes(bytes(self.audio), VOICE_RATE))
 
 
 class WebMic:
@@ -108,6 +149,7 @@ class Call:
     def __init__(self, client, ws, scenario, carry):
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
         self.game = Game(client, scenario, carry)
+        self.recording = Recording(scenario, carry) if SAVE else None
 
     def send(self, **message):
         self.ws.send(json.dumps(message, ensure_ascii=False))
@@ -144,9 +186,12 @@ class Call:
         turn, said = reply.text, reply.mood
         self.game.apply(reply.heard, turn, said)
         self.send(t="heard", text=reply.heard)
-        self.play(turn, reply.audio[0].result())
+        audio, delay = reply.audio[0].result(), round(time.perf_counter() - stopped_at, 2)
+        if self.recording:
+            self.recording.add(self.game, turn, audio, reply.heard, pcm, delay)
+        self.play(turn, audio)
         print(f"    {reply.heard!r} -> {turn['lines'][0]['say']!r} "
-              f"[{time.perf_counter() - stopped_at:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
+              f"[{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
         return self.game.over is None
 
     def run(self):
@@ -160,6 +205,8 @@ class Call:
             opening = game.opening()
             audio = self.say(opening)
             self.send(t="start", game=game.state())
+            if self.recording:
+                self.recording.add(game, opening, audio)
             self.play(opening, audio)
             began = time.monotonic()
             timer.start()
@@ -175,7 +222,12 @@ class Call:
         result = game.result(reason, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)
-        self.send(t="debrief", debrief=game.debrief(result))
+        debrief = game.debrief(result)
+        if self.recording:
+            self.recording.data.update(result=result, debrief=debrief)
+            self.recording.write()
+            print(f"    saved: {self.recording.path}", flush=True)
+        self.send(t="debrief", debrief=debrief)
 
 
 class Server:
@@ -188,6 +240,8 @@ class Server:
             return None
         if path == "/":
             body, kind, status = (ROOT / "web" / "index.html").read_bytes(), "text/html; charset=utf-8", HTTPStatus.OK
+            if SAVE:
+                body = body.replace(b"<!--RECORDING-->", RECORDING_NOTICE)
         elif path == "/api/scenarios":
             body, kind, status = json.dumps(scenarios.public()).encode(), "application/json", HTTPStatus.OK
         else:
@@ -265,6 +319,7 @@ def main():
         threading.Thread(target=web.serve_forever, daemon=True).start()
         try:
             print(f"Scope Creep is running: http://127.0.0.1:{PORT}", flush=True)
+            print("Calls are saved in private/calls." if SAVE else "Calls are not saved (public link). Add --save to save them.", flush=True)
             if "--public" in sys.argv:
                 tunnel, address = open_tunnel()
                 print(f"Public link: {address}", flush=True)
