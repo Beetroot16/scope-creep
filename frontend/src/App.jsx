@@ -7,12 +7,13 @@ import Home from "./screens/Home.jsx";
 import Brief from "./screens/Brief.jsx";
 import Call from "./screens/Call.jsx";
 import Result from "./screens/Result.jsx";
+import About from "./screens/About.jsx";
 
 export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState("home");        // home, brief, call, result
+  const [screen, setScreen] = useState(() => window.location.hash === "#about" ? "about" : "home");   // home, about, brief, call, result
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
@@ -21,7 +22,7 @@ export default function App() {
   useEffect(() => {
     loadCalls()
       .then(data => { setScenarios(data.scenarios); setRecording(data.recording); })
-      .catch(() => setNotice("Could not load the calls. Check that the game server is running, then reload."));
+      .catch(() => setNotice("The game server is not online right now, so calls cannot be played from this page. You can still read what the game is."));
   }, []);
 
   function save(id, change) {
@@ -66,10 +67,17 @@ export default function App() {
     setScreen("home");
   }
 
+  // The about page has its own address (#about), so it can be shared directly.
+  useEffect(() => {
+    const wanted = screen === "about" ? "#about" : "";
+    if (window.location.hash !== wanted) window.history.replaceState(null, "", window.location.pathname + wanted);
+  }, [screen]);
+
   // The page colour follows the screen, and during a call it follows the meter.
   useEffect(() => {
     const colours = {
       home: ["var(--blue)", "var(--cream)"],
+      about: ["var(--cream)", "var(--ink)"],
       brief: ["var(--gold)", "var(--ink)"],
       call: [moodColour(call.game?.meter ?? 60), "var(--ink)"],
       result: result?.won ? ["var(--gold)", "var(--ink)"] : ["var(--rani)", "var(--cream)"],
@@ -80,6 +88,7 @@ export default function App() {
 
   useEffect(() => window.scrollTo(0, 0), [screen]);
 
+  if (screen === "about") return <About onBack={home} />;
   if (screen === "brief") return <Brief scenario={scenario} recording={recording} onPickUp={pickUp} onBack={home} />;
   if (screen === "call") return <Call scenario={scenario} call={call} onHangUp={home} />;
   if (screen === "result") {
@@ -87,5 +96,5 @@ export default function App() {
     return <Result scenario={scenario} result={result} coach={coach} next={next}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
   }
-  return <Home scenarios={scenarios} progress={progress} notice={notice} onPick={open} />;
+  return <Home scenarios={scenarios} progress={progress} notice={notice} onPick={open} onAbout={() => setScreen("about")} />;
 }

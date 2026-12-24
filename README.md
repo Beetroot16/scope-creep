@@ -1,8 +1,56 @@
 # Scope Creep
 
-A voice game for practising the calls you dread. An AI character phones you (a product manager who wants a month of work in 2 days, a salesman whose price is "already discounted", a bua pushing money into your hand) and you talk your way out, out loud, in Hinglish.
+**A voice game for practising the calls you dread.** An AI character phones you, you answer out loud in Hinglish, and you try to get your way without wrecking the relationship.
 
-Built for the Sarvam Year-End Hackathon 2026, Learn a New Skill track. The full plan is in [docs/PRD.md](docs/PRD.md).
+Built for the Sarvam Year-End Hackathon 2026, Learn a New Skill track.
+
+- Play or read about it: https://scope-creep-three.vercel.app (the explainer is at [/#about](https://scope-creep-three.vercel.app/#about))
+- Full product requirements: [docs/PRD.md](docs/PRD.md)
+- Known bugs and what is next: [TODO.md](TODO.md)
+
+## What it does
+
+Most people know what they should have said about ten minutes after the call ends. You cannot rehearse a hard conversation on the real manager, parent or shopkeeper, because the first attempt is the one that counts. Scope Creep lets you have that conversation first, aloud, with a character who pushes back the way the real person would.
+
+**How one call works**
+
+1. **Pick a call.** The home screen is a call log: who is calling and what they want.
+2. **Read the brief.** Two sentences on the situation, and the baseline you must beat. You always know it before you pick up.
+3. **Pick up and talk.** The character speaks first. You reply by voice. They guilt-trip, stall and bargain.
+4. **Get your result.** Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time.
+
+**The rules**
+
+- **One meter.** Every character has a patience meter from 100 to 0, and the whole screen changes colour with it. Rudeness and vague excuses drain it. Concrete reasons, respect and smart trade-offs refill it. At zero they hang up and you lose.
+- **One baseline.** A number or a yes: 30 days from a manager who wants it in 2, Rs 26,000 for a guitar listed at Rs 32,000, a yes from both parents.
+- **Giving in is losing.** Agree to a number on the wrong side of the baseline and the call ends there.
+- **Beating the baseline is bonus.** Every extra day, or every rupee less, adds points.
+- **Levels remember.** In the Office pack each caller knows what you promised the last one, and uses it against you.
+
+**The calls**
+
+| Who calls | What you have to do |
+|---|---|
+| Mehta, your product manager | He promised a client a new dashboard in 2 days. Get at least 30 |
+| Vikram, the founder | He heard your number and wants it in a week. Hold the line |
+| Mrs. Kapoor, the client | Six "small changes", same deadline, no extra money. Leave with two or fewer |
+| Pandey ji, IT | "Ticket raise karo." Get admin access on this call |
+| Rohit, guitar store sales | The price is "already discounted". Get it for Rs 26,000 or less |
+| Priya, insurance telecaller | Keep her on the line for 2 minutes without her catching on |
+| Bua ji and Mummy | Refuse the Rs 500 note so warmly that Bua ji gives up happy. Take it and you lose |
+| Papa and Mummy | Your friends booked Goa for New Year. Get a yes from both |
+
+**Why it is a skill.** This is not only about saying no. It is about getting what you need from a difficult conversation while the other person stays on your side: giving a reason instead of a complaint, offering a trade, knowing when to hold and when to move.
+
+**Built on Sarvam**
+
+- **Saaras** (`saaras:v4`) hears the player: real-time speech to text in code-mixed Hindi and English.
+- **Sarvam 105B** (`sarvam-105b`, `sarvam-105b-conversations`) plays every character, tracks the negotiation, and writes the coaching note.
+- **Bulbul** (`bulbul:v4-flash`) speaks, with a different voice for each character.
+
+The model plays the character and reports what happened in each turn. The game server owns the meter, the baseline, the result and the score, so the model cannot hand out a win.
+
+**Where it stands.** An early build. Voice calls, scoring, level memory and the coaching note work today. Next: talking over the character to interrupt, playing with a friend against one character, and sending a friend your score to beat.
 
 ## Layout
 
@@ -65,10 +113,6 @@ One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
 | `frontend/src/screens/` | Home, Brief, Call and Result screens |
 | `frontend/src/progress.js` | Scores and level memory, kept in the browser |
-
-Sarvam products used: `saaras:v4` (speech to text, real-time), `sarvam-105b` (characters and game state), `sarvam-105b-conversations` (coaching note), `bulbul:v4-flash` (voices).
-
-The model plays the character and reports what happened in each turn. The server owns the meter, the baseline, the result and the score.
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are not saved with `--public` unless you add `--save`; the page then tells players the call is recorded.
 
