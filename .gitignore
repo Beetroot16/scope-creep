@@ -3,3 +3,8 @@
 __pycache__/
 .DS_Store
 private/
+node_modules/
+dist/
+.vercel/
+frontend/.env
+frontend/.env.local

@@ -1,8 +1,18 @@
-"""Scope Creep: the game server.
+"""Scope Creep: the game server (backend).
 
-Usage: .venv/bin/python server.py [--public]
-Opens the game at http://127.0.0.1:8765. With --public it also prints a
-temporary public link (needs cloudflared) that works while this is running.
+Usage: ../.venv/bin/python server.py [--public]
+Serves the game API at http://127.0.0.1:8765:
+  GET /api/scenarios   the list of calls, and whether calls are recorded
+  GET /health          "ok"
+  WS  /call            one voice call
+
+The React frontend lives in ../frontend and is hosted separately. If it has
+been built (../frontend/dist exists), this server also serves it, so one link
+is enough for local play and for --public, which prints a temporary public
+link (needs cloudflared) that works while this is running.
+
+ALLOWED_ORIGINS is a comma-separated list of sites allowed to use this server
+from a browser, for example https://scope-creep.vercel.app. Default: any.
 
 Every call is saved in private/calls as a .json (what was said, the meter and
 offer after each turn, timings, result, coaching note) and a .wav of both sides.
@@ -37,6 +47,10 @@ import turns
 from game import Game
 
 ROOT = Path(__file__).resolve().parent
+DIST = ROOT.parent / "frontend" / "dist"
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+              ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
 PORT = int(os.environ.get("PORT", 8765))
 MAX_LIVE = int(os.environ.get("MAX_LIVE_CALLS", 3))      # calls at the same time
 MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # per run, so a shared link cannot use up the credits
@@ -49,9 +63,6 @@ MAX_TURN_S = 28           # the speech API accepts at most 30 seconds
 IDLE_LIMIT_S = 45         # end the call if nobody speaks
 VOICES = ThreadPoolExecutor(8)
 SAVE = "--public" not in sys.argv or "--save" in sys.argv
-RECORDING_NOTICE = (b'<p style="font-size:15px;text-align:center;margin-top:12px">This call is recorded (voice and text) '
-                    b'so the team can improve the game. Your speech is processed by Sarvam AI.</p>')
-
 
 def wav_bytes(pcm, rate):
     buffer = io.BytesIO()
@@ -234,21 +245,40 @@ class Server:
     def __init__(self, client):
         self.client, self.live, self.calls = client, threading.Semaphore(MAX_LIVE), 0
 
+    def allowed(self, origin):
+        return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
+
     def page(self, connection, request):
-        path = request.path.split("?")[0]
+        """Answer ordinary web requests. Returning None lets the WebSocket call through."""
+        path, origin = request.path.split("?")[0], request.headers.get("Origin")
         if path == "/call":
-            return None
-        if path == "/":
-            body, kind, status = (ROOT / "web" / "index.html").read_bytes(), "text/html; charset=utf-8", HTTPStatus.OK
-            if SAVE:
-                body = body.replace(b"<!--RECORDING-->", RECORDING_NOTICE)
+            if self.allowed(origin):
+                return None
+            body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
         elif path == "/api/scenarios":
-            body, kind, status = json.dumps(scenarios.public()).encode(), "application/json", HTTPStatus.OK
+            body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE}).encode()
+            kind, status = "application/json", HTTPStatus.OK
+        elif path == "/health":
+            body, kind, status = b"ok", "text/plain", HTTPStatus.OK
         else:
-            body, kind, status = b"Not found", "text/plain", HTTPStatus.NOT_FOUND
+            body, kind, status = self.frontend_file(path)
         headers = Headers([("Content-Type", kind), ("Content-Length", str(len(body))),
                            ("Cache-Control", "no-store"), ("Connection", "close")])
+        if origin and self.allowed(origin):
+            headers["Access-Control-Allow-Origin"] = origin if ALLOWED_ORIGINS else "*"
+            headers["Vary"] = "Origin"
         return Response(status.value, status.phrase, headers, body)
+
+    def frontend_file(self, path):
+        """A file from the built frontend, when there is one."""
+        if not DIST.is_dir():
+            if path == "/":
+                return b"Scope Creep game server. The frontend is hosted separately.", "text/plain", HTTPStatus.OK
+            return b"Not found", "text/plain", HTTPStatus.NOT_FOUND
+        file = (DIST / path.lstrip("/")).resolve()
+        if path == "/" or not file.is_file() or DIST.resolve() not in file.parents:
+            file = DIST / "index.html"
+        return file.read_bytes(), FILE_TYPES.get(file.suffix, "application/octet-stream"), HTTPStatus.OK
 
     def end(self, ws, why):
         try:

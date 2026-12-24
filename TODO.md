@@ -29,7 +29,8 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] More than one call at the same time.
 
 ## To do
-- [ ] Hosting that stays up without a laptop (PRD 10). The current link is a temporary tunnel and changes on every restart.
+- [ ] Hosting (PRD 10). Frontend goes on Vercel (root directory `frontend`, set `VITE_BACKEND_URL`). The backend cannot run on Vercel because calls are long WebSocket connections; pick a host for it (Render, Railway, Fly.io or a VM) and set `ALLOWED_ORIGINS`. Until then the link is a temporary tunnel that changes on every restart.
+- [ ] The React call, brief and result screens have only been built, not played. Play one full call in the browser after the split.
 - [ ] Measure credits per call (PRD success measures). Not measured yet.
 - [ ] Interrupt the character by talking over it (PRD 11).
 - [ ] Challenge a friend: share link carries the scenario and score to beat (PRD 12). The share button currently sends only text and the home link.
@@ -37,7 +38,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] Remaining Everyday calls: leave approval, train seat.
 - [ ] Caught pack, after the team decides which scenarios stay (PRD 14 and section 16).
 - [ ] New visual direction (PRD 8). The current look is a first pass.
-- [ ] A small script to summarise private/calls: wins and losses per scenario, meter path per turn, reply delays.
+- [ ] A small script to summarise backend/private/calls: wins and losses per scenario, meter path per turn, reply delays.
 - [ ] Ask the organisers whether the turn-taking code from before 25 December is allowed.
 
 ## Working
