@@ -1,0 +1,5 @@
+sarvamai>=0.1.52
+websockets>=17
+python-dotenv
+numpy
+sherpa-onnx
