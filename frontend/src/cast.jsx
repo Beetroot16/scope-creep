@@ -36,108 +36,165 @@ export function tones(name) {
 }
 
 export const CAST = {
-  /* Mehta, product manager: a stressed gumdrop in a tie. */
+  /* Mehta, product manager: a samosa, permanently in hot oil. Crimped down one side, sweating, still in a tie. */
   pm: {
-    w: 360, screen: "blue", colours: ["#ff7a2e", "#bf3207", "#ffd6b0"],
-    shape: "M0 1300V470C0 380 26 300 44 170C58 60 100 8 180 8S302 60 316 170C334 300 360 380 360 470V1300Z",
-    face: { x: 180, y: 172, gap: 50, rx: 36, ry: 42, mouth: 264, m: 30 },
+    food: "Samosa", w: 380, screen: "blue", colours: ["#f2a43c", "#b55f16", "#ffe3a6"],
+    shape: "M0 1300V600C0 540 10 470 30 400C60 290 120 170 150 96C164 44 220 44 232 96" + "q49 20 22 65".repeat(6) + "C380 520 380 550 380 580V1300Z",
+    face: { x: 188, y: 286, gap: 46, rx: 31, ry: 37, mouth: 372, m: 30 },
+    inside: () => <>
+      <Ink w={5} colour="#8f4a12" d="M254 161l-20 6M276 226l-20 6M298 291l-20 6M320 356l-20 6M342 421l-20 6M364 486l-20 6" />
+      <g fill="#c9771f" opacity=".55"><circle cx="160" cy="176" r="9" /><circle cx="84" cy="430" r="12" /><circle cx="262" cy="452" r="8" /><circle cx="70" cy="560" r="8" /><circle cx="300" cy="600" r="11" /></g>
+    </>,
     extras: () => <>
-      <Ink w={6} d="M132 24q40-14 82 2M118 44q56-22 118 0" />
-      <path className="sweat" d="M300 96c12 20 20 30 20 42a20 20 0 0 1-40 0c0-12 8-22 20-42z" fill="#8fd0ff" stroke={INK} strokeWidth="5" />
-      <path d="M118 392l62 40 62-40 14 34-76 44-76-44z" fill={CREAM} />
-      <path d="M180 430l26 34-18 150-8 14-8-14-18-150z" fill="#2a22e8" />
+      <Ink w={9} colour="#fff" opacity=".65" d="M146 150L118 224" />
+      <path className="sweat" d="M326 150c12 20 20 30 20 42a20 20 0 0 1-40 0c0-12 8-22 20-42z" fill="#8fd0ff" stroke={INK} strokeWidth="5" />
+      <Part w={6} fill={CREAM} d="M126 446l62 40 62-40 14 34-76 44-76-44z" />
+      <Part w={6} fill="#2a22e8" d="M188 484l26 34-18 150-8 14-8-14-18-150z" />
+      <Part w={6} fill="#4caf3a" d="M292 528c18-14 44-6 46 14s-18 30-38 26s-24-28-8-40z" />
     </>,
   },
-  /* Vikram, the founder: a tall capsule with a quiff and a hoodie. */
+  /* Vikram, the founder: half an avocado. Good for you, he says. Thick skin, big seed, permanent smirk. */
   founder: {
-    w: 300, screen: "gold", colours: ["#8f6bff", "#3d1bbf", "#e4dbff"],
-    shape: "M0 1300V190C0 84 60 40 150 40S300 84 300 190V1300Z" + oval(186, 52, 78, 36, -16),
-    face: { x: 150, y: 190, gap: 56, rx: 33, ry: 38, mouth: 278, m: 30 },
+    food: "Avocado", w: 380, screen: "gold", colours: ["#d3e56c", "#93b83a", "#f6fac4"],
+    shape: "M0 1300V520C0 400 40 330 70 250C90 190 84 130 100 90C116 44 150 20 190 20S264 44 280 90C296 130 290 190 310 250C340 330 380 400 380 520V1300Z",
+    face: { x: 190, y: 204, gap: 48, rx: 31, ry: 36, mouth: 288, m: 27 },
     calm: { mouth: "smirk", cock: true },
-    extras: () => <>
-      <Ink w={7} d="M60 398q90 54 180 0" />
-      <Ink w={6} d="M118 420v96M182 420v116" />
-      <g fill={CREAM}><rect x="111" y="512" width="14" height="26" rx="5" /><rect x="175" y="532" width="14" height="26" rx="5" /></g>
+    inside: () => <>
+      {/* the skin: the same outline, drawn thick and cut off at the edge */}
+      <path d="M0 1300V520C0 400 40 330 70 250C90 190 84 130 100 90C116 44 150 20 190 20S264 44 280 90C296 130 290 190 310 250C340 330 380 400 380 520V1300Z" fill="none" stroke="#3f7d2c" strokeWidth="48" strokeLinejoin="round" />
+      <circle cx="190" cy="486" r="116" fill="#eef5a8" opacity=".8" />
+      <circle cx="190" cy="486" r="98" fill="#8a5a2e" stroke={INK} strokeWidth="9" />
+      <Ink w={9} colour="#fff" opacity=".45" d="M134 452q14-36 48-44" />
+      <Ink w={8} colour="#fff" opacity=".7" d="M124 124q6-30 28-46" />
     </>,
+    extras: () => <Part w={7} fill="#6b4423" d="M176 26c-2-18 30-18 28 0z" />,
   },
-  /* Mrs. Kapoor, the client: a wide dome with a bun, a bindi and pearls. */
+  /* Mrs. Kapoor, the client: a cupcake. Three tiers of pink frosting, a cherry on top, pearls on the wrapper. */
   client: {
-    w: 440, screen: "mint", colours: ["#f0387a", "#a00840", "#ffc6da"],
-    shape: "M0 1300V350C0 190 90 112 220 112S440 190 440 350V1300Z" + oval(220, 88, 62, 62),
-    face: { x: 220, y: 274, gap: 74, rx: 38, ry: 44, mouth: 362, m: 34, lash: true },
-    extras: f => <>
-      <Bindi x={220} y={204} r={11} colour="#7a0530" />
-      <Cheeks x={220} y={330} gap={150} colour="#ffd0df" />
-      <g fill={CREAM} stroke={INK} strokeWidth="3">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => <circle key={i} cx={220 + i * 32} cy={470 - i * i * 3.2} r="12" />)}</g>
+    food: "Cupcake", w: 440, screen: "mint", colours: ["#ff5c98", "#c21e63", "#ffd3e2"],
+    shape: "M34 1300V392C6 384 0 350 0 330C0 290 28 268 60 262C44 232 60 196 104 186C100 150 136 118 180 122C190 96 250 96 260 122C304 118 340 150 336 186C380 196 396 232 380 262C412 268 440 290 440 330C440 350 434 384 406 392V1300Z",
+    face: { x: 220, y: 238, gap: 72, rx: 37, ry: 42, mouth: 324, m: 32, lash: true },
+    inside: () => <>
+      <path d={"M-6 398" + "q28 34 56.5 0".repeat(8) + "V1300H-6Z"} fill="#ffc94d" stroke={INK} strokeWidth="8" strokeLinejoin="round" />
+      <Ink w={6} colour="#d1941a" d="M70 446l14 860M130 452l10 860M190 454l4 860M250 454l-4 860M310 452l-10 860M370 446l-14 860" />
+      <Ink w={6} colour="#c21e63" d="M58 270q26 18 50 20M382 270q-26 18-50 20" />
+      <Ink w={9} colour="#ffe45c" d="M150 138l10 8M40 326l12 6M352 220l8-10" />
+      <Ink w={9} colour="#7ee0ff" d="M288 136l-10 8M84 222l8 10M398 322l-12 8" />
+      <Ink w={9} colour="#fff" d="M120 364l12-6M318 362l12 6" />
+    </>,
+    extras: () => <>
+      <circle cx="220" cy="68" r="36" fill="#d1102f" stroke={INK} strokeWidth="9" />
+      <Ink w={6} d="M224 34q10-24 34-26" /><Ink w={7} colour="#fff" opacity=".8" d="M200 58q6-12 18-14" />
+      <Bindi x={220} y={156} r={10} colour="#7a0530" />
+      <Cheeks x={220} y={298} gap={138} colour="#ffd0df" />
+      <g fill={CREAM} stroke={INK} strokeWidth="4">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => <circle key={i} cx={220 + i * 32} cy={476 - i * i * 3.2} r="12" />)}</g>
     </>,
   },
-  /* Pandey ji, IT: a slow, wide mound with a walrus moustache and an ID card. */
+  /* Pandey ji, IT: a jalebi. Sweet, sticky, and he sends you round in circles. Half-shut eyes, a walrus moustache, an ID card. */
   it: {
-    w: 460, screen: "lilac", colours: ["#16a39a", "#065a60", "#b9f1e8"],
-    shape: "M0 1300V430C0 200 96 64 230 64S460 200 460 430V1300Z",
-    face: { x: 230, y: 256, gap: 70, rx: 35, ry: 35, mouth: 352, m: 30, lid: 0.42, moustache: "walrus" },
+    food: "Jalebi", w: 520, screen: "lilac", colours: ["#ff8a1f", "#cf4a08", "#ffd58a"], line: 9,
+    // A stack of coils, one every 340 down, each piped a little unevenly; then the gaps between the loops, cut right through.
+    shape: "M90 1500" + "a140 140 0 0 1 -62 -108a140 140 0 0 1 0 -124a140 140 0 0 1 62 -108".repeat(4) + "a140 140 0 0 1 108 -62a140 140 0 0 1 124 0a140 140 0 0 1 108 62" + "a140 140 0 0 1 62 108a140 140 0 0 1 0 124a140 140 0 0 1 -62 108".repeat(4) + "Z"
+      + [0, 340, 680].map(d => `M326 ${450 + d}a155 155 0 0 0 61 -229a15 15 0 0 0 -25 17a125 125 0 0 1 -49 185a15 15 0 0 0 13 27zM106 ${324 + d}a155 155 0 0 0 154 141a15 15 0 0 0 0 -30a125 125 0 0 1 -125 -114a15 15 0 0 0 -29 3zM334 ${512 + d}a215 215 0 0 0 138 -239a14 14 0 0 0 -28 5a187 187 0 0 1 -120 208a14 14 0 0 0 10 26zM52 ${366 + d}a215 215 0 0 0 189 158a14 14 0 0 0 3 -28a187 187 0 0 1 -165 -138a14 14 0 0 0 -27 8zM74 ${202 + d}a215 215 0 0 0 -28 89a14 14 0 0 0 28 3a187 187 0 0 1 24 -78a14 14 0 0 0 -24 -14z`).join("")
+      + "M338 176a155 155 0 0 0 -224 81a15 15 0 0 0 29 10a125 125 0 0 1 179 -65a15 15 0 0 0 16 -26zM446 202a215 215 0 0 0 -318 -61a14 14 0 0 0 17 22a187 187 0 0 1 277 53a14 14 0 0 0 24 -14z",
+    face: { x: 260, y: 296, gap: 66, rx: 34, ry: 34, mouth: 378, m: 30, lid: 0.42, moustache: "walrus" },
     calm: { mouth: "none", tilt: 0, arch: 2, lift: 10 },
+    inside: () => <>
+      {[680, 340, 0].map(d => <g key={d} transform={`translate(0 ${d})`}>
+        <Ink w={6} colour="#cf4a08" d={d ? "M370 224A140 140 0 1 1 150 224M430 203A201 201 0 1 1 90 203" : "M400 310A140 140 0 1 1 400 309M461 310A201 201 0 1 1 461 309"} />
+        <Ink w={9} d="M426 488A243 243 0 0 1 94 488" />
+      </g>)}
+      <Ink w={11} colour="#fff" opacity=".8" d="M46 219A233 233 0 0 1 137 112M101 246A171 171 0 0 1 137 191" /><circle cx="169" cy="96" r="6" fill="#fff" opacity=".8" />
+    </>,
     extras: () => <>
-      <Ink w={6} d="M176 84q54-16 108 0" />
-      <Ink w={6} d="M120 440l110 120 110-120" />
-      <rect x="186" y="552" width="88" height="112" rx="12" fill={CREAM} stroke={INK} strokeWidth="6" />
-      <circle cx="230" cy="592" r="16" fill="#16a39a" /><Ink w={5} d="M206 632h48M214 648h32" />
+      <Ink w={6} d="M104 488l156 128 156-128" />
+      <rect x="216" y="610" width="88" height="112" rx="12" fill={CREAM} stroke={INK} strokeWidth="6" />
+      <circle cx="260" cy="650" r="16" fill="#ff8a1f" /><Ink w={5} d="M236 690h48M244 706h32" />
     </>,
   },
-  /* Rohit, sales: a cone with a headset and a grin that never drops. */
+  /* Rohit, sales: a softy cone. A mango swirl on a waffle cone, a headset and a grin that never melts. */
   rep: {
-    w: 400, screen: "rani", colours: ["#ffbf1f", "#cc6d00", "#fff3c4"],
-    shape: "M0 1300V540C0 450 40 390 70 310L128 118C146 54 170 16 200 16S254 54 272 118L330 310C360 390 400 450 400 540V1300Z",
-    face: { x: 200, y: 252, gap: 45, rx: 32, ry: 38, mouth: 340, m: 38 },
+    food: "Softy", w: 400, screen: "rani", colours: ["#ffd257", "#e0941a", "#fff6cf"],
+    shape: "M200 1300L52 470V436C20 430 6 400 10 366C14 326 40 300 76 290C56 262 62 220 96 196C114 182 126 176 140 172C122 140 134 100 166 82C186 70 196 50 190 24C230 30 258 60 262 100C276 110 284 140 262 172C276 176 290 184 306 196C340 220 346 262 326 290C362 300 388 326 392 366C396 400 380 430 348 436V470Z",
+    face: { x: 200, y: 262, gap: 48, rx: 32, ry: 37, mouth: 344, m: 36 },
     calm: { mouth: "grin" },
+    inside: () => <>
+      <path d="M0 438H400V1300H0Z" fill="#dc9a4e" />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => <Ink key={i} w={5} colour="#a8641f" d={`M${-180 + i * 70} 478l420 420M${580 - i * 70} 478l-420 420`} />)}
+      <path d="M0 438H400V480H0Z" fill="#ecb672" /><Ink w={7} d="M30 480H370M30 438H370" />
+      <Ink w={6} colour="#e0941a" d="M70 298q22 14 40 14M330 298q-22 14-40 14M152 178q48 14 96 0" />
+      <Ink w={8} colour="#fff" opacity=".75" d="M196 46q12 8 20 22M90 232q4-14 14-22" />
+    </>,
     extras: () => <>
-      <Ink w={11} d="M104 262C96 90 304 90 296 262" />
-      <rect x="78" y="232" width="34" height="74" rx="15" fill={INK} /><rect x="288" y="232" width="34" height="74" rx="15" fill={INK} />
-      <Ink w={7} d="M94 300c-6 66 30 92 70 86" /><circle cx="170" cy="386" r="12" fill={INK} />
+      <Ink w={11} d="M62 250C62 110 338 110 338 250" />
+      <rect x="40" y="226" width="34" height="76" rx="15" fill={INK} /><rect x="326" y="226" width="34" height="76" rx="15" fill={INK} />
+      <Ink w={7} d="M56 296c-6 62 26 86 62 82" /><circle cx="124" cy="378" r="12" fill={INK} />
     </>,
   },
-  /* Priya, telecaller: an egg with a ponytail, lashes and a headset. */
+  /* Priya, telecaller: an ice lolly. Cool, sweet, already has one bite taken out of her, still on script. */
   agent: {
-    w: 400, screen: "ink", colours: ["#7cc6ff", "#2462cf", "#e6f5ff"],
-    shape: "M10 1300V256C10 106 80 20 180 20S350 106 350 256V1300Z" + oval(352, 190, 40, 96, 14),
-    face: { x: 180, y: 196, gap: 56, rx: 34, ry: 40, mouth: 286, m: 28, lash: true },
+    food: "Ice lolly", w: 360, screen: "ink", colours: ["#6cc4ff", "#2a78d8", "#e6f6ff"],
+    shape: "M146 1300V770H60C36 770 20 754 20 730V140C20 66 76 24 160 24H238A40 40 0 0 0 284 66A44 44 0 0 0 340 118V730C340 754 324 770 300 770H214V1300Z",
+    face: { x: 180, y: 252, gap: 56, rx: 34, ry: 40, mouth: 342, m: 28, lash: true },
+    inside: () => <>
+      <path d={"M370 -10V152" + "q-47 36 -95 0".repeat(4) + "V-10Z"} fill="#ff7fae" stroke={INK} strokeWidth="8" strokeLinejoin="round" />
+      <path d="M130 772H230V1310H130Z" fill="#f0d9a8" /><Ink w={7} d="M146 772H214" />
+      <Ink w={11} colour="#fff" opacity=".6" d="M52 206v92" /><circle cx="52" cy="324" r="6" fill="#fff" opacity=".6" />
+    </>,
     extras: () => <>
-      <Cheeks x={180} y={250} gap={112} colour="#ff9db8" rx={18} ry={11} />
-      <Ink w={10} d="M30 214C26 40 334 40 330 214" />
-      <rect x="6" y="184" width="32" height="70" rx="14" fill={INK} />
-      <Ink w={7} d="M22 250c-4 62 34 86 82 78" /><circle cx="110" cy="328" r="12" fill={INK} />
+      <Cheeks x={180} y={308} gap={112} colour="#ff9db8" rx={18} ry={11} />
+      <Ink w={10} d="M34 216C34 72 326 72 326 216" />
+      <rect x="8" y="186" width="32" height="70" rx="14" fill={INK} /><circle cx="326" cy="218" r="11" fill={INK} />
+      <Ink w={7} d="M24 252c-4 62 34 86 82 78" /><circle cx="112" cy="330" r="12" fill={INK} />
     </>,
   },
-  /* Bua ji: big hair, big bindi, big earrings, bigger opinions. */
+  /* Bua ji: cotton candy, buddhi ke baal. A huge pink cloud on a paper cone. Too sweet, and there is always more of it. */
   bua: {
-    w: 460, screen: "sky", colours: ["#c64be0", "#6d1298", "#f5d2ff"],
-    shape: "M0 1300V360C0 220 100 130 230 130S460 220 460 360V1300Z" + oval(118, 138, 70, 70) + oval(230, 96, 80, 80) + oval(342, 138, 70, 70),
-    face: { x: 230, y: 286, gap: 76, rx: 40, ry: 46, mouth: 378, m: 40, lash: true },
+    food: "Cotton candy", w: 480, screen: "sky", colours: ["#ff7ac8", "#c23f9e", "#ffdcf1"],
+    shape: "M240 1300L150 640A75 75 0 0 1 70 560A80 80 0 0 1 48 430A85 85 0 0 1 60 290A85 85 0 0 1 120 170A76 76 0 0 1 210 84A58 58 0 0 1 300 76A68 68 0 0 1 384 150A86 86 0 0 1 432 280A90 90 0 0 1 436 430A88 88 0 0 1 400 570A66 66 0 0 1 330 640Z",
+    face: { x: 240, y: 312, gap: 76, rx: 40, ry: 46, mouth: 404, m: 40, lash: true },
     calm: { mouth: "grin" },
+    inside: () => <>
+      <path d="M150 650L240 1300L330 650Z" fill={CREAM} />
+      <Ink w={11} colour="#e8115b" d="M166 716l140 64M184 820l100 46M202 924l64 30" />
+      <Ink w={7} colour="#e04fae" d="M84 236q18-30 48-28M354 196q30 8 42 34M70 520q-8-32 14-54M398 536q24-18 24-48M212 136q30-18 62-4M150 588q30 22 62 14M330 590q-28 20-60 10" />
+    </>,
     extras: () => <>
-      <Bindi x={230} y={212} r={14} />
-      <Cheeks x={230} y={346} gap={158} colour="#ffb3d1" />
-      <g className="dangle"><circle cx="20" cy="372" r="18" fill="#ffb400" stroke={INK} strokeWidth="5" /><circle cx="440" cy="372" r="18" fill="#ffb400" stroke={INK} strokeWidth="5" /></g>
-      <circle cx="262" cy="336" r="8" fill="none" stroke="#ffb400" strokeWidth="5" />
+      <Bindi x={240} y={234} r={14} />
+      <Cheeks x={240} y={374} gap={160} colour="#ffe1f2" />
+      <g className="dangle"><circle cx="26" cy="418" r="18" fill="#ffb400" stroke={INK} strokeWidth="5" /><circle cx="454" cy="418" r="18" fill="#ffb400" stroke={INK} strokeWidth="5" /></g>
+      <circle cx="272" cy="364" r="8" fill="none" stroke="#ffb400" strokeWidth="5" />
     </>,
   },
-  /* Mummy: says nothing, raises one eyebrow. */
+  /* Mummy: a kairi, a raw green mango. Khatti. Says nothing, raises one eyebrow. */
   mummy: {
-    w: 370, screen: "tang", colours: ["#3cb86a", "#126e38", "#cbf5d8"],
-    shape: "M20 1300V210C20 80 70 28 195 28S370 80 370 210V1300Z" + oval(40, 150, 40, 50),
-    face: { x: 196, y: 186, gap: 58, rx: 34, ry: 38, mouth: 270, m: 26 },
+    food: "Kairi", w: 380, screen: "tang", colours: ["#7cc044", "#3c8726", "#dbf4a0"],
+    shape: "M8 1300V380C8 200 40 84 130 52C166 40 196 44 214 58C240 48 268 56 292 78C350 128 372 230 372 400V1300Z",
+    face: { x: 192, y: 202, gap: 58, rx: 34, ry: 38, mouth: 286, m: 26 },
     calm: { mouth: "flat", cock: true, tilt: 4, arch: 2, lift: 8 },
-    inside: () => <path d="M-20 300L420 560V700L-20 430Z" fill="#ffe08a" opacity=".5" />,
-    extras: () => <Bindi x={196} y={122} r={9} />,
+    inside: () => <>
+      <ellipse cx="360" cy="500" rx="120" ry="200" fill="#f3d44c" opacity=".22" />
+      <g fill="#e6f7b4" opacity=".9"><circle cx="60" cy="300" r="5" /><circle cx="86" cy="372" r="4" /><circle cx="44" cy="420" r="5" /><circle cx="322" cy="300" r="5" /><circle cx="300" cy="380" r="4" /><circle cx="338" cy="232" r="4" /><circle cx="120" cy="450" r="5" /><circle cx="250" cy="470" r="4" /><circle cx="280" cy="120" r="4" /></g>
+      <Ink w={10} colour="#fff" opacity=".7" d="M58 178q12-44 50-66" />
+    </>,
+    extras: () => <>
+      <Part w={7} fill="#2f8f3a" d="M224 36C256 6 320 6 350 32C320 62 260 64 224 36Z" /><Ink w={4} d="M234 36q54-12 106-4" />
+      <Part w={6} fill="#6b4423" d="M204 60c-2-18 2-34 8-46l16 6c-6 12-8 26-6 42z" />
+      <Bindi x={192} y={130} r={9} />
+    </>,
   },
-  /* Papa: a block with square glasses, a moustache and the news on in the background. */
+  /* Papa: a coconut. Hard and hairy on the outside, soft on the inside, and you only find that out after a crack. */
   papa: {
-    w: 400, screen: "tang", colours: ["#3d49dc", "#141a80", "#c3c9ff"],
-    shape: "M0 1300V110Q0 24 84 24H316Q400 24 400 110V1300Z",
-    face: { x: 200, y: 190, gap: 66, rx: 34, ry: 34, mouth: 304, m: 28, moustache: "neat", glasses: true, brow: 13 },
+    food: "Coconut", w: 400, screen: "sky", colours: ["#9b6539", "#5b3315", "#dcab7e"],
+    shape: "M0 1300V300C0 124 70 40 200 40S400 124 400 300V1300Z",
+    face: { x: 200, y: 204, gap: 66, rx: 34, ry: 34, mouth: 318, m: 28, moustache: "neat", glasses: true, brow: 13 },
     calm: { mouth: "flat", tilt: 8, arch: 0, lift: 14 },
-    inside: () => <path d="M-10 0H410V118C330 62 210 66 126 96C84 110 36 112 -10 136Z" fill={INK} />,
-    extras: () => null,
+    inside: () => <>
+      <Ink w={5} colour="#5b3315" opacity=".85" d="M40 236q-6 30 0 60M72 146q-14 22-18 48M330 190q16 20 22 46M364 290q6 30 0 62M122 96q-16 10-26 26M60 388q-4 40 2 80M342 410q6 40 0 80M150 440q-4 30 2 60M252 452q4 30-2 60M96 520q-4 30 2 60M300 540q4 30-2 60" />
+      <Part w={7} fill="#fffaf0" d="M256 20L280 84L306 72L320 124L350 114L360 168L440 164V20Z" />
+      <Ink w={5} d="M320 124l-14 14 10 8" />
+    </>,
+    extras: () => <Part w={7} fill="#7a4a22" d="M162 54l-8-36 26 22 8-34 14 34 26-24-6 40q-30-8-60-2z" />,
   },
   /* Kulkarni ma'am, maths professor: a tall slab with a tight bun, glasses low on the nose and a red pen. */
   teacher: {
