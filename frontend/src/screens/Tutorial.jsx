@@ -57,28 +57,28 @@ const TURNS = [{ said: SAID.good, before: 58, after: 74, reply: SAID.deal, from:
  */
 const STEPS = [
   { id: "pick", screen: "home", tap: ".hero", scroll: "start", hold: 0.7,
-    cues: [{ clip: "pick", line: "Pick a call.", target: ".hero" }] },
-  { id: "goal", screen: "call", hold: 1.6,
-    cues: [{ clip: "goal", line: "First, you see your goal.", target: ".intro .mission", set: { phase: "briefing", caption: "", heard: "", meter: 70, offer: 15, seconds: 0, mic: false, mouth: false } }] },
+    cues: [{ clip: "pick", line: "First, pick a call.", target: ".hero" }] },
+  { id: "goal", screen: "call", hold: 1.0,
+    cues: [{ clip: "goal", line: "You see your goal before it starts.", target: ".intro .mission", set: { phase: "briefing", caption: "", heard: "", meter: 70, offer: 15, seconds: 0, mic: false, mouth: false } }] },
   { id: "caller", screen: "call", hold: 0.5,
     cues: [{ clip: "caller", line: "The caller speaks first.", target: ".stage", set: { phase: "connecting" } },
            { clip: "open", target: ".bubble", set: { phase: "talking", caption: SAID.open, mouth: true, seconds: 2 }, then: { mouth: false } }] },
   { id: "turn", screen: "call", hold: 0.9,
-    cues: [{ clip: "turn", line: "Green means your turn. Talk out loud.", target: ".dock", set: { phase: "listening", mic: true, seconds: 7 } }] },
+    cues: [{ clip: "turn", line: "When it turns green, it’s your turn. Talk out loud.", target: ".dock", set: { phase: "listening", mic: true, seconds: 7 } }] },
   { id: "dont", screen: "call", badge: "dont", hold: 0.9,
-    cues: [{ clip: "dont", line: "Don’t complain.", target: ".dock", set: { phase: "listening", mic: false } },
+    cues: [{ clip: "dont", line: "Don’t just complain.", target: ".dock", set: { phase: "listening", mic: false } },
            { clip: "bad", target: ".heard", set: { mic: true, heard: SAID.bad, seconds: 9 }, then: { mic: false, phase: "thinking" } },
            { clip: "hold", target: ".bubble", set: { phase: "talking", caption: SAID.hold, mouth: true, meter: 58, seconds: 12 }, then: { mouth: false } },
-           { clip: "drops", line: "His mood drops. The price stays.", target: ".meter" }] },
+           { clip: "drops", line: "His mood drops, and the price stays.", target: ".meter" }] },
   { id: "do", screen: "call", badge: "do", hold: 0.9,
-    cues: [{ clip: "do", line: "Give a reason.", target: ".dock", set: { phase: "listening", mic: false, heard: "", seconds: 15 } },
+    cues: [{ clip: "do", line: "Give him a reason.", target: ".dock", set: { phase: "listening", mic: false, heard: "", seconds: 15 } },
            { clip: "good", target: ".heard", set: { mic: true, heard: SAID.good, seconds: 17 }, then: { mic: false, phase: "thinking" } },
            { clip: "deal", target: ".bubble", set: { phase: "talking", caption: SAID.deal, mouth: true, meter: 74, offer: 10, seconds: 20 }, then: { mouth: false } },
-           { clip: "falls", line: "The price comes down. You win.", target: ".goal" }] },
-  { id: "coach", screen: "result", scroll: "start", hold: 1.6,
-    cues: [{ clip: "coach", line: "Then a coach gives you a better line.", target: ".coach" }] },
+           { clip: "falls", line: "The price comes down. You win!", target: ".goal" }] },
+  { id: "coach", screen: "result", scroll: "start", hold: 1.0,
+    cues: [{ clip: "coach", line: "After the call, a coach gives you a better line.", target: ".coach" }] },
   { id: "yours", screen: "home", tap: ".hero", scroll: "start", hold: 0.6, last: true,
-    cues: [{ clip: "yours", line: "Your turn. Raju is calling.", target: ".hero" }] },
+    cues: [{ clip: "yours", line: "Now it’s your turn. Raju is calling!", target: ".hero" }] },
 ];
 
 /*
@@ -95,7 +95,7 @@ const STEPS = [
       events.push({ at: t, clip: cue.clip });
       t += LENGTHS[cue.clip] || 2;
       if (cue.then) events.push({ at: t, set: cue.then });
-      t += 0.3;
+      t += 0.1;      // each recording ends with a breath of its own
     });
     const first = step.cues[0];
     step.start = { state: { ...state, ...first.set }, line: first.line, target: first.target };      // how the step looks as it opens
@@ -144,8 +144,15 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
   function hush() {
     const s = sound.current;
     s.n++;
-    try { s.playing?.stop(); } catch { /* it had ended */ }
+    const was = s.playing;
     s.playing = null;
+    if (!was) return;
+    try {      // fade it out, so that stopping mid-word does not click
+      const now = was.context.currentTime;
+      was.level.gain.setValueAtTime(was.level.gain.value, now);
+      was.level.gain.linearRampToValueAtTime(0, now + 0.06);
+      was.stop(now + 0.07);
+    } catch { /* it had ended */ }
   }
 
   /** Play a recording from where this step's clock says it should be by now. Without sound the line is only shown. */
@@ -158,10 +165,16 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
     s.ready[name].then(buffer => {
       const late = clock.current.elapsed - clock.current.from;
       if (!buffer || mine !== s.n || live.current.paused || late >= buffer.duration - 0.05) return;
-      const source = out.createBufferSource();
+      const source = out.createBufferSource(), level = out.createGain();
       source.buffer = buffer;
-      source.connect(out.destination);
-      source.start(0, Math.max(0, late));
+      source.level = level;
+      source.connect(level).connect(out.destination);
+      if (late < 0.25) source.start();      // on time, give or take: play it whole, from its own soft start
+      else {                                 // picked up after a pause: come in part-way, softly
+        level.gain.setValueAtTime(0, out.currentTime);
+        level.gain.linearRampToValueAtTime(1, out.currentTime + 0.05);
+        source.start(0, late);
+      }
       s.playing = source;
     });
   }
