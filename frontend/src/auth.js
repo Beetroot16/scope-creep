@@ -29,6 +29,9 @@ export async function whoAmI() {
 /** The player's own calls, newest first. */
 export const myCalls = () => ask("my_calls");
 
+/** The global leaderboard, best first: [{ place, name, points, won, played, team, me }]. */
+export const leaderboard = () => ask("leaderboard");
+
 /** Everything the game showed them about one call, or null if it was not kept. */
 export const myCall = id => ask("my_call", { call_id: id });
 

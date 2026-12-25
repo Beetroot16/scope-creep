@@ -65,7 +65,7 @@ function Tile({ scenario: s, i, scenarios, progress, onPick }) {
   );
 }
 
-export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onProfile, onPick, onAbout }) {
+export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onProfile, onLeaderboard, onPick, onAbout }) {
   const [sound, setSoundOn] = useState(soundOn);
   const packs = [...new Set(scenarios.map(s => s.pack))].sort((a, b) => rank(a) - rank(b));
   const jump = pack => document.getElementById("pack-" + pack)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -100,6 +100,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
           <Arrow size={20} />
         </button>
       )}
+      {account.needed && <button className="board-link" onClick={onLeaderboard}>Leaderboard <Arrow size={20} /></button>}
       {notice && <p className="notice" role="status">{notice}</p>}
 
       {next && (

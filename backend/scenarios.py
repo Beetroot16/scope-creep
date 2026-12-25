@@ -14,7 +14,8 @@ Optional:
   fail     something the player can do that loses the call at once.
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
-  lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN").
+  lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN"),
+           and each character follows the player between Hindi and English as far as language.py says.
   endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
 
@@ -59,7 +60,7 @@ He wants the player to commit to as few days as possible. He does not know or ca
         "you": "a developer at Vikram's startup",
         "unit": "days", "open": 7, "target": 30, "limit": 50,
         "meter": "Vikram's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
-        "opening": [{"who": "founder", "say": "Hey, Vikram here. Mehta ने बताया dashboard का timeline। Honestly, मुझे ये startup speed नहीं लगी। एक हफ्ते में ship करते हैं, okay?"}],
+        "opening": [{"who": "founder", "say": "Hey, Vikram here. Mehta told me your dashboard timeline. Honestly, this is not startup speed यार। एक हफ्ते में ship करते हैं, okay?"}],
         "prompt": """Vikram is a young Indian startup founder. He speaks mostly English with some Hindi, quotes "first principles", "hustle", "we are a family", and says he built the first version of the product in one weekend. He is charming first and cold when pushed.
 He treats whatever the player promised on the earlier call as proof that it can be done faster: if they got a long deadline he calls it padding, if they gave in he pushes for even less. He wants one week.""",
         "carry_win": "The player held founder Vikram to {deal} days for the dashboard.",
@@ -283,7 +284,7 @@ Being convinced means she says, in her own way, that she is with her child and t
         "meter": "Kulkarni ma'am's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "fail": "the player offers money, a gift or any favour in exchange for marks",
         "opening": [{"who": "teacher", "say": "आओ, बैठो। चौंतीस आए हैं तुम्हारे, passing चालीस है। अब तुम ही बताओ, मैं इसमें क्या करूँ?"}],
-        "prompt": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict, fair and tired of students who appear only after results. Her lines: "poora semester kahan the", "attendance dekhi hai apni", "main marks deti nahi, tum laate ho", "rona band karo".
+        "prompt": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict, fair and tired of students who appear only after results. What she likes to say, in whichever language she is speaking: where were you the whole semester; have you seen your attendance; I do not give marks, you earn them; stop crying.
 She adds marks one or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, "Papa maar denge", "last chance" and flattery get sympathy and nothing else.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -310,7 +311,7 @@ Being convinced means she lets the player go.""",
         "you": "a first-year student standing at the popular table in the college canteen, holding a tray",
         "meter": "Tanya's interest", "meter_start": 50, "max_turns": 10, "limit_s": 240,
         "fail": "the player insults, disowns or makes fun of their own friend to impress Tanya",
-        "opening": [{"who": "queen", "say": "Umm, hi? तुम कौन? ये table reserved है, like, हमेशा के लिए। कुछ चाहिए था?"}],
+        "opening": [{"who": "queen", "say": "Umm, hi? Do I know you? This table is reserved. Like, forever. कुछ चाहिए था?"}],
         "prompt": """Tanya is the most popular second-year in college and knows it. She speaks mostly English with Hindi thrown in, says "like" and "literally", and is bored by almost everything. She tests new people: asks what the player is into, pretends not to hear, and at some point points at the player's friend sitting alone and asks if they are really with that person.
 She becomes interested in people who are not trying to impress her: a relaxed answer, a joke at their own expense, a real opinion, something they actually do, a witty comeback that is not cruel, and standing by their friend. She loses interest at flattery, begging, name-dropping, copying her way of talking, and bragging.
 Being convinced means she tells the player to sit down.""",

@@ -115,6 +115,10 @@ On your own machine the check stops mistakes, not somebody determined to get aro
 
 **Players and tokens.** Anyone with a Google account can play. A new player gets 5 tokens and each call that starts uses one; the database takes it as the call is logged. Under "My profile" players see their tokens, levels and past calls, with only what the game showed them: never cost or model usage. A player may also make up `EACH_MADE_CALLS` (5) calls and be listened to outside calls `EACH_SAID` (25) times a day.
 
+**Leaderboard.** Each player's best score on every call, added up; made-up calls do not count. Only results sent by a server whose key is in the `game_servers` table count (`Team.proof` in `backend/team.py`).
+
+**Language.** In a Hinglish call each character follows the player between Hindi and English. `backend/language.py` holds two numbers for each: how much English they speak by themselves, and how readily they switch.
+
 **Admins** play without tokens and are the only ones who can use the dashboard and see everyone's calls. In the Supabase SQL editor, with the email in lower case:
 
 ```sql

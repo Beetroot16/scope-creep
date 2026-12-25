@@ -134,6 +134,13 @@ class Team:
     def start(self, id, scenario, code, public):
         self.ask("POST", "/rest/v1/calls", json={"id": id, "scenario": scenario, "code": code, "public_link": public})
 
+    @staticmethod
+    def proof():
+        """What shows the database that a result comes from a game server, not from a player's own browser. Never sent to the page.
+        For a server with another Sarvam key, put the SHA-256 of this in the game_servers table, or its scores stay off the leaderboard."""
+        key = os.environ.get("SARVAM_API_KEY", "").strip()
+        return hashlib.sha256(("scope-creep results " + key).encode()).hexdigest() if key else None
+
     def finish(self, path):
         """Send the audio, then the call. The call goes last because it cannot change afterwards."""
         data, audio = json.loads(path.read_text()), path.with_suffix(".wav")
@@ -144,7 +151,7 @@ class Team:
             except TeamError as error:
                 if "already exists" not in str(error):      # sent by an earlier try
                     raise
-        if not self.ask("POST", "/rest/v1/rpc/finish_call", json={"call_id": path.stem, "call_data": data}).json():
+        if not self.ask("POST", "/rest/v1/rpc/finish_call", json={"call_id": path.stem, "call_data": data, "proof": self.proof()}).json():
             raise TeamError(f"{path.stem} was not started by {self.session()['email']}")
         path.with_suffix(".sent").touch()
 

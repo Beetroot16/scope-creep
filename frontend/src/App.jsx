@@ -12,8 +12,9 @@ import Result from "./screens/Result.jsx";
 import About from "./screens/About.jsx";
 import CastSheet from "./screens/CastSheet.jsx";
 import Profile from "./screens/Profile.jsx";
+import Leaderboard from "./screens/Leaderboard.jsx";
 
-const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile" };      // screens with their own address
+const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard" };      // screens with their own address
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -42,7 +43,7 @@ export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast, profile
+  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast, profile, leaderboard
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
@@ -182,13 +183,14 @@ export default function App() {
   if (screen === "about") page = <About scenarios={scenarios} onBack={home} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
   else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
+  else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
   else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} beat={beat} tokens={account.me?.tokens} onPickUp={pickUp} onBack={home} />;
   else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} />;
   else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
     page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
-  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onProfile={() => move(() => setScreen("profile"))} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
+  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onLeaderboard={() => move(() => setScreen("leaderboard"))} onProfile={() => move(() => setScreen("profile"))} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
 
   return <div className="phone" ref={phone}>{page}</div>;
 }

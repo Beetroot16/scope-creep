@@ -7,11 +7,13 @@ import json
 import re
 import threading
 
+import language
 import spoken
 from usage import Usage
 
 MODEL = "sarvam-105b"
 JUDGE = "sarvam-prism"                      # a second opinion on what just happened: see Game._judge
+REWRITER = "sarvam-105b-conversations"      # puts a line into another language, which the main model only repeats
 COACH_MODEL = "sarvam-105b-conversations"   # the main model returns empty notes for this prompt
 MAX_HISTORY = 24          # messages sent to the model; even, so the first is the player's
 HEARD = ["player_asked", "player_accepts"]      # in a number call, what the model heard the player ask for
@@ -61,7 +63,7 @@ MOOD_RULES = {
 
 # How each language is spoken and written. The code is the one Sarvam's speech models use.
 LANGUAGES = {
-    "hi-IN": ("Hinglish", "Spoken Hinglish, the way real Indians talk on the phone. Write Hindi words in Devanagari and English words in English letters."),
+    "hi-IN": ("Hinglish", language.RULE),      # how much of each: language.py, turn by turn
     "en-IN": ("English", "Spoken English only, casual and natural, the way people really talk on the phone. No Hindi or Hinglish words at all, even if the player uses them."),
     "mr-IN": ("Marathi", "Spoken Marathi, the way people in Pune and Mumbai really talk on the phone, with the English words they naturally mix in. Write Marathi words in Devanagari and English words in English letters. Never switch to Hindi, even if the player does."),
     "ta-IN": ("Tamil", "Spoken Tamil, the way people in Chennai really talk on the phone, colloquial and not bookish, with the English words they naturally mix in. Write Tamil words in Tamil script and English words in English letters. Never switch to Hindi or English, even if the player does."),
@@ -121,6 +123,9 @@ DEBRIEF_SCHEMA = {"type": "json_schema", "json_schema": {"name": "coaching_note"
     "type": "object", "additionalProperties": False, "required": list(DEBRIEF_FIELDS),
     "properties": {k: {"type": "string"} for k in DEBRIEF_FIELDS}}}}
 
+REWRITTEN = {"type": "json_schema", "json_schema": {"name": "line", "strict": True, "schema": {
+    "type": "object", "additionalProperties": False, "required": ["say"], "properties": {"say": {"type": "string"}}}}}
+
 
 def clean(text):
     text = re.sub(r"[*_\"“”#]|\([^)]*\)|\[[^\]]*\]", "", str(text))
@@ -155,6 +160,7 @@ class Game:
         self.meter, self.offer = scenario["meter_start"], scenario.get("open", 0 if self.kind == "persuade" else None)
         self.turn, self.deal, self.over = 0, None, None
         self.asked = None      # in a number call, the last number the player asked for
+        self.mix = None        # how much English the player has been speaking: language.follow
         self.words, self.first_ask = 0, None      # what the player has said so far, in words, and where they first named a number
         self.history, self.transcript = [], []
         self.schema = {"type": "json_schema", "json_schema": {"name": "turn", "strict": True, "schema": {
@@ -250,23 +256,28 @@ class Game:
     def think(self, heard):
         """Write the reply to what the player said. Changes nothing: the reply may be dropped."""
         said = f"{self._note()} {heard}"
-        messages = [{"role": "system", "content": self.system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": said}]
-        data, used = self._ask(messages, schema=self.schema)
-        turn = self._review(heard, self._turn(data))
+        asked, schema, now = said, self.schema, None
+        if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only, so it is not kept in the history
+            now = language.bands(self.s["cast"], language.follow(self.mix, heard))
+            asked, schema = f"{said}\n{language.instruction(self.s['cast'], now)}", language.schema(self.schema, now)
+        system = self.system.replace(language.RULE, language.ENGLISH_RULE) if now and set(now.values()) == {"english"} else self.system
+        messages = [{"role": "system", "content": system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": asked}]
+        data, used = self._ask(messages, schema=schema)
+        turn = self._review(heard, self._in_language(self._turn(data), now, heard))
         if turn.get("reported") is not None and turn["offer"] == self.offer:
             # It reported a new number that nobody could hear in the line: no number at all, or number words that do not
             # add up ("ढाई सात हज़ार" for 27,000). Ask once more, plainly. If it still cannot be heard, the old number stays.
             unit = self.s.get("unit", "")
-            messages[-1] = {"role": "user", "content": f"{said}\n[Your last draft reported an offer of {turn['reported']} {unit}, but your lines did not say that number clearly. Your number on the table is {self.offer} {unit}. Write the reply again. If you are moving to a new number, your lines must say it in digits, like {turn['reported']}. If you are not moving, offer stays {self.offer}.]"}
-            data, used = self._ask(messages, schema=self.schema)
-            turn = self._review(heard, self._turn(data))
+            messages[-1] = {"role": "user", "content": f"{asked}\n[Your last draft reported an offer of {turn['reported']} {unit}, but your lines did not say that number clearly. Your number on the table is {self.offer} {unit}. Write the reply again. If you are moving to a new number, your lines must say it in digits, like {turn['reported']}. If you are not moving, offer stays {self.offer}.]"}
+            data, used = self._ask(messages, schema=schema)
+            turn = self._review(heard, self._in_language(self._turn(data), now, heard))
         if self._accepted(turn) and self._went_back(turn):
             # "Done." to 25,000, answered with "28,000 is final". A caller may put the price back up, that is part of
             # the haggle, but not in reply to the player taking it: ask once more, and hold the number if it does it again.
             unit, opinion = self.s.get("unit", ""), {k: turn.get(k) for k in ("judge", "took")}
-            messages[-1] = {"role": "user", "content": f"{said}\n[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]"}
-            data, used = self._ask(messages, schema=self.schema)
-            turn = {**self._turn(data), **opinion, "player_accepts": True}
+            messages[-1] = {"role": "user", "content": f"{asked}\n[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]"}
+            data, used = self._ask(messages, schema=schema)
+            turn = {**self._in_language(self._turn(data), now, heard), **opinion, "player_accepts": True}
             if self._went_back(turn):
                 turn["offer"] = self.offer
         if self._accepted(turn) and turn["mood_change"] < 0:
@@ -275,6 +286,41 @@ class Game:
             turn["mood_change"] = 0      # what the player said moved the number, so it worked. Rudeness (-15 or worse) still costs
         used["draft"] = turn
         return turn, said
+
+    def _numbers(self, text):
+        """The numbers in a line that matter: positions in a number call, otherwise anything bigger than a figure of speech."""
+        return set(self._named(text)) if self.kind == "number" else {n for n in spoken.said(text) if n > 12}
+
+    def _in_language(self, turn, now, heard):
+        """Put a line that came out in the wrong language into the right one. The scenario's own Hindi phrases pull the
+        model back to Hindi however plainly it is told, and it obeys far better when rewriting is all it has to do.
+        `now` is the band for each character (language.bands), or None when the call has one language."""
+        def fix(line):
+            wanted, text = now[line["who"]], line["say"]
+            split = None if language.fits(text, wanted) else language.parts(text, wanted)
+            if not split:
+                return
+            before, part, after = split
+            request = language.rewrite(self.cast[line["who"]], self.s["you"], heard, text, part)
+            for temperature in (0.3, 0.8):
+                try:
+                    data, used = self._ask([{"role": "user", "content": request}], max_tokens=200, temperature=temperature, schema=REWRITTEN, model=REWRITER)
+                    used["draft"] = turn
+                    new = clean(data.get("say", ""))
+                    say = f"{before}{new} {after}".strip()[:400]
+                except Exception:
+                    return                                # the first wording is still a good line
+                if len(new.split()) <= len(part.split()) * 1.6 + 3 and language.fits(say, wanted) and self._numbers(say) == self._numbers(text):      # the number on the table is the one that is heard
+                    line["say"] = say
+                    return
+
+        if now:
+            jobs = [threading.Thread(target=fix, args=(line,), daemon=True) for line in turn["lines"]]
+            for job in jobs:
+                job.start()
+            for job in jobs:
+                job.join(4)
+        return turn
 
     @staticmethod
     def _spoken(turn):
@@ -424,6 +470,7 @@ class Game:
         if self.kind == "number" and self.meter <= 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
             self.meter = 5      # nobody hangs up in a rage while offering a better number: the call goes on, one step from the end
         self.words += len(heard.split())
+        self.mix = language.follow(self.mix, heard)
         if turn.get("player_asked") is not None:
             self.asked = turn["player_asked"]
             self.first_ask = self.first_ask or {"turn": self.turn, "words": self.words}
