@@ -53,7 +53,7 @@ def check():
 def still(code):
     """Before each call: the files are still the ones the server started with."""
     if _uncommitted() or git("rev-parse", "HEAD") != code["commit"]:
-        raise Blocked("The code changed after the game server started. Commit, push and restart the server.")
+        raise Blocked("The code changed after the game server started. Commit, push and restart the server. If an update is being deployed, try again in a minute.")
 
 
 def page(code, built, origin):
@@ -68,8 +68,8 @@ def page(code, built, origin):
         try:
             changed = git("diff", "--name-only", built, code["commit"], "--", "frontend")
         except Blocked:
-            raise Blocked(f"This page is from commit {built[:7]}, which this server does not have. Run git pull and restart the server.")
+            raise Blocked(f"This page is from commit {built[:7]}, which the game server does not have yet. If an update is being deployed, try again in a minute. Otherwise update the server.")
         if changed:
             raise Blocked(f"This page is from commit {built[:7]} but the server runs {code['commit'][:7]}, and the frontend differs. "
-                          "Reload the page. If that does not help, build the frontend again.")
+                          "Reload the page. If an update is being deployed, wait a minute first.")
     return built

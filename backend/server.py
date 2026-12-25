@@ -6,8 +6,9 @@ Serves the game API at http://127.0.0.1:8765:
   GET /health          "ok"
   WS  /call            one voice call
 
-The page is on Vercel and talks to this server on the player's own computer.
-Opening this server's address sends the browser there. Only --public serves a
+The page is on Vercel. This server runs on a host behind an https proxy (see
+Hosting in the README), or on a tester's own computer. SIGTERM, which a deploy
+sends, lets calls in progress finish first. Opening this server's address sends the browser there. Only --public serves a
 built copy of the page (../frontend/dist), for guests: it prints a temporary
 public link (needs cloudflared) that works while this is running.
 
@@ -32,6 +33,7 @@ import os
 import queue
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import threading
@@ -60,17 +62,21 @@ from team import Team, TeamError
 from usage import cost, key_id
 
 ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env")            # before the settings below are read
+os.environ["TZ"] = "IST-5:30"         # call times and daily limits follow India, wherever this runs
+time.tzset()
 SITE = "https://scope-creep-three.vercel.app"
 DIST = ROOT.parent / "frontend" / "dist"
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
               ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
-PORT = int(os.environ.get("PORT", 8765))
+HOST, PORT = os.environ.get("LISTEN_HOST", "127.0.0.1"), int(os.environ.get("PORT", 8765))
 MAX_LIVE = int(os.environ.get("MAX_LIVE_CALLS", 3))      # calls at the same time
-MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # per run, so a shared link cannot use up the credits
-MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may make up, per run
+MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # a day, so a shared link cannot use up the credits
+MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may make up, a day
+LAST_CALLS_S = 480                                        # on SIGTERM, how long calls in progress may take to finish
 KEEP_MADE = 200                                           # made-up calls remembered at once
-MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, per run
+MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, a day
 SAID_S = 30                                               # the longest one, in seconds
 VOICE_MODEL = "bulbul:v4-flash"
 MIC_RATE, VOICE_RATE = 16000, 24000
@@ -283,12 +289,33 @@ class Call:
         self.send(t="debrief", debrief=debrief)
 
 
+class Daily:
+    """A limit that starts again each day."""
+
+    def __init__(self, most):
+        self.most, self.day, self.used, self.lock = most, None, 0, threading.Lock()
+
+    def full(self):
+        with self.lock:
+            if self.day != time.strftime("%Y-%m-%d"):
+                self.day, self.used = time.strftime("%Y-%m-%d"), 0
+            return self.used >= self.most
+
+    def take(self):
+        """Use one. False if none are left."""
+        if self.full():
+            return False
+        with self.lock:
+            self.used += 1
+        return True
+
+
 class Server:
     def __init__(self, client, code, team):
         self.client, self.code, self.team = client, code, team
-        self.live, self.calls = threading.Semaphore(MAX_LIVE), 0
-        self.custom, self.made, self.making = {}, 0, threading.Lock()      # calls players made up, by id
-        self.said = 0
+        self.live, self.calls = threading.Semaphore(MAX_LIVE), Daily(MAX_CALLS)
+        self.custom, self.made, self.making = {}, Daily(MAX_MADE), threading.Lock()      # calls players made up, by id
+        self.said = Daily(MAX_SAID)
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -297,7 +324,7 @@ class Server:
         """Answer ordinary web requests. Returning None lets the WebSocket call through."""
         path, origin = request.path.split("?")[0], request.headers.get("Origin")
         if path in ("/call", "/say"):
-            if self.allowed(origin):
+            if self.allowed(origin) and (path == "/call" or origin or not ALLOWED_ORIGINS):      # /call checks the player's sign-in instead
                 return None
             body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
         elif path == "/api/scenarios":
@@ -305,10 +332,10 @@ class Server:
             body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin}).encode()
             kind, status = "application/json", HTTPStatus.OK
         elif path == "/api/custom":
-            answer, status = self.make_call(request.path) if self.allowed(origin) else ({"error": "This site may not use the game server."}, HTTPStatus.FORBIDDEN)
+            answer, status = self.make_call(request.path) if self.allowed(origin) and (origin or not ALLOWED_ORIGINS) else ({"error": "This site may not use the game server."}, HTTPStatus.FORBIDDEN)
             body, kind = json.dumps(answer).encode(), "application/json"
         elif path == "/health":
-            body, kind, status = b"ok", "text/plain", HTTPStatus.OK
+            body, kind, status = f"ok {self.code['commit']}".encode(), "text/plain", HTTPStatus.OK      # a deploy can check it took
         elif PUBLIC:
             body, kind, status = self.frontend_file(path)
         elif path == "/":
@@ -330,10 +357,8 @@ class Server:
         text, food = asked.get("text", [""])[0].strip()[:custom.TEXT_LIMIT], asked.get("food", [""])[0]
         if len(text) < 4:
             return {"error": "Describe the situation in a few words first."}, HTTPStatus.BAD_REQUEST
-        with self.making:
-            if self.made >= MAX_MADE:
-                return {"error": "No more made-up calls today. Play one from the list."}, HTTPStatus.TOO_MANY_REQUESTS
-            self.made += 1
+        if not self.made.take():
+            return {"error": "No more made-up calls today. Play one from the list."}, HTTPStatus.TOO_MANY_REQUESTS
         try:
             scenario = custom.make(self.client, text, food)
         except Exception as error:
@@ -382,10 +407,8 @@ class Server:
             pass
         if len(pcm) < MIC_RATE:      # under half a second
             return answer(error="That was too short. Hold on a little longer and say it again.")
-        with self.making:
-            if self.said >= MAX_SAID:
-                return answer(error="No more listening today. Type it instead.")
-            self.said += 1
+        if not self.said.take():
+            return answer(error="No more listening today. Type it instead.")
         try:
             words = self.client.speech_to_text.transcribe(
                 file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix").transcript.strip()
@@ -405,13 +428,12 @@ class Server:
             return
         except (TimeoutError, ValueError, KeyError, TypeError, AttributeError):
             return self.end(ws, "That call does not exist. Go back and pick another.")
-        if self.calls >= MAX_CALLS:
+        if self.calls.full():
             return self.end(ws, "The lines are closed for today. Try again tomorrow.")
         if not self.live.acquire(blocking=False):
             return self.end(ws, "All lines are busy. Try again in a minute.")
-        self.calls += 1
-        number, why, recording, player = self.calls, "", None, None
-        print(f"Call {number}: {scenario['id']}", flush=True)
+        name, why, recording, player = scenario["id"], "", None, None
+        print(f"Call: {name}", flush=True)
         try:
             version.still(self.code)
             code = {**self.code, "page": version.page(self.code, hello.get("page"), ws.request.headers.get("Origin"))}
@@ -419,6 +441,7 @@ class Server:
             new = Recording(scenario, carry, code, player.me(), player.session()["user"])
             player.start(new.path.stem, scenario["id"], code, PUBLIC)
             recording = new
+            self.calls.take()              # only calls that really start count, not visitors who were turned away
             print(f"    {new.data['tester']}", flush=True)
             Call(self.client, ws, scenario, carry, recording).run()
         except (ConnectionClosed, ConnectionError):
@@ -430,12 +453,20 @@ class Server:
             why = "The call dropped on our side. Call again."
             print(f"    failed: {str(error)[-300:]}", flush=True)
         finally:
-            self.live.release()
-            if recording:
-                recording.close()
-                threading.Thread(target=player.upload_waiting).start()
+            try:
+                if recording:
+                    recording.close()
+                    threading.Thread(target=player.upload_waiting, daemon=False).start()      # the process waits for it before exiting
+            finally:
+                self.live.release()
         self.end(ws, why)
-        print(f"Call {number} ended", flush=True)
+        print(f"Call ended: {name}", flush=True)
+
+    def drain(self):
+        """Take every line, so no new call can start, and wait for the ones in progress."""
+        until = time.monotonic() + LAST_CALLS_S
+        for _ in range(MAX_LIVE):
+            self.live.acquire(timeout=max(0, until - time.monotonic()))
 
 
 def open_tunnel():
@@ -463,7 +494,8 @@ def open_tunnel():
 
 
 def main():
-    load_dotenv(ROOT / ".env")
+    stop = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stop.set())
     if not os.environ.get("SARVAM_API_KEY"):
         sys.exit("Put your key in .env first: SARVAM_API_KEY=...")
     try:
@@ -475,7 +507,7 @@ def main():
     threading.Thread(target=team.upload_waiting, daemon=True).start()
     server = Server(SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=20), code, team)
     tunnel = None
-    with serve(server.handle, "127.0.0.1", PORT, process_request=server.page, ping_timeout=60, max_size=100_000) as web:
+    with serve(server.handle, HOST, PORT, process_request=server.page, ping_timeout=60, max_size=100_000) as web:
         threading.Thread(target=web.serve_forever, daemon=True).start()
         try:
             print("The game server is running." if PUBLIC else f"The game server is running. Play at {SITE}", flush=True)
@@ -483,9 +515,11 @@ def main():
             if "--public" in sys.argv:
                 tunnel, address = open_tunnel()
                 print(f"Public link: {address}", flush=True)
+            print(f"Pages that may use it: {', '.join(ALLOWED_ORIGINS) or 'any'}", flush=True)
             print("Press Ctrl+C to stop.", flush=True)
-            while True:
-                time.sleep(3600)
+            stop.wait()
+            print("Stopping. Calls in progress may finish first.", flush=True)
+            server.drain()
         except KeyboardInterrupt:
             pass
         finally:

@@ -85,15 +85,17 @@ The two are separate. The frontend only needs to know the backend's address.
 
 ## The testing rule
 
-**No test call unless your code is on GitHub.** The game server enforces it:
+**No test call unless your code is on GitHub.** The hosted game server runs what is on `main`: push there, wait for the deploy, and play at https://scope-creep-three.vercel.app.
 
-1. Commit your changes and push them, to `main` or to your own branch.
+To test a branch, run the game server yourself. It enforces the same rule:
+
+1. Commit your changes and push them to your branch.
 2. Start the game server. It refuses to start if anything in `backend/` or `frontend/` is uncommitted or unpushed.
 3. Play. If you edit code meanwhile, the next call is refused until you commit, push and restart.
 
 Every call is logged in Supabase as it begins, with your name, the database's own time, and the exact commit. A call that cannot be logged is not played. Finished calls cannot be edited or deleted by testers.
 
-The check runs on your own machine, so it stops mistakes, not somebody determined to get around it.
+On your own machine the check stops mistakes, not somebody determined to get around it.
 
 **Signing in.** Click "Sign in with Google" on the game page, and once on the dashboard. Each call is logged under the account signed in on the page. The page must also be the same code as the server: an old tab, build or Vercel deployment is refused.
 
@@ -103,9 +105,58 @@ The check runs on your own machine, so it stops mistakes, not somebody determine
 insert into testers (email, name, github) values ('person@example.com', 'Name', 'github-name');
 ```
 
-## Run it
+## Hosting
 
-The page is on Vercel. The game server runs on your own computer. You need Python 3.12, `uv` and a Sarvam API key.
+**Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
+
+**Backend on a server (EC2).** The page is https, so the backend must be too: it needs a domain name and a certificate. `server.py` listens on `127.0.0.1:8765` and a proxy on the same machine handles https. (If the proxy is elsewhere, such as a load balancer, set `LISTEN_HOST=0.0.0.0` and open the port to the proxy only.)
+
+1. **Clone the repo with git**, as the same user that runs the server. The server reads the commit from git, so a copied folder without `.git` will not start.
+2. **Install and configure** as under "Run it on your own computer" below. In `backend/.env`, also set `ALLOWED_ORIGINS=https://scope-creep-three.vercel.app`.
+3. **Run it with systemd**, for example `/etc/systemd/system/scope-creep.service`:
+
+   ```
+   [Unit]
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=ubuntu
+   WorkingDirectory=/home/ubuntu/scope-creep/backend
+   ExecStart=/home/ubuntu/scope-creep/backend/.venv/bin/python server.py
+   Restart=always
+   RestartSec=5
+   KillMode=mixed
+   TimeoutStopSec=540
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+4. **Proxy with https.** With Caddy, the whole Caddyfile is below; it gets the certificate and passes WebSockets through by itself. Open ports 80 and 443, not 8765.
+
+   ```
+   api.example.com {
+       reverse_proxy 127.0.0.1:8765
+   }
+   ```
+
+5. **Point the page at it.** Set `VITE_BACKEND_URL=https://api.example.com` in Vercel and redeploy.
+
+**What the pipeline runs on each push to `main`:**
+
+```
+cd /home/ubuntu/scope-creep
+git fetch origin && git reset --hard origin/main
+cd backend && uv pip install -r requirements.txt
+sudo systemctl restart scope-creep
+```
+
+A restart lets calls in progress finish, so it can take several minutes; new calls are turned away meanwhile. `GET /health` answers `ok` and the running commit, so the pipeline can check the update took. Keep `backend/.env` and `backend/private/` on the server between deploys: both are ignored by git, and `private/` holds recordings that may not be uploaded yet.
+
+## Run it on your own computer
+
+Only needed to test a branch before it reaches `main`. You need Python 3.12, `uv` and a Sarvam API key.
 
 ```
 cd backend
@@ -115,26 +166,18 @@ cp .env.example .env        # then fill it in; ask a teammate for the two Supaba
 .venv/bin/python server.py
 ```
 
-Then open https://scope-creep-three.vercel.app in Chrome. The first time, Chrome asks whether the site may reach other apps and services on your device: click Allow, because that is how the page finds your game server. Sign in, allow the microphone, and use headphones, or the character will hear itself.
-
-If your branch changes `frontend/`, use that branch's Vercel preview link instead. The main site is refused, because its page is not your code.
+Then start the page with `VITE_BACKEND_URL=http://127.0.0.1:8765 npm run dev` in `frontend/` (after `npm install`) and open http://127.0.0.1:5173. Sign in, allow the microphone, and use headphones, or the character will hear itself.
 
 One link for guests: run `npm install` and `npm run build` in `frontend/`, then `.venv/bin/python server.py --public` in `backend/`. The game server then serves its own copy of the page and prints a temporary public link (needs `cloudflared`).
-
-## Hosting
-
-**Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
-
-**Backend somewhere that keeps a process running.** Today it runs on each tester's computer. A call is one long WebSocket connection with audio streaming both ways; Vercel's free plan closes connections after 300 seconds, which is shorter than some calls. If you host it, use a host that runs a long-lived server (Render, Railway, Fly.io or a small VM). Set `SARVAM_API_KEY`, and set `ALLOWED_ORIGINS` to the Vercel address so only your frontend can use it. The host must serve it over https so the browser can open `wss://`.
 
 ## Backend API
 
 | Route | What it returns |
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
-| `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) per run |
-| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}` |
-| `GET /health` | `ok` |
+| `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
+| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day |
+| `GET /health` | `ok` and the running commit |
 | `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
 ## How it works
@@ -198,4 +241,4 @@ Open the page at `/#cast` to see every caller in every mood. Add `?try=landlord,
 
 ## Limits
 
-`MAX_LIVE_CALLS` (default 3) and `MAX_CALLS` (default 150 per run) stop a shared link from using up the credits. Each call also has its own time limit.
+`MAX_LIVE_CALLS` (default 3) and `MAX_CALLS` (default 150 a day) stop a shared link from using up the credits. Each call also has its own time limit.
