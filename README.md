@@ -113,13 +113,13 @@ On your own machine the check stops mistakes, not somebody determined to get aro
 
 **Signing in.** Click "Sign in with Google" on the game page, and once on the dashboard. Each call is logged under the account signed in on the page. The page must also be the same code as the server: an old tab, build or Vercel deployment is refused.
 
-**Players and tokens.** Anyone with a Google account can play. A new player gets 15 tokens and each call that starts uses one; the database takes it as the call is logged. Under "My profile" players see their tokens, levels and past calls, with only what the game showed them: never cost or model usage. A player may also make up `EACH_MADE_CALLS` (5) calls and be listened to outside calls `EACH_SAID` (25) times a day.
+**Players and tokens.** Anyone with a Google account can play. A new player gets 5 tokens and each call that starts uses one; the database takes it as the call is logged. Under "My profile" players see their tokens, levels and past calls, with only what the game showed them: never cost or model usage. A player may also make up `EACH_MADE_CALLS` (5) calls and be listened to outside calls `EACH_SAID` (25) times a day.
 
 **Admins** play without tokens and are the only ones who can use the dashboard and see everyone's calls. In the Supabase SQL editor, with the email in lower case:
 
 ```sql
 insert into admins (email, name, github) values ('person@example.com', 'Name', 'github-name');      -- add an admin
-update players set tokens = tokens + 15 where email = 'person@example.com';                         -- give a player more tokens
+update players set tokens = tokens + 5 where email = 'person@example.com';                         -- give a player more tokens
 ```
 
 ## Hosting
