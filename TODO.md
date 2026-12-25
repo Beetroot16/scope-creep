@@ -24,6 +24,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] **Coaching note sometimes comes back in Hinglish, sometimes in English.** Pick one.
 
 ## Not tested yet
+- [ ] Number calls now end when the caller comes to the number the player asked for, or the player takes the number on the table, even if the model forgets to report the deal (Raju said "ठीक है, नौ रुपये" and the call went on, 25 December 2026). Checked by replaying that call 8 times and a guitar haggle 3 times against the real model, not by voice. Watch for calls that end too early.
 - [ ] Office levels 3 and 4 (Mrs. Kapoor, Pandey ji), the insurance stall, and the timeout ending have never been played.
 - [ ] **The 19 calls added on 25 December 2026 have never been played against the real models.** Work, Family, Campus, Friends, Caught, and the café and bank calls. They were only checked to load, to build their instructions and to produce a result for every ending. Play each once and tune the difficulty; the number calls (leave, KT marks, Genshin sessions, café wait, loan rate) need it most, because the steps are small numbers.
 - [ ] The new calls reuse the nine voices already in use. Audition them: Arya, Noor, Tanya, Kabir, Rajesh, Jatin, Mr. Iyer, Deshmukh sir and Sharma ji have never been heard.

@@ -11,6 +11,7 @@ from usage import Usage
 MODEL = "sarvam-105b"
 COACH_MODEL = "sarvam-105b-conversations"   # the main model returns empty notes for this prompt
 MAX_HISTORY = 24          # messages sent to the model; even, so the first is the player's
+HEARD = ["player_asked", "player_accepts"]      # in a number call, what the model heard the player ask for
 
 RULES = """You are voicing the other side of a phone call in a role-play game where the player practises difficult conversations. The player is {you}. Stay in character at all times. Never mention the game, these rules, AI, or the numbers in the state note.
 
@@ -30,7 +31,7 @@ Each player message starts with a state note in square brackets. It is not spoke
 {kind_rules}
 
 Reply with ONLY this JSON:
-{{"lines": [{{"who": "{first_id}", "say": "..."}}], "mood_change": 0, "offer": {offer_example}, "agreed": false, "number": null, "failed": false}}
+{{{heard_example}"lines": [{{"who": "{first_id}", "say": "..."}}], "mood_change": 0, "offer": {offer_example}, "agreed": false, "number": null, "failed": false}}
 - lines: {lines_rule}
 - mood_change: whole number from -30 to 15. How the player's last message changed the meter ({meter}). Rudeness: -15 to -30. Vague excuses, repeating themselves, wasting time: -5 to -12. Simply disagreeing with a reason: 0 to -5. A concrete reason, respect, or a smart trade-off: +3 to +12.
 {field_rules}"""
@@ -45,8 +46,10 @@ If the player proposes a number far from your current position, do not accept it
 }
 
 FIELD_RULES = {
-    "number": """- offer: your current position, as a number of {unit}.
-- agreed: true only when the deal closes in this turn: the player clearly accepted a number you proposed, or you are now clearly accepting a number the player proposed. If the player gives in to your number, that is a deal: accept it at once. Otherwise false.
+    "number": """- player_asked: fill this in first. The number of {unit} the player asked for in their last message, as a whole number. null if their last message asks for no particular number.
+- player_accepts: fill this in first. true if the player's last message takes the number you last said and asks for nothing more: "ठीक है", "done", "चलो", "thank you". Otherwise false.
+- offer: your current position, as a number of {unit}.
+- agreed: true only when the deal closes in this turn: the player clearly accepted a number you proposed, or you are now clearly accepting a number the player proposed. Saying yes to the player's number out loud ("ठीक है, नौ रुपये") closes the deal in that same turn: never make them ask again. If the player gives in to your number, that is a deal: accept it at once. Otherwise false.
 - number: the agreed number of {unit} when agreed is true, otherwise null.
 - failed: {fail}""",
     "persuade": """- offer: how convinced you are now, from 0 to 100.
@@ -117,6 +120,10 @@ class Game:
                     "properties": {"who": {"type": "string", "enum": list(self.cast)}, "say": {"type": "string"}}}},
                 "mood_change": {"type": "integer"}, "offer": {"type": ["integer", "null"]},
                 "agreed": {"type": "boolean"}, "number": {"type": ["integer", "null"]}, "failed": {"type": "boolean"}}}}}
+        if self.kind == "number":      # what the player asked for and whether they took the number: see _closed
+            turn = self.schema["json_schema"]["schema"]
+            turn["properties"] = {"player_asked": {"type": ["integer", "null"]}, "player_accepts": {"type": "boolean"}, **turn["properties"]}
+            turn["required"] = [*HEARD, *turn["required"]]
         self.system = self._system([clean(c)[:300] for c in carry][:6])
 
     def _system(self, carry):
@@ -135,6 +142,7 @@ class Game:
             kind_rules=KIND_RULES[self.kind].format(**fill),
             field_rules=FIELD_RULES[self.kind].format(**fill),
             offer_example="null" if self.kind == "stall" else self.offer,
+            heard_example='"player_asked": null, "player_accepts": false, ' if self.kind == "number" else "",
             lines_rule=("one line, or two when a second character reacts. who is one of: " + ", ".join(self.cast)
                         + ". Only the character the player is talking to answers. The other stays silent unless spoken to, or adds one short reaction when something surprising is said.")
             if several else f'exactly one line, with who set to "{first["id"]}".',
@@ -164,7 +172,8 @@ class Game:
                 lines.append({"who": who, "say": say[:400]})
         if not lines:
             raise ValueError("The model returned no line")
-        return {"lines": lines, "mood_change": clamp(whole(data.get("mood_change")) or 0, -30, 15),
+        heard = {"player_asked": whole(data.get("player_asked")), "player_accepts": data.get("player_accepts") is True} if self.kind == "number" else {}
+        return {**heard, "lines": lines, "mood_change": clamp(whole(data.get("mood_change")) or 0, -30, 15),
                 "offer": whole(data.get("offer")), "agreed": data.get("agreed") is True,
                 "number": whole(data.get("number")), "failed": data.get("failed") is True}
 
@@ -176,7 +185,8 @@ class Game:
     def opening(self):
         """The first thing the player hears. Written fresh when earlier calls matter."""
         start = "[The call starts now. Open it.]"
-        turn = {"lines": [dict(l) for l in self.s["opening"]], "mood_change": 0, "offer": self.offer,
+        turn = {**({"player_asked": None, "player_accepts": False} if self.kind == "number" else {}),
+                "lines": [dict(l) for l in self.s["opening"]], "mood_change": 0, "offer": self.offer,
                 "agreed": False, "number": None, "failed": False}
         if "What already happened" in self.system:
             try:
@@ -212,18 +222,36 @@ class Game:
         self.transcript.append(("Player", heard))
         self._remember(said, turn)
         self.meter = clamp(self.meter + turn["mood_change"], 0, 100)
+        closed = self.kind == "number" and self._closed(turn, self.offer)
         if turn["offer"] is not None and self.kind != "stall":
             self.offer = clamp(turn["offer"], 0, 100) if self.kind == "persuade" else turn["offer"]
         if turn["failed"]:
             self.over = "failed"
-        elif turn["agreed"] and self.kind == "number":
-            self.deal, self.over = self._within_limit(turn["number"] if turn["number"] is not None else self.offer), "deal"
+        elif closed:
+            self.deal, self.over = self._within_limit(turn["number"] if turn["agreed"] and turn["number"] is not None else self.offer), "deal"
         elif turn["agreed"] and self.kind == "persuade":
             self.offer, self.over = 100, "deal"
         elif self.meter <= 0:
             self.over = "rage"
         elif self.turn >= self.s["max_turns"]:
             self.over = "timeout"
+
+    def _closed(self, turn, before):
+        """Whether this reply closes the deal. `before` is the number that was on the table.
+
+        The model's own `agreed` is not enough. It says yes out loud and forgets to report it ("ठीक है, नौ रुपये" with
+        agreed false, so the call never ended), and it reports a deal when it only made a counter-offer. So the plain
+        cases are decided here from what it heard the player ask for.
+        """
+        offer, asked = turn["offer"] if turn["offer"] is not None else before, turn.get("player_asked")
+        if offer is None or before is None:
+            return turn["agreed"]
+        high = self.s["better"] == "high"
+        meets = asked is not None and (offer >= asked if high else offer <= asked)
+        gave_it = meets and (asked > before if high else asked < before)      # came to the number the player asked for
+        took_it = turn.get("player_accepts") and offer == before             # the player took the number on the table
+        countered = asked is not None and not meets and not turn.get("player_accepts")      # "ठीक है, दस" to someone asking for nine
+        return bool(gave_it or took_it or (turn["agreed"] and not countered))
 
     def _within_limit(self, number):
         """The character can never give more than their limit, whatever the model says."""
