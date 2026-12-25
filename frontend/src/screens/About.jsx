@@ -33,7 +33,7 @@ const SARVAM = [
 ];
 
 /** What the product is, for someone who has never seen it. Works without the game server. */
-export default function About({ scenarios = [], onBack }) {
+export default function About({ scenarios = [], onTour, onBack }) {
   // One row per caller. Someone who calls more than once (Papa does, a lot) lists the calls by name.
   const callers = new Map();
   for (const s of scenarios) {
@@ -78,6 +78,7 @@ export default function About({ scenarios = [], onBack }) {
         <ol className="how">
           {STEPS.map(([title, text], i) => <li key={title}><b className="display">{i + 1}</b><div><h3>{title}</h3><p>{text}</p></div></li>)}
         </ol>
+        {onTour && <Go className="about-tour" onClick={onTour}>Watch a call, step by step</Go>}
       </section>
 
       <section className="block panel" style={tones("gold")}>

@@ -3,8 +3,9 @@ import { Character, sceneOf, spot, tones, u } from "../cast.jsx";
 import { findCalls, languageNote, together } from "../format.js";
 import { skills, unlocked } from "../progress.js";
 import "../home-extras.css";
+import "../tutorial.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
-import { Arrow, Check, Cross, Find, Go, Letters, Lock, Phone, Sound, Tokens, nameSize } from "../ui.jsx";
+import { Arrow, Check, Cross, Find, Go, Letters, Lock, Phone, Play, Sound, Tokens, nameSize } from "../ui.jsx";
 import Custom from "./Custom.jsx";
 
 const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Scams", "Caught", "Marathi"];     // packs not named here come last
@@ -65,7 +66,7 @@ function Tile({ scenario: s, i, scenarios, progress, onPick }) {
   );
 }
 
-export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onProfile, onLeaderboard, onPick, onAbout }) {
+export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onProfile, onLeaderboard, onPick, onTour, onAbout }) {
   const [sound, setSoundOn] = useState(soundOn);
   const packs = [...new Set(scenarios.map(s => s.pack))].sort((a, b) => rank(a) - rank(b));
   const jump = pack => document.getElementById("pack-" + pack)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -120,6 +121,13 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
           <li><b>2</b>Talk out loud</li>
           <li><b>3</b>Don’t give in</li>
         </ol>
+      )}
+      {fresh && onTour && (
+        <button className="tour-link" onClick={onTour}>
+          <i><Play /></i>
+          <span>See how a call goes<small>A one-minute tour. Nothing is recorded.</small></span>
+          <Arrow size={20} />
+        </button>
       )}
 
       {skill.played >= 2 && (
@@ -183,7 +191,8 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       ))}
 
       <Custom onMade={onPick} onSignIn={account.needed && !account.me ? onSignIn : null} />
-      <button className="about-link" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
+      {onTour && <button className="about-link" onClick={onTour}>Take the one-minute tour <Arrow size={20} /></button>}
+      <button className="about-link second" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
       <p className="credit">Voices, ears and brains by Sarvam AI.</p>
       </div>
     </main>

@@ -19,6 +19,7 @@ export const Quote = ({ size = 18 }) => <Icon size={size} fill="currentColor" w=
 export const Again = ({ size }) => <Icon size={size}><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4v5h5" /></Icon>;
 export const Share = ({ size = 20 }) => <Icon size={size}><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></Icon>;
 export const Sound = ({ on }) => <Icon size={22}><path d="M4 10v4h4l5 4V6l-5 4z" fill="currentColor" />{on ? <path d="M16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" /> : <path d="M17 9.500l5 5M22 9.500l-5 5" />}</Icon>;
+export const Play = ({ size = 18 }) => <Icon size={size} fill="currentColor" w={0}><path d="M8 5.2v13.6c0 .8.9 1.300 1.600.8l10-6.800a1 1 0 0 0 0-1.600l-10-6.800C8.900 3.900 8 4.400 8 5.200z" /></Icon>;
 export const Flag = ({ size = 16 }) => <Icon size={size} w={2.6}><path d="M6 21V4" /><path d="M6 4h11l-2.500 4L17 12H6z" fill="currentColor" /></Icon>;
 
 /** A headline whose letters drop in one by one. tilt is [degrees, pixels down] for each letter, for words that misbehave. */

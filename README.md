@@ -87,6 +87,8 @@ The model plays the character and reports what happened in each turn. The game s
 - **Salary call** with two people on the line (HR and the hiring manager), in the Work pack.
 - **One call in Marathi** (Kande Pohe), in its own pack at the end. Everything else is Hinglish.
 - **Everything on screen is in English letters.** The caller's lines and what the player was heard to say are shown as people type Hinglish ("Theek hai sir, pachchees hazaar mein done"), on the call screen, the result screen and the developer dashboard. `backend/roman.py` does it with fixed rules and a list of common words, no model. The voice, the game and the saved calls keep Devanagari.
+- **A guided tour for first-time visitors.** Someone who has never been here sees one call with Raju played by the page itself, on the real screens, in eight steps with Next, Back and Skip (arrow keys and Escape work too). Each step lights up one thing, says what it is and why it is there, and the last step is the home screen with one button: sign in, or call Raju. Nothing in the tour listens, records, reaches the game server or uses a token, so it also plays when the server is offline. It shows once (`scopecreep.tour` in the browser's storage); "See how a call goes" on the home screen, "Take the one-minute tour" at the bottom of it, the About page and `/#tour` play it again. It does not open for someone who arrives by a challenge link or is on the way back from Google sign-in. The "why" lines come from `reports/Real time conversation skills gap.md`. Code: `frontend/src/screens/Tutorial.jsx`.
+- **Two calls removed.** "Canteen Ki Rani" (Tanya) and "Nahi Aunty, Rehne Do" (Bua ji and Mummy) are out of the game. Saved calls of either still open in the profile and the dashboard.
 
 ## Layout
 

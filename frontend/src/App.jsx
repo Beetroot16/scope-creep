@@ -13,8 +13,9 @@ import About from "./screens/About.jsx";
 import CastSheet from "./screens/CastSheet.jsx";
 import Profile from "./screens/Profile.jsx";
 import Leaderboard from "./screens/Leaderboard.jsx";
+import Tutorial, { tourSeen } from "./screens/Tutorial.jsx";
 
-const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard" };      // screens with their own address
+const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -33,6 +34,17 @@ function challenge() {
   try { return JSON.parse(sessionStorage.getItem("scopecreep.challenge")); } catch { return null; }
 }
 
+/**
+ * Someone who has never been here gets the guided tour before the home screen. Not when a friend's challenge brought
+ * them, and not on the way back from Google sign-in.
+ */
+function firstVisit() {
+  if (tourSeen() || Object.keys(readProgress()).length) return false;
+  const asked = new URLSearchParams(window.location.search);
+  if (["call", "code", "error", "error_description"].some(key => asked.has(key)) || window.location.hash.includes("access_token")) return false;
+  try { return !sessionStorage.getItem("scopecreep.challenge"); } catch { return true; }
+}
+
 /** Change screen. The new one opens as a circle from wherever the player last touched. */
 function move(update) {
   if (!document.startViewTransition || still()) return update();
@@ -43,7 +55,7 @@ export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast, profile, leaderboard
+  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || (firstVisit() ? "tour" : "home"));   // home, tour, about, brief, call, result, cast, profile, leaderboard
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
@@ -180,7 +192,9 @@ export default function App() {
   }, [screen, scenario, result]);
 
   let page;
-  if (screen === "about") page = <About scenarios={scenarios} onBack={home} />;
+  const tour = () => move(() => setScreen("tour"));
+  if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
+  else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onSignIn={startSignIn} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
   else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
@@ -190,7 +204,7 @@ export default function App() {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
     page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
-  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onLeaderboard={() => move(() => setScreen("leaderboard"))} onProfile={() => move(() => setScreen("profile"))} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
+  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onLeaderboard={() => move(() => setScreen("leaderboard"))} onProfile={() => move(() => setScreen("profile"))} onPick={open} onTour={tour} onAbout={() => move(() => setScreen("about"))} />;
 
   return <div className="phone" ref={phone}>{page}</div>;
 }
