@@ -139,134 +139,195 @@ export const CAST = {
     inside: () => <path d="M-10 0H410V118C330 62 210 66 126 96C84 110 36 112 -10 136Z" fill={INK} />,
     extras: () => null,
   },
-  /* Kulkarni ma'am, maths professor: a tall slab with a tight bun, glasses low on the nose and a red pen. */
+  /* Kulkarni ma'am, maths professor: a baingan. Glossy, firm, glasses low on the nose and a red pen through her cap. */
   teacher: {
-    w: 300, screen: "gold", colours: ["#9a4fa0", "#4b1650", "#f0c9f0"],
-    shape: "M0 1300V160Q0 76 84 76H216Q300 76 300 160V1300Z" + oval(150, 52, 46, 42),
-    face: { x: 150, y: 200, gap: 52, rx: 29, ry: 33, mouth: 292, m: 24 },
+    food: "Baingan", w: 330, screen: "gold", colours: ["#7a35a6", "#3a1158", "#c79be8"],
+    shape: "M0 1300V400C0 276 30 204 64 150C92 106 124 78 165 78S238 106 266 150C300 204 330 276 330 400V1300Z",
+    face: { x: 165, y: 216, gap: 56, rx: 31, ry: 35, mouth: 292, m: 25 },
     calm: { mouth: "flat", cock: true, tilt: 5, arch: 1, lift: 10 },
     extras: () => <>
-      <Ink w={5} d="M150 96V122M126 44q24 -22 50 -2" />
-      <g transform="rotate(-6 150 50)"><rect x="68" y="43" width="38" height="14" rx="5" fill="#e2132b" stroke={INK} strokeWidth="5" /><rect x="194" y="43" width="36" height="14" rx="3" fill="#e2132b" stroke={INK} strokeWidth="5" /><path d="M231 42v16l19 -8z" fill={INK} /></g>
-      <Bindi x={150} y={142} r={8} />
-      <g fill="none" stroke={INK} strokeWidth="7"><circle cx="98" cy="210" r="41" /><circle cx="202" cy="210" r="41" /><path d="M139 208q11 -9 22 0" /></g>
+      <g transform="rotate(-6 165 70)"><rect x="12" y="62" width="264" height="15" rx="5" fill="#e2132b" stroke={INK} strokeWidth="5" /><path d="M276 60v19l24 -9.5z" fill={INK} /></g>
+      <Part fill="#2f8f46" w={7} d="M155 38C151 22 157 10 171 2L191 12C181 20 179 28 179 38Z" />
+      <Part fill="#46b35a" w={8} d="M57 112C63 62 110 30 165 30S267 62 273 112L236 136L209 102L165 142L121 102L94 136Z" />
+      <Ink w={5} colour="#1f6a32" d="M165 46V90M124 60q-18 12 -24 32M206 60q18 12 24 32" />
+      <Ink w={9} colour="#fff" opacity=".5" d="M50 226q-14 44 -10 98" />
+      <Bindi x={165} y={164} r={8} />
+      <g fill="none" stroke={INK} strokeWidth="7"><circle cx="109" cy="226" r="44" /><circle cx="221" cy="226" r="44" /><path d="M153 224q12 -9 24 0" /></g>
     </>,
   },
-  /* Arya, your crush: soft and round, with a wave of hair and big bright eyes. */
+  /* Arya, your crush: a strawberry. Sweet, bright-eyed, and not as easy to pick as it looks. */
   crush: {
-    w: 380, screen: "mint", colours: ["#ff8577", "#c2362f", "#ffe1d8"],
-    shape: "M0 1300V310C0 150 80 62 190 62S380 150 380 310V1300Z" + oval(236, 78, 104, 50, 14) + oval(112, 84, 62, 38, -24),
-    face: { x: 190, y: 240, gap: 62, rx: 38, ry: 45, mouth: 334, m: 30 },
-    extras: () => <>
-      <Ink w={6} d="M150 60q60 -26 128 8M96 96q30 -24 66 -18" colour="#c2362f" />
-      <Cheeks x={190} y={302} gap={106} colour="#ff4f6e" rx={21} ry={12} />
-      <path d="M262 452c-14 -20 -44 -6 -34 20c6 16 22 26 36 38c12 -14 28 -26 32 -42c6 -26 -24 -38 -34 -16z" fill="#ff2e63" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
-    </>,
+    food: "Strawberry", w: 380, screen: "mint", colours: ["#ff6b7c", "#c2274a", "#ffd3d3"],
+    shape: "M44 1300V682C14 582 0 462 0 312C0 162 72 66 190 66S380 162 380 312C380 462 366 582 336 682V1300Z",
+    face: { x: 190, y: 236, gap: 62, rx: 38, ry: 45, mouth: 316, m: 30 },
+    inside: () => <g fill="#ffe9a6" stroke={INK} strokeWidth="3">
+      {[[52, 202], [30, 296], [70, 374], [328, 202], [350, 296], [310, 374], [130, 418], [250, 418], [190, 468], [72, 486], [308, 486], [130, 546], [250, 546], [190, 606]].map(([x, y]) => <ellipse key={x + "-" + y} cx={x} cy={y} rx="6" ry="10" />)}
+    </g>,
+    extras: () => {
+      const leaf = (deg, long = 128, wide = 34) => <Part key={deg} fill="#3fae4f" w={8} transform={`rotate(${deg})`} d={`M0 0Q${long * 0.45} ${-wide} ${long} 0Q${long * 0.45} ${wide} 0 0Z`} />;
+      return <>
+        <g transform="translate(190 72)">
+          {leaf(124, 78, 26)}{leaf(56, 78, 26)}{leaf(160, 136)}{leaf(20, 136)}{leaf(202, 118)}{leaf(-22, 118)}
+          <Part fill="#2f8f46" w={7} d="M-12 4C-14 -24 -8 -46 4 -64L24 -54C16 -42 14 -24 14 4Z" />
+        </g>
+        <Ink w={9} colour="#fff" opacity=".6" d="M56 166q-22 36 -24 80" />
+        <Cheeks x={190} y={296} gap={112} colour="#ffc4cf" rx={21} ry={12} />
+      </>;
+    },
   },
-  /* Sharma ji, the colleague who never leaves: a pear with a comb-over and a chai that is always full. */
+  /* Sharma ji, the colleague who never leaves: a cutting chai. Always full, always warm, always "ek aur baat". */
   hoverer: {
-    w: 440, screen: "blue", colours: ["#a9b534", "#56610b", "#eff4b8"],
-    shape: "M0 1300V570C0 440 60 388 96 306C112 266 110 224 116 174C124 84 160 32 220 32S316 84 324 174C330 224 328 266 344 306C380 388 440 440 440 570V1300Z",
-    face: { x: 220, y: 190, gap: 48, rx: 32, ry: 37, mouth: 276, m: 30 },
+    food: "Cutting chai", w: 440, screen: "blue", colours: ["#cf7a2c", "#84400e", "#f6cf96"],
+    shape: "M34 1300L2 126Q0 92 34 92H406Q440 92 438 126L406 1300Z",
+    face: { x: 220, y: 282, gap: 62, rx: 36, ry: 40, mouth: 372, m: 34 },
     calm: { mouth: "grin" },
+    inside: () => <>
+      <Ink w={22} colour="#f3d9a8" d="M-20 190Q50 208 110 190Q170 172 220 190Q270 208 330 190Q390 172 460 190" />
+      <Part fill="#e8f3f5" w={6} d="M-20 -20H460V178Q390 160 330 178Q270 196 220 178Q170 160 110 178Q50 196 -20 178Z" />
+      <g stroke="#84400e" strokeWidth="6" strokeLinecap="round" opacity=".45"><path d="M84 480L98 1300M152 490L160 1300M220 494V1300M288 490L280 1300M356 480L342 1300" /></g>
+      <Ink w={10} colour="#fff" opacity=".55" d="M46 214L58 430" />
+    </>,
     extras: () => <>
-      <Ink w={6} d="M166 62q54 -24 112 0M156 84q64 -28 130 0" />
-      <g className="steam" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round"><path d="M316 416q-12 -14 0 -28t0 -28" /><path d="M346 416q12 -14 0 -28t0 -28" /></g>
-      <path d="M296 436h70l-9 92q-2 12 -14 12h-24q-12 0 -14 -12z" fill="#fff4d9" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
-      <path d="M303 462h56l-6 62q-1 8 -9 8h-26q-8 0 -9 -8z" fill="#b5651d" />
+      <g className="steam" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round"><path d="M176 72q-14 -16 0 -32t0 -32" /><path d="M254 72q14 -16 0 -32t0 -32" /></g>
+      <Ink w={6} d="M166 126q54 -22 112 0M156 148q64 -26 130 0" />
     </>,
   },
-  /* Rajesh, about to be let go: thin, wobbly, hopeful, and one tear away from a scene. */
+  /* Rajesh, about to be let go: an onion. Hopeful, layered, and one tear away from making everybody cry. */
   employee: {
-    w: 300, screen: "tang", colours: ["#9db8ea", "#4763a6", "#f1f6ff"],
-    shape: "M30 1300V640C30 540 10 450 24 340C36 240 30 196 44 146C60 76 104 36 160 36S262 76 272 156C282 236 268 306 276 406C284 506 270 566 270 646V1300Z",
-    face: { x: 156, y: 186, gap: 49, rx: 35, ry: 42, mouth: 276, m: 24 },
+    food: "Onion", w: 360, screen: "tang", colours: ["#c95fa6", "#7a1f5e", "#f8d2ea"],
+    shape: "M0 1300V420C0 268 66 190 130 138C150 120 164 88 180 52C196 88 210 120 230 138C294 190 360 268 360 420V1300Z",
+    face: { x: 180, y: 236, gap: 54, rx: 37, ry: 44, mouth: 316, m: 24 },
+    inside: () => <g fill="none" stroke="#7a1f5e" strokeWidth="6" strokeLinecap="round" opacity=".5">
+      <path d="M180 58C116 136 36 216 32 420V1300" /><path d="M180 58C244 136 324 216 328 420V1300" />
+    </g>,
     extras: () => <>
-      <Ink w={6} d="M160 38c-4 -24 8 -36 26 -30" />
-      <path className="sweat" d="M252 230c9 15 15 22 15 31a15 15 0 0 1 -30 0c0 -9 6 -16 15 -31z" fill="#8fd0ff" stroke={INK} strokeWidth="5" />
-      <Ink w={6} d="M70 420l84 100 84 -100" />
-      <g transform="rotate(-8 154 560)"><rect x="116" y="512" width="76" height="98" rx="10" fill="#fff4d9" stroke={INK} strokeWidth="6" /><circle cx="154" cy="546" r="14" fill="#9db8ea" /><Ink w={5} d="M132 582h44M138 596h32" /></g>
+      <Part fill="#5cc24a" w={7} d="M170 62C162 38 164 20 152 2C180 12 192 36 190 62Z" />
+      <Part fill="#7bd45f" w={7} d="M188 64C194 40 206 26 226 16C224 40 214 54 202 68Z" />
+      <Ink w={9} colour="#fff" opacity=".55" d="M108 180q-32 34 -44 86" />
+      <path className="sweat" d="M294 278c9 15 15 22 15 31a15 15 0 0 1 -30 0c0 -9 6 -16 15 -31z" fill="#8fd0ff" stroke={INK} strokeWidth="5" />
+      <path d="M64 292c6 10 10 15 10 21a10 10 0 0 1 -20 0c0 -6 4 -11 10 -21z" fill="#8fd0ff" stroke={INK} strokeWidth="4" />
+      <Ink w={6} d="M90 436l90 100 90 -100" />
+      <g transform="rotate(-8 180 576)"><rect x="142" y="528" width="76" height="98" rx="10" fill="#fff4d9" stroke={INK} strokeWidth="6" /><circle cx="180" cy="562" r="14" fill="#c95fa6" /><Ink w={5} d="M158 598h44M164 612h32" /></g>
     </>,
   },
-  /* Tanya, who runs the cool table: a sharp bob, sunglasses on her head, gold hoops, and a look. */
+  /* Tanya, who runs the cool table: a taro bubble tea. Sunglasses on the lid, gold hoops, and too cool to be stirred. */
   queen: {
-    w: 360, screen: "rani", colours: ["#d3b6ff", "#7a4fd1", "#f6eeff"],
-    shape: "M0 1300V210C0 96 62 40 180 40S360 96 360 210V318L330 372V1300H30V372L0 318Z",
-    face: { x: 180, y: 226, gap: 54, rx: 32, ry: 37, mouth: 316, m: 26, lash: true },
+    food: "Bubble tea", w: 360, screen: "rani", colours: ["#c7a6ff", "#7446cf", "#f4ecff"],
+    shape: "M30 1300L2 160Q0 138 22 138H338Q360 138 358 160L330 1300Z",
+    face: { x: 180, y: 240, gap: 54, rx: 32, ry: 37, mouth: 314, m: 26, lash: true },
     calm: { mouth: "smirk", cock: true },
-    inside: () => <path d="M-10 0H370V390L296 372V214C296 172 250 150 180 150S64 172 64 214V372L-10 390Z" fill={INK} />,
+    inside: () => <>
+      <g fill="#2b1838" stroke={INK} strokeWidth="4">
+        {[[58, 452], [118, 478], [180, 456], [240, 482], [300, 452], [84, 532], [146, 548], [208, 530], [270, 552], [52, 604], [114, 620], [178, 604], [240, 626], [298, 606], [84, 688], [150, 700], [214, 686], [276, 704]].map(([x, y]) => <circle key={x + "-" + y} cx={x} cy={y} r="22" />)}
+      </g>
+      <g fill="#fff" opacity=".5">{[[50, 444], [110, 470], [172, 448], [232, 474], [292, 444], [76, 524], [138, 540], [200, 522], [262, 544]].map(([x, y]) => <circle key={x + "-" + y} cx={x} cy={y} r="5" />)}</g>
+      <Ink w={9} colour="#fff" opacity=".55" d="M34 188L44 388" />
+    </>,
     extras: () => <>
-      <g stroke="#ffb400" strokeWidth="6"><rect x="88" y="78" width="80" height="42" rx="18" fill="#3a2a66" /><rect x="192" y="78" width="80" height="42" rx="18" fill="#3a2a66" /><path d="M168 96h24" fill="none" /></g>
-      <g fill="none" stroke="#ffb400" strokeWidth="7"><circle cx="40" cy="322" r="22" /><circle cx="320" cy="322" r="22" /></g>
+      <Part fill="#ff7ab0" w={7} d="M210 130L246 2L278 10L242 138Z" />
+      <Part fill="#f7f1ff" fillOpacity=".82" w={8} d="M12 138C12 70 84 36 180 36S348 70 348 138Z" />
+      <rect x="-6" y="126" width="372" height="30" rx="14" fill="#fff" stroke={INK} strokeWidth="8" />
+      <Ink w={8} colour="#fff" d="M44 106q12 -30 44 -44" />
+      <g stroke={INK} strokeWidth="14" fill="none"><rect x="94" y="72" width="76" height="40" rx="17" /><rect x="190" y="72" width="76" height="40" rx="17" /></g>
+      <g stroke="#ffb400" strokeWidth="6"><rect x="94" y="72" width="76" height="40" rx="17" fill="#3a2a66" /><rect x="190" y="72" width="76" height="40" rx="17" fill="#3a2a66" /><path d="M170 90h20" fill="none" /></g>
+      <g className="dangle" fill="none"><g stroke={INK} strokeWidth="13"><circle cx="4" cy="286" r="22" /><circle cx="356" cy="286" r="22" /></g><g stroke="#ffb400" strokeWidth="6"><circle cx="4" cy="286" r="22" /><circle cx="356" cy="286" r="22" /></g></g>
     </>,
   },
-  /* Kabir, your best friend: a beanbag in a backwards cap, with headphones and no plans to move. */
+  /* Kabir, your best friend: a potato. A couch potato, in a backwards cap, with headphones and no plans to move. */
   friend: {
-    w: 480, screen: "ink", colours: ["#a8d936", "#4d8a0a", "#f1fbc2"],
-    shape: "M0 1300V440C0 270 110 170 240 170S480 270 480 440V1300Z" + oval(240, 190, 152, 78) + oval(404, 222, 78, 24, 10),
-    face: { x: 240, y: 318, gap: 72, rx: 35, ry: 37, mouth: 404, m: 28, lid: 0.44 },
+    food: "Potato", w: 480, screen: "ink", colours: ["#cfa15c", "#85561c", "#f4dfae"],
+    shape: "M22 1300V720C4 650 0 560 6 480C12 396 30 344 58 296C90 240 134 196 196 180C252 166 318 168 368 196C420 226 450 284 462 338C474 392 480 440 478 510C472 590 480 650 458 720V1300Z",
+    face: { x: 240, y: 342, gap: 72, rx: 37, ry: 39, mouth: 430, m: 30, lid: 0.44 },
     calm: { mouth: "flat", tilt: 0, arch: 2, lift: 8 },
     inside: () => <>
-      <path d={"M60 244C80 150 160 104 240 104S400 150 420 244Z" + oval(404, 222, 80, 26, 10)} fill="#ff6a1f" />
-      <path d="M60 244H420" stroke={INK} strokeWidth="7" strokeLinecap="round" /><circle cx="240" cy="116" r="11" fill={INK} />
+      <g fill="#9c6a2c" stroke="#6b4415" strokeWidth="3"><ellipse cx="100" cy="292" rx="15" ry="9" /><ellipse cx="398" cy="304" rx="13" ry="8" /><ellipse cx="88" cy="452" rx="17" ry="10" /><ellipse cx="392" cy="470" rx="15" ry="9" /><ellipse cx="150" cy="520" rx="13" ry="8" /><ellipse cx="338" cy="548" rx="17" ry="10" /><ellipse cx="236" cy="604" rx="13" ry="8" /><ellipse cx="70" cy="612" rx="14" ry="9" /><ellipse cx="412" cy="640" rx="13" ry="8" /></g>
+      <g fill="#85561c" opacity=".7"><circle cx="150" cy="420" r="4" /><circle cx="168" cy="436" r="3" /><circle cx="330" cy="418" r="4" /><circle cx="312" cy="438" r="3" /><circle cx="240" cy="500" r="4" /><circle cx="60" cy="372" r="4" /><circle cx="424" cy="398" r="4" /></g>
+      <Ink w={10} colour="#fff" opacity=".5" d="M70 330q-22 44 -24 100" />
     </>,
     extras: () => <>
-      <Ink w={25} d="M28 296C28 34 452 34 452 296" /><Ink w={12} d="M28 296C28 34 452 34 452 296" colour="#fff4d9" />
-      <g fill="#fff4d9" stroke={INK} strokeWidth="7"><rect x="4" y="284" width="50" height="112" rx="23" /><rect x="426" y="284" width="50" height="112" rx="23" /></g>
+      <g transform="rotate(-7 246 230)">
+        <Part fill="#ff6a1f" w={8} d={oval(396, 228, 54, 19, 8)} />
+        <Part fill="#ff6a1f" w={8} d="M118 240C128 156 184 116 246 116S364 156 374 240Z" />
+        <Ink w={5} opacity=".35" d="M246 126V234M186 140q-18 42 -20 94M306 140q18 42 20 94" />
+        <circle cx="246" cy="120" r="10" fill={INK} />
+      </g>
+      <Ink w={25} d="M30 322C30 48 450 48 450 322" /><Ink w={12} d="M30 322C30 48 450 48 450 322" colour="#fff4d9" />
+      <g fill="#fff4d9" stroke={INK} strokeWidth="7"><rect x="4" y="306" width="50" height="112" rx="23" /><rect x="426" y="306" width="50" height="112" rx="23" /></g>
     </>,
   },
-  /* Jatin, host at a Bandra café on Christmas evening: a Santa hat, a bow tie and very little patience left. */
+  /* Jatin, host at a Bandra café on Christmas evening: a slice of plum cake in a small Santa hat, with very little patience left. */
   host: {
-    w: 340, screen: "sky", colours: ["#23855a", "#0b4029", "#bdf0d2"],
-    shape: "M0 1300V200Q0 110 90 110H250Q340 110 340 200V1300Z",
-    face: { x: 170, y: 238, gap: 56, rx: 32, ry: 36, mouth: 324, m: 26, lid: 0.24 },
+    food: "Plum cake", w: 340, screen: "sky", colours: ["#8a4a26", "#45200c", "#d49a66"],
+    shape: "M0 1300V118Q0 64 54 64H286Q340 64 340 118V1300Z",
+    face: { x: 170, y: 220, gap: 56, rx: 32, ry: 34, mouth: 298, m: 26, lid: 0.24 },
+    inside: () => <>
+      <g stroke={INK} strokeWidth="3">
+        <circle cx="32" cy="236" r="11" fill="#e2132b" /><circle cx="312" cy="252" r="10" fill="#3fae4f" /><circle cx="44" cy="330" r="9" fill="#ffb400" /><circle cx="302" cy="348" r="11" fill="#e2132b" />
+        <circle cx="96" cy="372" r="9" fill="#3fae4f" /><circle cx="250" cy="388" r="9" fill="#ffb400" /><circle cx="40" cy="452" r="11" fill="#e2132b" /><circle cx="298" cy="470" r="10" fill="#3fae4f" /><circle cx="170" cy="520" r="11" fill="#ffb400" /><circle cx="92" cy="566" r="10" fill="#e2132b" /><circle cx="252" cy="580" r="10" fill="#e2132b" />
+        <g fill="#2b1108"><ellipse cx="66" cy="280" rx="9" ry="6" /><ellipse cx="282" cy="298" rx="9" ry="6" /><ellipse cx="270" cy="434" rx="9" ry="6" /><ellipse cx="70" cy="402" rx="9" ry="6" /><ellipse cx="136" cy="476" rx="9" ry="6" /><ellipse cx="214" cy="560" rx="9" ry="6" /></g>
+      </g>
+      <Part fill="#fffaf0" w={6} d="M-10 -10H350V112H330V152A17 17 0 0 1 296 152V112H272V118A14 14 0 0 1 244 118V112H228V114A12 12 0 0 1 204 114V112H190V138A19 19 0 0 1 152 138V112H136V114A12 12 0 0 1 112 114V112H96V120A14 14 0 0 1 68 120V112H44V150A17 17 0 0 1 10 150V112H-10Z" />
+    </>,
     extras: () => <>
-      <path d="M52 100C58 42 110 8 176 12C246 16 300 60 318 134C300 112 282 102 268 100Z" fill="#e2132b" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
-      <rect x="34" y="86" width="272" height="44" rx="22" fill="#fff" stroke={INK} strokeWidth="6" />
-      <circle cx="318" cy="142" r="20" fill="#fff" stroke={INK} strokeWidth="6" />
-      <path d="M170 420l-60 -32v64zM170 420l60 -32v64z" fill="#e2132b" stroke={INK} strokeWidth="6" strokeLinejoin="round" /><circle cx="170" cy="420" r="14" fill={INK} />
+      <g transform="rotate(-8 170 60)">
+        <Part fill="#e2132b" w={6} d="M98 60C102 22 140 2 178 6C216 10 242 32 252 62Z" />
+        <rect x="86" y="46" width="176" height="30" rx="15" fill="#fff" stroke={INK} strokeWidth="6" />
+        <circle cx="262" cy="42" r="15" fill="#fff" stroke={INK} strokeWidth="6" />
+      </g>
+      <path d="M170 404l-60 -32v64zM170 404l60 -32v64z" fill="#e2132b" stroke={INK} strokeWidth="6" strokeLinejoin="round" /><circle cx="170" cy="404" r="14" fill={INK} />
     </>,
   },
-  /* Mr. Iyer, bank loan manager: a wide block with flat hair, half-rim glasses, a tie and a rate he likes. */
+  /* Mr. Iyer, bank loan manager: an idli. Soft, steamed, perfectly round, and he will not move on the rate. */
   banker: {
-    w: 460, screen: "gold", colours: ["#7f9cbd", "#34506e", "#e5eff9"],
-    shape: "M0 1300V124Q0 40 84 40H376Q460 40 460 124V1300Z",
-    face: { x: 230, y: 232, gap: 76, rx: 35, ry: 35, mouth: 334, m: 28 },
+    food: "Idli", w: 460, screen: "gold", colours: ["#f8f2e4", "#cdbb98", "#ffffff"],
+    shape: "M12 1300V650C12 596 24 552 24 524C6 492 0 424 0 352C0 202 100 100 230 100S460 202 460 352C460 424 454 492 436 524C436 552 448 596 448 650V1300Z",
+    face: { x: 230, y: 290, gap: 76, rx: 35, ry: 35, mouth: 392, m: 28 },
     calm: { mouth: "flat", tilt: 3, arch: 0, lift: 24 },
-    inside: () => <path d="M-10 0H470V100H250L236 118L222 100H-10Z" fill={INK} />,
+    inside: () => <>
+      <g fill="#d6cab0" opacity=".8"><ellipse cx="60" cy="300" rx="7" ry="5" /><ellipse cx="84" cy="372" rx="6" ry="4" /><ellipse cx="46" cy="420" rx="7" ry="5" /><ellipse cx="404" cy="296" rx="7" ry="5" /><ellipse cx="382" cy="380" rx="6" ry="4" /><ellipse cx="420" cy="430" rx="7" ry="5" /><ellipse cx="150" cy="452" rx="6" ry="4" /><ellipse cx="318" cy="460" rx="6" ry="4" /><ellipse cx="96" cy="212" rx="6" ry="4" /><ellipse cx="372" cy="226" rx="6" ry="4" /><ellipse cx="120" cy="620" rx="7" ry="5" /><ellipse cx="330" cy="640" rx="7" ry="5" /></g>
+      <Ink w={7} opacity=".45" d="M20 522Q230 604 440 522" />
+      <Ink w={12} colour="#fff" d="M62 236q-26 50 -24 112" />
+    </>,
     extras: () => <>
-      <g stroke="#e5eff9" strokeWidth="5" strokeLinecap="round"><path d="M184 128h92M184 140h92M184 152h92" /></g><circle cx="230" cy="140" r="8" fill="#d1102f" />
-      <Ink w={13} d="M106 196h96M258 196h96" /><Ink w={7} d="M202 200q28 -12 56 0" />
-      <Ink w={5} d="M110 200v32q0 40 44 40t44 -40v-32M262 200v32q0 40 44 40t44 -40v-32" />
-      <path d="M158 452l72 44 72 -44 16 38 -88 50 -88 -50z" fill="#fff4d9" />
-      <path d="M230 496l30 38 -20 170 -10 16 -10 -16 -20 -170z" fill="#8a1740" />
+      <Part fill="#ee7a1c" w={8} d="M150 122C180 92 280 86 330 108C366 124 392 152 388 184C386 204 366 204 362 186C358 168 344 156 322 152C290 146 250 146 214 150C196 152 192 172 178 172C162 172 164 150 152 144C142 138 140 130 150 122Z" />
+      <Ink w={6} colour="#ffc27a" d="M196 116q40 -12 88 -6" />
+      <Part fill="#3f9a3d" w={5} d="M262 132Q286 108 318 122Q292 144 262 132Z" />
+      <g fill={INK}><circle cx="222" cy="130" r="5" /><circle cx="240" cy="122" r="4" /><circle cx="342" cy="150" r="5" /></g>
+      <g stroke="#bdb4a2" strokeWidth="6" strokeLinecap="round"><path d="M184 180h92M184 192h92M184 204h92" /></g><circle cx="230" cy="192" r="8" fill="#d1102f" />
+      <g fill="#cfe6f5" opacity=".85"><path d="M106 258v30q0 44 48 44t48 -44v-30Z" /><path d="M258 258v30q0 44 48 44t48 -44v-30Z" /></g>
+      <Ink w={13} d="M102 254h104M254 254h104" /><Ink w={7} d="M206 258q24 -12 48 0" />
+      <Ink w={5} d="M106 258v30q0 44 48 44t48 -44v-30M258 258v30q0 44 48 44t48 -44v-30" />
     </>,
   },
-  /* Deshmukh sir, exam invigilator: a tall bald pillar with bushy brows, a whistle and your chit in his hand. */
+  /* Deshmukh sir, exam invigilator: a boiled egg. Bald, hard, thirty years on the boil, with a whistle round his neck. */
   invigilator: {
-    w: 280, screen: "ink", colours: ["#c9a868", "#7a5a1f", "#f7edd0"],
-    shape: "M0 1300V150C0 62 56 14 140 14S280 62 280 150V1300Z",
-    face: { x: 140, y: 168, gap: 48, rx: 29, ry: 31, mouth: 264, m: 24, moustache: "neat", brow: 15 },
+    food: "Boiled egg", w: 320, screen: "ink", colours: ["#f6dcbb", "#b98a52", "#fffbf4"],
+    shape: "M0 1300V440C0 210 66 28 160 28S320 210 320 440V1300Z",
+    face: { x: 160, y: 192, gap: 52, rx: 30, ry: 32, mouth: 286, m: 24, moustache: "neat", brow: 15 },
     calm: { mouth: "flat", tilt: 8, arch: 0, lift: 8 },
-    inside: () => <g fill={INK}><ellipse cx="0" cy="172" rx="18" ry="40" /><ellipse cx="280" cy="172" rx="18" ry="40" /></g>,
+    inside: () => <g fill="#c79a62" opacity=".75"><circle cx="52" cy="306" r="5" /><circle cx="70" cy="334" r="4" /><circle cx="266" cy="312" r="5" /><circle cx="248" cy="342" r="4" /><circle cx="166" cy="92" r="4" /><circle cx="200" cy="78" r="3" /><circle cx="40" cy="470" r="5" /><circle cx="282" cy="490" r="5" /></g>,
     extras: () => <>
-      <Ink w={7} d="M78 50q22 -18 50 -20" colour="#fff" />
-      <Ink w={5} d="M48 336l92 96 92 -96" />
-      <rect x="116" y="422" width="52" height="30" rx="10" fill="#ffb400" stroke={INK} strokeWidth="5" /><circle cx="168" cy="437" r="15" fill="#ffb400" stroke={INK} strokeWidth="5" />
-      <g transform="rotate(12 222 540)"><rect x="192" y="504" width="60" height="70" rx="5" fill="#fff" stroke={INK} strokeWidth="5" /><Ink w={4} d="M204 522h36M204 537h36M204 552h22" /></g>
+      <Ink w={10} colour="#fff" d="M90 104q16 -40 54 -52" /><Ink w={8} colour="#fff" d="M76 142q-4 12 -5 22" />
+      <Ink w={5} d="M34 372l126 84 126 -84" />
+      <rect x="134" y="444" width="56" height="32" rx="10" fill="#ffb400" stroke={INK} strokeWidth="6" /><circle cx="192" cy="460" r="17" fill="#ffb400" stroke={INK} strokeWidth="6" /><rect x="148" y="452" width="20" height="8" rx="3" fill={INK} />
     </>,
   },
-  /* Noor, your partner: long hair, a steady voice, and every message already read. */
+  /* Noor, your partner: a bar of dark chocolate, half unwrapped. Bittersweet, a steady voice, and every message already read. */
   partner: {
-    w: 420, screen: "lilac", colours: ["#3f8fd6", "#174a8a", "#d6e8fb"],
-    shape: "M74 1300V690C30 690 0 650 0 600V370C0 160 90 46 210 46S420 160 420 370V600C420 650 390 690 346 690V1300Z",
-    face: { x: 210, y: 262, gap: 62, rx: 34, ry: 38, mouth: 350, m: 26 },
+    food: "Dark chocolate", w: 380, screen: "lilac", colours: ["#3f8fd6", "#174a8a", "#d6e8fb"],
+    shape: "M0 1300V92Q0 50 42 50H286A30 30 0 0 0 322 86A30 30 0 0 0 362 120Q380 124 380 140V1300Z",
+    face: { x: 190, y: 254, gap: 62, rx: 34, ry: 38, mouth: 336, m: 26 },
     calm: { mouth: "flat", tilt: -8, arch: 3, lift: 10 },
-    inside: () => <path d="M-10 0H430V700H346V336C346 232 312 142 252 110C150 130 74 214 74 336V700H-10Z" fill="#12234f" />,
-    extras: () => <>
-      <Ink w={5} d="M240 92C160 104 70 170 38 300V590M382 300V590" colour="#3556a8" />
-      <g fill="#ffb400" stroke={INK} strokeWidth="4"><circle cx="72" cy="350" r="11" /><circle cx="348" cy="350" r="11" /></g>
+    inside: () => <>
+      <path d="M-10 0H390V150H-10Z" fill="#5c2f1b" />
+      <g stroke="#2e140a" strokeWidth="7" strokeLinecap="round"><path d="M95 44V150M190 44V150M285 44V150" /></g>
+      <g stroke="#93593a" strokeWidth="6" strokeLinecap="round"><path d="M24 76H68M118 76H164M213 76H258" /></g>
+      <Part fill="#ffcf40" w={6} d="M-10 150L18 130L48 152L80 132L114 154L150 132L190 152L228 132L264 154L300 132L334 152L362 134L390 150V184H-10Z" />
+      <Ink w={4} colour="#b8860b" d="M-10 172H390" />
+      <Ink w={4} opacity=".3" d="M26 214l12 70M354 220l-10 64M40 520l8 60M340 540l-8 56" />
+      <rect x="106" y="470" width="168" height="76" rx="12" fill="#d6e8fb" stroke={INK} strokeWidth="6" /><Ink w={5} d="M132 498h116M150 520h80" />
     </>,
+    extras: () => <g fill="#ffb400" stroke={INK} strokeWidth="4"><circle cx="4" cy="306" r="12" /><circle cx="376" cy="306" r="12" /></g>,
   },
 };
 
