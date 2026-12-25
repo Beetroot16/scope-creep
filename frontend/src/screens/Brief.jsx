@@ -1,14 +1,14 @@
 import { useEffect } from "react";
-import { Character, sceneOf, u } from "../cast.jsx";
-import { names } from "../format.js";
+import { Character, sceneOf, spot, u } from "../cast.jsx";
+import { together } from "../format.js";
 import { sfx } from "../sounds.js";
 import { Back, Letters, Phone, PhoneDown, nameSize } from "../ui.jsx";
 import "../result-extras.css";
 
 /** The situation and the baseline to beat, shown as an incoming call. */
 export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack }) {
-  const two = scenario.cast.length > 1;
-  const title = names(scenario).join(" & ");
+  const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
+  const title = together(scenario);
 
   useEffect(() => sfx.ring(), []);       // rings until the player answers or leaves
 
@@ -30,7 +30,7 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
       </div>
 
       <div className="brief-head">
-        <p className="ringing"><i />{two ? "Incoming situation" : "Incoming call"}</p>
+        <p className="ringing"><i />{three ? "Incoming group call" : two ? "Incoming situation" : "Incoming call"}</p>
         {beat > 0 && <p className="dare"><b>Challenge</b>Beat {beat} points</p>}
         <h1 className="display" style={{ fontSize: u(nameSize(title)) }}><Letters text={title} /></h1>
         <p className="role dots">{scenario.cast.map(c => <span key={c.id}>{c.role}</span>)}</p>
@@ -39,8 +39,8 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
       <div className="stage ring">
         <span className="waves" aria-hidden="true"><i /><i /><i /></span>
         {scenario.cast.map((c, i) => (
-          <Character key={c.id} id={c.id} size={two ? 200 : 262} tall={620} eyes={two ? 100 + i * 24 : 112}
-                     className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
+          <Character key={c.id} id={c.id} size={three ? (i ? 126 : 164) : two ? 200 : 262} tall={620} eyes={three ? (i ? 118 : 96) : two ? 100 + i * 24 : 112}
+                     className={`rise ${spot(scenario.cast, i)}`} style={{ "--i": i }} />
         ))}
       </div>
 

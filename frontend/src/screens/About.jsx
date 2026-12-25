@@ -1,5 +1,5 @@
 import { Character, castOf, tones } from "../cast.jsx";
-import { names } from "../format.js";
+import { together } from "../format.js";
 import { Back, Go, Letters } from "../ui.jsx";
 
 const LINEUP = [["client", 150, 26], ["pm", 122, 58], ["papa", 132, 0], ["founder", 100, 42], ["bua", 150, 70]];     // who, width, how far down
@@ -43,7 +43,7 @@ export default function About({ scenarios = [], onBack }) {
     callers.get(id).all.push(s);
   }
   const calls = scenarios.length
-    ? [...callers.entries()].map(([key, { first, all }]) => [key, first.cast[0].id, `${names(first).join(" and ")}, ${first.cast[0].role.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`,
+    ? [...callers.entries()].map(([key, { first, all }]) => [key, first.cast[0].id, `${together(first).replace(" & ", " and ")}, ${first.cast[0].role.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}`,
         all.length > 1 ? all.map(s => s.title).join(" / ") : first.goal, tones(castOf(first.cast[0].id).screen)])
     : CALLS.map(([id, who, what]) => [id, id, who, what, tones(castOf(id).screen)]);
 

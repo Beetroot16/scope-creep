@@ -116,6 +116,13 @@ ol, ul { list-style: none; }
 /* Two on one call stand side by side. */
 .char.first { left: 31%; z-index: 1; }
 .char.second { left: 70%; }
+/* Three: the first one in the middle, a step in front. */
+.char.lead { left: 50%; z-index: 2; }
+.char.left { left: 18%; z-index: 1; }
+.char.right { left: 82%; z-index: 1; }
+.stage .char.left:not(.aside), .stage .char.right:not(.aside) { z-index: 3; }
+.tile .what[data-three] { font-size: 11px; letter-spacing: .01em; }
+.tile-cast .char.left, .tile-cast .char.right, .hero-cast .char.left, .hero-cast .char.right, .daily-cast .char.left, .daily-cast .char.right { top: calc(var(--u) * 18); }
 .char { transition: scale .5s var(--spring), opacity .4s; transform-origin: 50% 30%; }
 .char.aside { scale: .93; translate: -50% 2%; }
 .stage .char:not(.aside) { z-index: 2; }

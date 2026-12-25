@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Character, sceneOf, tones, u } from "../cast.jsx";
-import { names } from "../format.js";
+import { Character, sceneOf, spot, tones, u } from "../cast.jsx";
+import { together } from "../format.js";
 import { skills, unlocked } from "../progress.js";
 import "../home-extras.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
@@ -39,12 +39,12 @@ function callOfTheDay(scenarios, progress) {
   return open[n % open.length];
 }
 
-/** One or two callers, standing in a card. */
+/** One, two or three callers, standing in a card. */
 function Heads({ scenario, size, tall, eyes, asleep }) {
-  const two = scenario.cast.length > 1;
+  const share = [1, 0.78, 0.56][scenario.cast.length - 1];
   return scenario.cast.map((c, i) => (
-    <Character key={c.id} id={c.id} size={two ? size * 0.78 : size} tall={tall} eyes={eyes} mood={asleep ? "asleep" : "calm"}
-               className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
+    <Character key={c.id} id={c.id} size={size * share} tall={tall} eyes={eyes} mood={asleep ? "asleep" : "calm"}
+               className={`rise ${spot(scenario.cast, i)}`} style={{ "--i": i }} />
   ));
 }
 
@@ -82,7 +82,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       {next && (
         <button className="hero" style={sceneOf(next)} onClick={() => onPick(next)}>
           <span className="ringing"><i />{fresh ? "Start here" : progress[next.id]?.won ? "Call again" : "Next call"}</span>
-          <b className="display hero-name" style={{ fontSize: u(nameSize(names(next).join(" & "), 48)) }}>{names(next).join(" & ")}</b>
+          <b className="display hero-name" style={{ fontSize: u(nameSize(together(next), 48)) }}>{together(next)}</b>
           <span className="hero-role">{next.cast[0].role}</span>
           <span className="hero-goal">{next.goal.split(". ")[0].replace(/\.$/, "")}.</span>
           <span className="hero-go">Pick up <Phone size={20} /></span>
@@ -120,7 +120,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         <button className="daily" style={sceneOf(today)} onClick={() => onPick(today)}>
           <span className="ringing"><i />Call of the day</span>
           <b>{today.title}</b>
-          <span className="daily-who">{names(today).join(" & ")}</span>
+          <span className="daily-who">{together(today)}</span>
           <span className="daily-go"><Arrow size={18} /></span>
           <span className="daily-cast"><Heads scenario={today} size={120} tall={130} /></span>
         </button>
@@ -147,7 +147,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
                   <span className="badge" data-won={best?.won || undefined}>
                     {!open ? <><Lock />{before ? `After ${before.cast[0].name}` : null}</> : best ? <>{best.won && <Check size={15} />}{best.best}</> : s.level ? `Level ${s.level}` : <Arrow size={18} />}
                   </span>
-                  <span className="what">{names(s).join(" & ")}</span>
+                  <span className="what" data-three={s.cast.length > 2 || undefined}>{together(s)}</span>
                   <b>{s.title}</b>
                   <span className="tile-cast"><Heads scenario={s} size={120} tall={130} asleep={!open} /></span>
                 </button>

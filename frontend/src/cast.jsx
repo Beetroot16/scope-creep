@@ -290,6 +290,61 @@ export const CAST = {
       <g className="dangle" fill="none"><g stroke={INK} strokeWidth="13"><circle cx="4" cy="286" r="22" /><circle cx="356" cy="286" r="22" /></g><g stroke="#ffb400" strokeWidth="6"><circle cx="4" cy="286" r="22" /><circle cx="356" cy="286" r="22" /></g></g>
     </>,
   },
+  /* Reeva, queen of the table: a macaron tower. Perfect shell, pearls, gold leaf, and she cracks nobody a real smile. */
+  reeva: {
+    food: "Macaron", w: 420, screen: "lilac", colours: ["#4fc7b4", "#17796c", "#d2fff5"],
+    shape: "M0 330C0 150 90 56 210 56S420 150 420 330Q424 366 398 378V424Q424 436 420 474V730Q424 766 398 778V824Q424 836 420 874V2400H0V874Q-4 836 22 824V778Q-4 766 0 730V474Q-4 436 22 424V378Q-4 366 0 330Z",
+    face: { x: 210, y: 208, gap: 68, rx: 35, ry: 37, mouth: 292, m: 28, lid: 0.3, lash: true },
+    calm: { mouth: "smirk", cock: true },
+    inside: () => <>
+      {[0, 400, 800, 1200].map(d => <g key={d} transform={`translate(0 ${d})`}>
+        <rect x="-10" y="372" width="440" height="58" fill={CREAM} />
+        <path d={"M-14 348" + "q14 30 28 0".repeat(16) + "V322H-14Z"} fill="#2fa392" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
+        <path d={"M-14 454" + "q14 -30 28 0".repeat(16) + "V480H-14Z"} fill="#2fa392" stroke={INK} strokeWidth="6" strokeLinejoin="round" />
+      </g>)}
+      <Ink w={11} colour="#fff" opacity=".6" d="M48 214q20 -70 78 -102" />
+    </>,
+    extras: () => <>
+      <g fill="#ffc21a" stroke={INK} strokeWidth="5" strokeLinejoin="round"><path d="M270 82l26 -14 20 18 -14 22 -30 -4z" /><path d="M330 116l16 -4 8 16 -16 8z" /><path d="M248 104l12 -2 2 12 -12 2z" /></g>
+      <g fill="#fff" stroke={INK} strokeWidth="5">{[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => <circle key={i} cx={210 + i * 38} cy={556 - i * i * 4} r="17" />)}</g>
+      <g className="dangle" fill="#fff" stroke={INK} strokeWidth="6"><circle cx="16" cy="268" r="17" /><circle cx="404" cy="268" r="17" /></g>
+    </>,
+  },
+  /* Gunjan, second in command: a tub of popcorn. So full of secrets that they keep popping out of the top. */
+  gunjan: {
+    food: "Popcorn", w: 400, screen: "blue", colours: ["#ffe28a", "#d99a1c", "#fff8dc"],
+    shape: "M54 2400L6 214C-14 176 14 132 56 134C50 82 108 54 146 80C160 28 236 26 254 78C296 50 352 84 344 134C388 132 414 176 394 214L346 2400Z",
+    face: { x: 200, y: 316, gap: 64, rx: 36, ry: 41, mouth: 406, m: 28, lash: true },
+    calm: { mouth: "grin", tilt: -12, lift: 18 },
+    inside: () => <>
+      <path d="M-10 214H410V2400H-10Z" fill={CREAM} />
+      <g fill="#35b8e8">{[20, 134, 248, 362].map(x => <path key={x} d={`M${x} 214h50l${(200 - x - 25) * 0.25} 2190h-38z`} />)}</g>
+      <Ink w={6} colour="#d99a1c" d="M60 140q24 6 32 28M150 86q-8 30 14 46M250 84q10 28 -12 48M340 140q-26 2 -34 26M196 128q10 18 0 36M112 124q14 4 18 18M288 124q-14 4 -18 18" />
+      <Ink w={9} d="M-10 214H410" />
+    </>,
+    extras: () => <>
+      <Part fill="#fff3c0" w={7} d="M306 40c-14 -20 12 -40 26 -22c18 -14 40 8 26 26c10 20 -16 34 -28 18c-18 10 -36 -8 -24 -22z" />
+      <Part fill="#fff3c0" w={7} d="M62 66c-12 -16 8 -34 22 -20c16 -12 34 8 22 22c8 18 -14 28 -24 16c-16 8 -30 -6 -20 -18z" />
+      <Cheeks x={200} y={376} gap={126} colour="#ffb08a" />
+      <g className="dangle" fill="none"><g stroke={INK} strokeWidth="13"><circle cx="14" cy="372" r="20" /><circle cx="386" cy="372" r="20" /></g><g stroke="#ffb400" strokeWidth="6"><circle cx="14" cy="372" r="20" /><circle cx="386" cy="372" r="20" /></g></g>
+    </>,
+  },
+  /* Kuhu: a marshmallow. Soft all the way through, and looking at something nobody else can see. */
+  kuhu: {
+    food: "Marshmallow", w: 390, screen: "blue", colours: ["#ffd3e6", "#e08fb8", "#ffffff"],
+    shape: "M0 2400V140C0 60 60 34 195 34S390 60 390 140V2400Z",
+    face: { x: 195, y: 210, gap: 70, rx: 39, ry: 45, mouth: 306, m: 26, lash: true },
+    calm: { mouth: "smile", tilt: -9, arch: 10, lift: 20, look: [7, -13] },
+    inside: () => <>
+      <g fill="none" stroke="#fff" strokeWidth="34" opacity=".75">{[430, 580, 730, 880, 1030, 1180, 1330, 1480, 1630].map(y => <path key={y} d={`M-20 ${y + 60}Q195 ${y + 70} 410 ${y - 40}`} />)}</g>
+      <Ink w={6} colour="#e08fb8" opacity=".7" d="M20 116Q195 168 370 116" />
+      <Ink w={11} colour="#fff" opacity=".9" d="M36 250V176" />
+    </>,
+    extras: () => <>
+      <Cheeks x={195} y={278} gap={132} colour="#ff9cc4" rx={26} ry={16} />
+      <g transform="translate(306 74)" stroke={INK} strokeWidth="6">{[0, 72, 144, 216, 288].map(a => <ellipse key={a} cx="0" cy="-24" rx="15" ry="20" fill="#fff" transform={`rotate(${a})`} />)}<circle r="13" fill="#ffc21a" /></g>
+    </>,
+  },
   /* Kabir, your best friend: a potato. A couch potato, in a backwards cap, with headphones and no plans to move. */
   friend: {
     food: "Potato", w: 480, screen: "ink", colours: ["#cfa15c", "#85561c", "#f4dfae"],
@@ -577,6 +632,9 @@ function Face({ who, mood }) {
 }
 
 export const u = n => `calc(var(--u) * ${n})`;
+
+/** Where caller number i stands: alone, side by side, or three with the first one in the middle. The places are in styles.css. */
+export const spot = (cast, i) => (cast.length === 1 ? "solo" : cast.length === 2 ? ["first", "second"][i] : ["lead", "left", "right"][i]);
 
 /**
  * One caller. size is the width on screen and tall is how far down the body is drawn, both in --u units.

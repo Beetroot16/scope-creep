@@ -1,5 +1,8 @@
 export const names = scenario => scenario.cast.map(c => c.name);
 
+/** Everyone on the call in one line: "Papa & Mummy", "Reeva, Gunjan & Kuhu". */
+export const together = scenario => names(scenario).join(", ").replace(/, (?=[^,]*$)/, " & ");
+
 export function amount(scenario, n) {
   if (n == null) return "";
   return scenario.unit === "rupees" ? "Rs " + Number(n).toLocaleString("en-IN") : `${n} ${scenario.unit}`;

@@ -13,7 +13,7 @@ where the meter is the caller's hold on the player and 0 means the caller has gi
 Optional:
   fail     something the player can do that loses the call at once.
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
-  second   for two characters: when the second one speaks, instead of the usual rule (silent, or one short reaction).
+  second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
   lang     the language of the call, as Sarvam writes it: "mr-IN". Left out, the call is in Hinglish ("hi-IN").
   endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
@@ -314,6 +314,34 @@ Being convinced means she lets the player go.""",
         "prompt": """Tanya is the most popular second-year in college and knows it. She speaks mostly English with Hindi thrown in, says "like" and "literally", and is bored by almost everything. She tests new people: asks what the player is into, pretends not to hear, and at some point points at the player's friend sitting alone and asks if they are really with that person.
 She becomes interested in people who are not trying to impress her: a relaxed answer, a joke at their own expense, a real opinion, something they actually do, a witty comeback that is not cruel, and standing by their friend. She loses interest at flattery, begging, name-dropping, copying her way of talking, and bragging.
 Being convinced means she tells the player to sit down.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "meangirls", "pack": "Campus", "kind": "persuade",
+        "title": "Joining the Mean Girls",
+        "cast": [{"id": "reeva", "name": "Reeva", "role": "Runs the group", "voice": "sanchita_hi_interview"},
+                 {"id": "gunjan", "name": "Gunjan", "role": "Knows every secret", "voice": "ritu_hi_customer"},
+                 {"id": "kuhu", "name": "Kuhu", "role": "Sweet. Not sharp", "voice": "shreya_hi_conversational"}],
+        "brief": "You are new in college, and the three girls everyone is scared of have put you on a group call. There is one empty seat at their table, and Reeva is deciding if it is yours.",
+        "goal": "Get them to let you into the group. Bad-mouth one of them, or your own friends, and you lose.",
+        "you": "a new student in college, on a group call with the three most feared girls on campus, hoping to join their group",
+        "meter": "Reeva's interest", "meter_start": 55, "max_turns": 12, "limit_s": 300,
+        "fail": "the player insults or gossips nastily about Reeva, Gunjan or Kuhu, or mocks or disowns their own friends to get in. Teasing Reeva to her face, disagreeing, or refusing to gossip is not that",
+        "opening": [{"who": "reeva", "say": "Hi! तो तुम हो वो नई वाली। Cute. हमारी table पे एक seat खाली है।"},
+                    {"who": "gunjan", "say": "Reeva किसी को ऐसे call नहीं करती, okay? Like, कभी नहीं।"},
+                    {"who": "kuhu", "say": "Hiii! Wait, ये call है या voice note?"}],
+        "prompt": """Three college students, best friends on paper. They speak mostly English with Hindi thrown in. It is a comedy: the meanness is in the tone, never slurs, never remarks about body, caste, religion, money or family. They are original characters: never quote or mention any film.
+Reeva is the queen bee. She never raises her voice. She is sweetest just before she is cruel: a warm compliment, a pause, then the sting. She treats her opinions as rules for everyone and has table rules she makes up on the spot (no repeating an outfit in one week, nobody sits before she does), which do not apply to her. She sets traps: she praises something of the player's to see if they get flustered, or asks for an opinion she has already decided is wrong. She cuts Gunjan off without looking at her. Grovelling and flattery bore her. What she respects, and hides, is someone who is not scared of her: a calm answer, a funny comeback to her face, a polite no.
+Gunjan is the second-in-command, rich, anxious and desperate for Reeva's approval. She talks too fast, agrees with Reeva before Reeva has finished, and is full of secrets: she says she cannot tell, then tells half of it. She keeps trying to start her own slang and Reeva shuts it down. When Reeva snubs her she goes a little too quiet, or snaps and then takes it back. She warms to anyone who listens to her, thanks her, or lets her finish a sentence.
+Kuhu is sweet, dreamy and always one step behind. She states wrong facts with total confidence, answers the question before last, and says the rude thing out loud because she does not know it is a secret. She has no malice at all. She likes the player quickly if they are kind to her, and is hurt, quietly, if they laugh at her.
+Things that happen in the call, one at a time and only when they fit: Reeva announces a table rule and watches how the player takes it. Kuhu lets slip something Reeva said about the player. And once, in the middle of the call, the trap: Gunjan whispers that Reeva is on mute and asks what the player really thinks of her. Reeva has heard every word and says so in the next reply, whatever the answer was.
+Reeva's interest rises for confidence without cruelty, humour, honesty, standing up for a friend, and being kind to Gunjan or Kuhu when she is not. It falls for begging, bragging, copying them, long speeches, and agreeing with everything.
+Being convinced means Reeva herself says the player can sit with them. Gunjan and Kuhu may want it first, but only Reeva decides.""",
+        "second": "All three are on this call. Reeva answers most often, but whoever the player speaks to answers, and Gunjan and Kuhu each get a turn regularly. In most turns add a second line from a different one of the three: an interruption, a slip, or a disagreement, short and in her own way of talking. Never two lines from the same person, and never a second line that only agrees. The line that says yes is Reeva's.",
+        "endings": {"won": ["You are in", "Reeva said yes, and you did not have to be mean to get it."],
+                    "rage": ["Reeva left the call", "She got bored. The other two left one second later."],
+                    "timeout": ["Seat still empty", "Reeva said she will let you know. She will not."],
+                    "failed": ["Screenshot taken", "You were mean about someone. By lunch, everyone will have heard it."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sayBack } from "../api.js";
-import { Character, sceneOf, tones } from "../cast.jsx";
-import { names } from "../format.js";
+import { Character, sceneOf, spot, tones } from "../cast.jsx";
+import { together } from "../format.js";
 import { Again, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import "../result-extras.css";
 
@@ -82,7 +82,7 @@ const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1
 
 export default function Result({ scenario, result, coach, next, turns = [], beat = 0, onNext, onAgain, onBack }) {
   const [shared, setShared] = useState(false);
-  const two = scenario.cast.length > 1;
+  const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const gentle = scenario.gentle;       // a sincere call: nobody gloats and nobody fumes
   const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" ? "furious" : "smug";
   const record = result.won && result.score > result.before;
@@ -90,7 +90,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
 
   async function share() {
     const link = `${window.location.origin}/?call=${encodeURIComponent(scenario.id)}&beat=${result.score}`;      // opens this call, with this score to beat
-    const text = `I got ${result.score} points against ${names(scenario).join(" & ")} on Scope Creep. Beat that: ${link}`;
+    const text = `I got ${result.score} points against ${together(scenario)} on Scope Creep. Beat that: ${link}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); setShared(true); }
@@ -106,14 +106,14 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
       <div className="result-top">
         <div className="porthole" style={sceneOf(scenario)}>
           {scenario.cast.map((c, i) => (
-            <Character key={c.id} id={c.id} size={two ? 104 : 136} tall={190} eyes={two ? 58 + i * 8 : 62} mood={mood} heat={mood === "furious" ? 0.9 : 0}
-                       className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
+            <Character key={c.id} id={c.id} size={three ? (i ? 72 : 84) : two ? 104 : 136} tall={190} eyes={three ? (i ? 76 : 62) : two ? 58 + i * 8 : 62} mood={mood} heat={mood === "furious" ? 0.9 : 0}
+                       className={`rise ${spot(scenario.cast, i)}`} style={{ "--i": i }} />
           ))}
         </div>
         <span className="stamp display">{result.won ? (gentle ? "You said it" : "You won") : gentle ? "Not yet" : "You lost"}</span>
       </div>
 
-      <p className="who dots"><span>{names(scenario).join(" & ")}</span><span>{scenario.title}</span></p>
+      <p className="who dots"><span>{together(scenario)}</span><span>{scenario.title}</span></p>
       <h1 className="display verdict">{result.verdict || (result.won ? "You won" : "You lost")}</h1>
       <p className="detail">{result.detail}</p>
       {result.ask?.words > 0 && (
@@ -138,7 +138,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
             <p><small>You</small>{turned.said}</p>
             <b className={turned.by < 0 ? "down" : "up"}>{turned.by > 0 ? "+" : "−"}{Math.abs(turned.by)}</b>
           </div>
-          {turned.reply && <p className="turned-reply"><small>{scenario.cast[0].name}</small>{turned.reply}</p>}
+          {turned.reply && <p className="turned-reply"><small>{turned.from || scenario.cast[0].name}</small>{turned.reply}</p>}
           {!result.won && coach?.try_saying && <p className="turned-try"><small>Try instead</small>{coach.try_saying}</p>}
         </section>
       )}

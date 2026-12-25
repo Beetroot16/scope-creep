@@ -126,7 +126,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       }
       if (m.t === "lines") {
         const meter = m.game?.meter;
-        if (c.said !== null && typeof meter === "number") c.turns.push({ said: c.said, before: c.meter, after: meter, reply: m.lines[0]?.text || "" });
+        if (c.said !== null && typeof meter === "number") c.turns.push({ said: c.said, before: c.meter, after: meter, reply: m.lines[0]?.text || "", from: m.lines[0]?.name || "" });
         if (typeof meter === "number") c.meter = meter;
         c.said = null;
         c.speaking = true; c.pending.push(...m.lines); c.chain = c.chain.then(() => patch({ game: m.game }));

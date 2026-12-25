@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Character, heatFor, moodFor, sceneOf } from "../cast.jsx";
+import { Character, heatFor, moodFor, sceneOf, spot } from "../cast.jsx";
 import { amount, clock, moodColour } from "../format.js";
 import { Flag, Mic, PhoneDown, Words } from "../ui.jsx";
 
@@ -22,7 +22,7 @@ export default function Call({ scenario, call, onHangUp }) {
   const goal = goalOf(scenario, game, call.seconds);
   const done = Math.max(0, Math.min(1.18, goal.done || 0));
   const who = scenario.cast.find(c => c.id === call.who) || scenario.cast.find(c => c.name === call.speaker) || scenario.cast[0];
-  const two = scenario.cast.length > 1;
+  const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const mine = call.phase === "listening" || call.phase === "missed";
 
   // When the meter moves, say by how much, and let the caller react.
@@ -73,16 +73,16 @@ export default function Call({ scenario, call, onHangUp }) {
 
       <div className="says" aria-live="polite">
         {call.caption
-          ? <p className="bubble" key={call.caption} style={two ? { "--tail": who === scenario.cast[0] ? "30%" : "70%" } : undefined} data-long={length > 110 ? 2 : length > 70 ? 1 : undefined}><small>{call.speaker}</small><Words text={call.caption} /></p>
+          ? <p className="bubble" key={call.caption} style={two ? { "--tail": { first: "30%", second: "70%", lead: "50%", left: "18%", right: "82%" }[spot(scenario.cast, scenario.cast.indexOf(who))] } : undefined} data-long={length > 110 ? 2 : length > 70 ? 1 : undefined}><small>{call.speaker}</small><Words text={call.caption} /></p>
           : <p className="dialling">Ringing<i>.</i><i>.</i><i>.</i></p>}
       </div>
 
       <div className="stage" data-jolt={kick}>
         {scenario.cast.map((c, i) => {
           const active = c.id === who.id;
-          return <Character key={c.id} id={c.id} size={two ? 214 : 318} tall={560} eyes={two ? 124 + i * 16 : 150}
+          return <Character key={c.id} id={c.id} size={three ? (i ? 132 : 164) : two ? 214 : 318} tall={560} eyes={three ? (i ? 132 : 112) : two ? 124 + i * 16 : 150}
                             mood={moodFor(game.meter, scenario.gentle)} heat={heatFor(game.meter, scenario.gentle)} speaking={active && call.phase === "talking"} state={active ? state : "idle"}
-                            className={`${two ? (i ? "second" : "first") : "solo"} ${two && !active ? "aside" : ""}`} />;
+                            className={`${spot(scenario.cast, i)} ${two && !active ? "aside" : ""}`} />;
         })}
       </div>
 

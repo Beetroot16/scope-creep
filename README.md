@@ -46,7 +46,7 @@ Nineteen more calls were added on 25 December 2026 and **have not been played ye
 |---|---|
 | Work | Get 5 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
 | Family | Tell Papa you are seeing someone. Get a gaming PC "for studies". Own up to the burnt milk. Come out to Mummy (a sincere practice call: nobody shouts) |
-| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." Get a seat at Tanya's table |
+| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." Get a seat at Tanya's table. Joining the Mean Girls: three on one call, win over Reeva without being mean |
 | Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir into Genshin co-op |
 | Everyday | A table in Bandra on Christmas evening. A lower loan rate from Mr. Iyer |
 | Caught | Papa found your cigarettes. The invigilator found your chit. Mummy hears the flight announcement. Noor saw the messages |
@@ -247,7 +247,7 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are four kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes), `stall` (keep them on the line) and `refuse` (a scam: give nothing, then hang up; the meter is the caller's hold on the player, and it needs a `fail` that says what giving in means). Copy the closest existing call and change it.
 
-Five optional fields: `fail` (something the player can do that loses at once), `second` (for two characters: when the second one speaks, instead of the usual one short reaction), `endings` (the call's own words for a result), `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly) and `lang` (`mr-IN` for a call in Marathi; the voice must be one that speaks it). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
+Five optional fields: `fail` (something the player can do that loses at once), `second` (for two or three characters: who speaks when, instead of the usual one short reaction; at most two lines a turn), `endings` (the call's own words for a result), `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly) and `lang` (`mr-IN` for a call in Marathi; the voice must be one that speaks it). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
 
 **The character comes for free.** Every caller is something to eat: Mehta is a samosa, Papa is a coconut, Mummy is a raw mango. A cast id the frontend has not seen gets something from the pantry (a laddu, a momo, a mirchi), a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: the food's name, a shape, three colours, where the eyes and mouth sit, and any extras (a leaf, a bindi, a headset). Do not make the body red: callers turn red as they lose patience.
 
