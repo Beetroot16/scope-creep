@@ -125,7 +125,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       {fresh && onTour && (
         <button className="tour-link" onClick={onTour}>
           <i><Play /></i>
-          <span>See how a call goes<small>A one-minute tour. Nothing is recorded.</small></span>
+          <span>See how a call goes<small>Under a minute, with a voice. Nothing is recorded.</small></span>
           <Arrow size={20} />
         </button>
       )}
@@ -191,7 +191,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       ))}
 
       <Custom onMade={onPick} onSignIn={account.needed && !account.me ? onSignIn : null} />
-      {onTour && <button className="about-link" onClick={onTour}>Take the one-minute tour <Arrow size={20} /></button>}
+      {onTour && <button className="about-link" onClick={onTour}>See how a call goes <Arrow size={20} /></button>}
       <button className="about-link second" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
       <p className="credit">Voices, ears and brains by Sarvam AI.</p>
       </div>

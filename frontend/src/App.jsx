@@ -212,9 +212,9 @@ export default function App() {
   }, [screen, scenario, result]);
 
   let page;
-  const tour = () => move(() => setScreen("tour"));
+  const tour = () => { sfx.tap(); move(() => setScreen("tour")); };      // the tap also lets the tour's voice start at once
   if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
-  else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onSignIn={startSignIn} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
+  else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
   else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;

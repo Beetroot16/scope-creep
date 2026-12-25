@@ -1,4 +1,4 @@
-/* The guided tour: the real screens underneath, a light on one thing, a finger where you would tap, and a card that says what and why. */
+/* The guided tour: the real screens underneath, a light on one thing, a finger where you would tap, and a card with one line that a voice reads out. */
 
 .tour { background: var(--ink); }
 .tour-demo { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
@@ -21,62 +21,65 @@
 @keyframes tour-press { 0%, 28%, 100% { scale: 1; } 14% { scale: .78; } }
 @keyframes tour-ring { 0%, 12% { scale: 1; opacity: 0; } 16% { opacity: .9; } 60%, 100% { scale: 2.3; opacity: 0; } }
 
-/* The card. */
-.tour-card { position: absolute; z-index: 22; left: 10px; right: 10px; padding: 14px 18px 14px; border-radius: 30px; background: var(--cream); color: var(--ink);
+/* The card: one line, and the few controls. */
+.tour-card { position: absolute; z-index: 22; left: 10px; right: 10px; padding: 14px 16px 12px; border-radius: 28px; background: var(--cream); color: var(--ink);
   box-shadow: 0 0 0 3px var(--ink), 0 22px 44px -14px #000c; }
 .tour-card[data-y=bottom] { bottom: max(10px, env(safe-area-inset-bottom)); animation: tour-up .45s var(--out) both; }
 .tour-card[data-y=top] { top: max(10px, env(safe-area-inset-top)); animation: tour-down .45s var(--out) both; }
 @keyframes tour-up { from { transform: translateY(26px); opacity: 0; } }
 @keyframes tour-down { from { transform: translateY(-26px); opacity: 0; } }
 
-.tour-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
-.tour-dots { display: flex; align-items: center; gap: 5px; }
-.tour-dots li { width: 8px; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 20%, transparent); transition: width .35s var(--spring), background-color .3s; }
-.tour-dots li[data-done] { background: var(--ink); }
-.tour-dots li[data-now] { width: 26px; background: var(--rani); }
-.tour-skip { margin: -6px -10px -6px 0; padding: 10px 12px; border-radius: 99px; font-size: 15px; font-weight: 700; opacity: .72; }
+/* How far along: one bar a step, and the one being played fills as it plays. */
+.tour-bars { display: flex; gap: 4px; }
+.tour-bars li { flex: 1; height: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.tour-bars li[data-done] { background: var(--ink); }
+.tour-bars li i { display: block; height: 100%; border-radius: 99px; background: var(--rani); transform-origin: left; animation: tour-fill linear both; }
+.tour-bars[data-paused] li i { animation-play-state: paused; }
+@keyframes tour-fill { from { transform: scaleX(0); } }
 
-.tour-words { margin-top: 6px; animation: in .35s var(--out) both; }
-.tour-words h2 { font-size: 25px; line-height: 1; color: var(--blue); text-wrap: balance; }
-.tour-words p { margin-top: 7px; font-size: 16.5px; line-height: 1.3; font-weight: 550; }
-.tour-words .tour-why { margin-top: 9px; padding-top: 9px; border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size: 14.5px; line-height: 1.3; font-weight: 500; opacity: .95; }
-.tour-why b { display: inline-block; margin-right: 7px; padding: 1px 8px 0; border-radius: 99px; background: var(--gold); font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; vertical-align: 1px; }
-.tour-facts { display: grid; gap: 5px; margin-top: 10px; padding-top: 10px; border-top: 2px solid color-mix(in srgb, var(--ink) 12%, transparent); font-size: 14.5px; line-height: 1.28; font-weight: 550; }
-.tour-facts li { display: flex; gap: 6px; align-items: flex-start; }
-.tour-facts .icon { margin-top: 1px; }
+.tour-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 2px 0; min-height: 58px; font-size: 24px; line-height: 1.14; font-weight: 700; letter-spacing: -.015em; text-wrap: balance; animation: in .3s var(--out) both; }
+.tour-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px 4px 8px; border-radius: 99px; color: #fff; font-size: 13.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.tour-badge.dont { background: var(--rani); }
+.tour-badge.do { background: var(--mint); color: var(--ink); }
+.tour-line > span { flex: 1 1 100%; }
 
-.tour-nav { display: flex; gap: 8px; margin-top: 12px; }
-.tour-back { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 11%, transparent); transition: scale .25s var(--spring); }
-.tour-next { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; padding: 0 18px 0 24px; border-radius: 28px; background: var(--blue); color: var(--cream); font-size: 19px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; transition: scale .25s var(--spring); }
-.tour-back:active, .tour-next:active { scale: .96; }
-.tour-later { display: block; width: 100%; margin-top: 4px; padding: 10px 0 2px; text-align: center; font-size: 15.5px; font-weight: 700; opacity: .75; }
+.tour-controls { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.tour-controls button { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 9%, transparent); transition: scale .25s var(--spring), opacity .2s; }
+.tour-controls button:active { scale: .92; }
+.tour-controls button:disabled { opacity: .35; }
+.tour-controls .tour-skip { width: auto; margin-left: auto; padding: 0 16px; border-radius: 99px; background: none; font-size: 15.5px; font-weight: 700; opacity: .72; }
+.tour-controls .tour-next { width: 56px; border-radius: 99px; background: var(--ink); color: var(--cream); }
+.tour-next[data-waits] { background: var(--blue); width: 76px; }
+
+/* The one big button: Start, and at the end, the call. */
+.tour-go { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; margin-top: 12px; padding: 0 20px; border-radius: 30px; background: var(--blue); color: var(--cream); font-size: 20px; font-weight: 700; letter-spacing: -.01em; text-align: left; transition: scale .25s var(--spring); }
+.tour-go:active { scale: .97; }
+.tour-go > span { flex: 1; }
+.tour-go em { font-style: normal; font-size: 14px; font-weight: 600; opacity: .8; }
+.tour:not([data-started]) .tour-line { min-height: 0; }
 
 /* A short phone: the same card, a little tighter. */
 @media (max-height: 660px) {
-  .tour-card { padding: 10px 16px 12px; border-radius: 26px; }
-  .tour-words h2 { font-size: 22px; }
-  .tour-words p { font-size: 15.5px; margin-top: 5px; }
-  .tour-words .tour-why, .tour-facts { font-size: 13.5px; margin-top: 7px; padding-top: 7px; }
-  .tour-nav { margin-top: 9px; }
-  .tour-back, .tour-next { height: 48px; min-height: 48px; }
-  .tour-back { width: 48px; }
+  .tour-card { padding: 12px 14px 10px; border-radius: 24px; }
+  .tour-line { margin-top: 10px; min-height: 50px; font-size: 21px; }
+  .tour-controls { margin-top: 6px; }
+  .tour-controls button { width: 40px; height: 40px; }
+  .tour-go { min-height: 50px; margin-top: 8px; }
 }
 
 /* Laptops: the card sits beside what it is talking about. */
 @media (min-width: 900px) and (min-height: 600px) {
-  .tour-card { width: min(440px, calc(100% - var(--side) * 2)); padding: 18px 22px 18px; border-radius: 34px; }
+  .tour-card { width: min(440px, calc(100% - var(--side) * 2)); padding: 18px 20px 14px; border-radius: 32px; }
   .tour-card[data-x=left] { left: var(--side); right: auto; }
   .tour-card[data-x=right] { right: var(--side); left: auto; }
   .tour-card[data-y=bottom] { bottom: 32px; }
   .tour-card[data-y=top] { top: 32px; }
-  .tour-words h2 { font-size: 30px; }
-  .tour-words p { font-size: 17.5px; }
-  .tour-words .tour-why, .tour-facts { font-size: 15.5px; }
+  .tour-line { font-size: 28px; min-height: 66px; }
 }
 
 @media (hover: hover) {
-  .tour-next:hover, .tour-back:hover { scale: 1.03; }
-  .tour-skip:hover, .tour-later:hover { opacity: 1; }
+  .tour-controls button:hover:not(:disabled), .tour-go:hover { scale: 1.04; }
+  .tour-controls .tour-skip:hover { opacity: 1; }
 }
 
 /* Home: the way into the tour. */

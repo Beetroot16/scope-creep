@@ -32,6 +32,9 @@ function note(ctx, out, freq, at, length, { type = "sine", peak = 0.09, slide = 
   osc.stop(t + length + 0.02);
 }
 
+/** Where sound goes, for anything else on the page that makes some (the guided tour's voices). Null when sound is off. */
+export const speaker = audio;
+
 const play = notes => { const ctx = audio(); if (ctx) notes.forEach(n => note(ctx, ctx.destination, ...n)); };
 
 export const sfx = {
