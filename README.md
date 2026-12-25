@@ -137,7 +137,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
 | `frontend/src/screens/` | Home, Brief (the incoming call), Call, Result and About screens |
-| `frontend/src/cast.jsx` | The characters: each caller's body shape, colours and live face, and the moods that follow the meter |
+| `frontend/src/cast.jsx` | The characters, all food: each caller's shape, colours and live face, and the moods that follow the meter |
 | `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
 | `frontend/src/sounds.js` | The ring and the small sounds, made in code |
 | `frontend/src/styles.css` | Every colour, size and animation. Phone first; the wide layout for laptops is the block at the end |
@@ -180,7 +180,7 @@ Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are three kinds: `n
 
 Three optional fields: `fail` (something the player can do that loses at once), `endings` (the call's own words for a result) and `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
 
-**The character comes for free.** A cast id the frontend has not seen gets a body, colours, a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: a shape, three colours, where the eyes and mouth sit, and any extras (a tie, a bindi, a headset).
+**The character comes for free.** Every caller is something to eat: Mehta is a samosa, Papa is a coconut, Mummy is a raw mango. A cast id the frontend has not seen gets something from the pantry (a laddu, a momo, a mirchi), a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: the food's name, a shape, three colours, where the eyes and mouth sit, and any extras (a leaf, a bindi, a headset). Do not make the body red: callers turn red as they lose patience.
 
 Open the page at `/#cast` to see every caller in every mood. Add `?try=landlord,hr` before the `#` to see what a new id would look like before you write the call.
 

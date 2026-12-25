@@ -43,7 +43,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] Remaining Everyday call: train seat. (Leave approval is written, in the Work pack.)
 - [x] Caught pack written: cigarettes, exam chit, the flight, the affair. Still to write from PRD 7: drinking, the bag, the parental tracker.
 - [ ] Ideas from the team's list that are not calls yet. "Partner finds out you are gay" was left out on purpose (PRD 16: it treats being gay as the thing you were caught at); it needs a different goal before it is written. "Movie characters choose another storyline" is a new mode and uses other people's characters. "Tag team with a friend" is the co-op feature above.
-- [x] New visual direction (PRD 8). Done on 25 December 2026: characters drawn in code (`frontend/src/cast.jsx`), one colour per caller, the meter shown on the caller's face, sounds, and motion on every screen. Left to do: hand-draw callers for new calls as they are added (new ids get a generated one until then), and listen to the ring and the win and lose sounds on a phone speaker.
+- [x] New visual direction (PRD 8). Done on 25 December 2026: characters drawn in code as food with faces (`frontend/src/cast.jsx`), one colour per caller, the meter shown on the caller's face, sounds, and motion on every screen. Left to do: hand-draw callers for new calls as they are added (new ids get a generated one until then), and listen to the ring and the win and lose sounds on a phone speaker.
 - [x] Summarise backend/private/calls: done as `backend/dashboard.py`.
 - [ ] Ask the organisers whether the turn-taking code from before 25 December is allowed.
 
