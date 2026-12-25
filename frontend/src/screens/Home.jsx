@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Character, sceneOf, tones, u } from "../cast.jsx";
 import { names } from "../format.js";
-import { unlocked } from "../progress.js";
+import { skills, unlocked } from "../progress.js";
+import "../home-extras.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
 import { Arrow, Check, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
 
-const ORDER = ["Office", "Work", "Family", "Campus", "Friends", "Everyday", "Caught"];     // packs not named here come last
+const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Caught"];     // packs not named here come last
 const NOTES = {
+  "Warm-up": "One easy call to find your voice.",
   Office: "Four calls, in order. Each caller knows what you told the last one.",
   Work: "The rest of the office. Any order.",
   Family: "Ghar ki baat. They know you too well.",
@@ -24,6 +26,16 @@ function nextUp(scenarios, progress) {
   return open.find(s => !progress[s.id]?.won) || open[0];
 }
 
+/** One call for each calendar day, the same for everyone: any call that is open, but not the warm-up. */
+function callOfTheDay(scenarios, progress) {
+  const open = scenarios.filter(s => s.pack !== "Warm-up" && unlocked(s, scenarios, progress));
+  if (!open.length) return null;
+  const now = new Date(), day = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  let n = 2166136261;
+  for (const ch of day) n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return open[n % open.length];
+}
+
 /** One or two callers, standing in a card. */
 function Heads({ scenario, size, tall, eyes, asleep }) {
   const two = scenario.cast.length > 1;
@@ -39,6 +51,8 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
   const jump = pack => document.getElementById("pack-" + pack)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const next = nextUp(scenarios, progress);
   const fresh = !Object.keys(progress).length;
+  const today = Object.values(progress).some(p => p.won) ? callOfTheDay(scenarios, progress) : null;      // a new player sees only where to start
+  const skill = skills();
   const toggle = () => { setSound(!sound); setSoundOn(!sound); if (!sound) sfx.tap(); };
 
   return (
@@ -81,9 +95,33 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         </ol>
       )}
 
+      {skill.played >= 2 && (
+        <section className="skills" aria-label="Your skills">
+          <h2>Your skills <small>last {skill.played} {skill.played === 1 ? "call" : "calls"}</small></h2>
+          <ul>
+            {skill.bars.map(([label, value], i) => (
+              <li key={label} style={{ "--i": i }}>
+                <span>{label}</span>
+                <i role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? 0}><b style={{ width: `${value ?? 0}%` }} /></i>
+                <em>{value ?? "–"}</em>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       </div>
 
       <div className="home-list">
+      {today && (
+        <button className="daily" style={sceneOf(today)} onClick={() => onPick(today)}>
+          <span className="ringing"><i />Call of the day</span>
+          <b>{today.title}</b>
+          <span className="daily-who">{names(today).join(" & ")}</span>
+          <span className="daily-go"><Arrow size={18} /></span>
+          <span className="daily-cast"><Heads scenario={today} size={120} tall={130} /></span>
+        </button>
+      )}
       {packs.length > 2 && (
         <nav className="packs" aria-label="Packs">
           {packs.map(pack => {

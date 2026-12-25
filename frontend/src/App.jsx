@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { loadCalls } from "./api.js";
 import { connect, problem, signIn, signOut, whoAmI } from "./auth.js";
-import { carryFor, nextLevel, readProgress, writeProgress } from "./progress.js";
+import { carryFor, nextLevel, noteCall, readProgress, writeProgress } from "./progress.js";
 import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
 import Home from "./screens/Home.jsx";
@@ -64,6 +64,7 @@ export default function App() {
   const call = useCall({
     onResult(r) {
       const before = progress[scenario.id]?.best || 0;
+      noteCall(scenario, r);
       if (r.won) sfx.win();
       else if (!scenario.gentle) sfx.lose();
       move(() => {
