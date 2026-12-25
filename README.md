@@ -65,6 +65,14 @@ The model plays the character and reports what happened in each turn. The game s
 
 **Where it stands.** An early build. Voice calls, scoring, level memory and the coaching note work today. Next: talking over the character to interrupt, playing with a friend against one character, and sending a friend your score to beat.
 
+## Added on 25 December 2026
+
+- **Warm-up call.** Raju the chaiwala charges Rs 15 for a Rs 10 chai. It is the first thing a new player sees and is meant to be won.
+- **Make your own call.** Describe a situation, pick a food for the caller, and Sarvam 105B writes the call.
+- **The moment it turned.** The result screen shows the line that moved the meter most, and what to say instead.
+- **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
+- **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
+
 ## Layout
 
 ```
@@ -124,6 +132,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | Route | What it returns |
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
+| `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) per run |
 | `GET /health` | `ok` |
 | `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
@@ -141,7 +150,9 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
 | `frontend/src/sounds.js` | The ring and the small sounds, made in code |
 | `frontend/src/styles.css` | Every colour, size and animation. Phone first; the wide layout for laptops is the block at the end |
-| `frontend/src/progress.js` | Scores and level memory, kept in the browser |
+| `frontend/src/progress.js` | Scores, level memory and the skill bars, kept in the browser |
+| `backend/custom.py` | Writes a call from the player's own description ("Make your own call") |
+| `frontend/src/screens/Custom.jsx` | The "Make your own call" card: describe it, pick a food |
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.
 

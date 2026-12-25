@@ -29,6 +29,8 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] The new calls reuse the nine voices already in use. Audition them: Arya, Noor, Tanya, Kabir, Rajesh, Jatin, Mr. Iyer, Deshmukh sir and Sharma ji have never been heard.
 - [ ] The coming-out call is marked `gentle`. Have someone it is about read the script and play it before it goes on a public link.
 - [ ] Nobody has played the Office pack through the public link, so memory between levels is only checked by one scripted opening line.
+- [ ] **Everything added on the afternoon of 25 December 2026 has only been checked with a fake server in headless Chrome:** the food characters, the warm-up call (Raju), the turning-point card, the challenge link, the call of the day and the skill bars. Play each once.
+- [ ] "Make your own call" was tried twice against the real model before its instructions were last reworded. Make three or four calls and read what comes back: the first try once put the player's line in the caller's mouth.
 - [ ] Safari and mobile browsers.
 - [ ] More than one call at the same time.
 
