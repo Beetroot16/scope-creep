@@ -6,7 +6,6 @@ import { carryFor, mergeCalls, nextLevel, noteCall, readProgress, writeProgress 
 import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
 import Home from "./screens/Home.jsx";
-import Brief from "./screens/Brief.jsx";
 import Call from "./screens/Call.jsx";
 import Result from "./screens/Result.jsx";
 import About from "./screens/About.jsx";
@@ -17,6 +16,11 @@ import Tutorial, { tourSeen } from "./screens/Tutorial.jsx";
 
 const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/**
+ * How long the situation stays up before a call begins by itself: 5 to 8 seconds, by how much there is to read,
+ * and 4 for a call played before. The situations in the game run from 30 to 55 words, which is what the scale is set to.
+ */
+const readingTime = (s, progress) => (progress[s.id] ? 4000 : Math.max(5000, Math.min(8000, 1400 + 120 * `${s.brief} ${s.goal}`.trim().split(/\s+/).length)));
 
 /**
  * A challenge link is /?call=<id>&beat=<score>. It is read once, taken out of the address, and kept for this tab,
@@ -55,10 +59,11 @@ export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || (firstVisit() ? "tour" : "home"));   // home, tour, about, brief, call, result, cast, profile, leaderboard
+  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || (firstVisit() ? "tour" : "home"));   // home, tour, about, call, result, cast, profile, leaderboard
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
+  const [intro, setIntro] = useState(null);             // { mode, ms }: how the call on screen begins. See open().
   const [notice, setNotice] = useState("");
   const [account, setAccount] = useState({ needed: false, me: null, checked: false });      // guests on a public link need none
   const [turns, setTurns] = useState([]);               // the finished call, turn by turn
@@ -129,17 +134,28 @@ export default function App() {
   const startSignIn = () => signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
   const leave = () => signOut().then(() => setAccount({ needed: true, me: null, checked: true }));
 
-  function open(s) {
+  /**
+   * One tap opens a call. The situation floats over the call screen for as long as it takes to read, and then the call
+   * begins by itself. The microphone and the sound are asked for here, inside the tap, because a browser gives them
+   * only to a tap. Nothing reaches the game server until the call begins, so leaving before that uses no token.
+   * A call that no tap opened (a friend's link, a call that took a while to be made) waits for "Pick up" instead,
+   * and so does every call for someone who asked their device for less motion.
+   */
+  function open(s, tapped = true) {
     if (account.needed && !account.me) return startSignIn();
     if (account.me?.tokens === 0) return move(() => setScreen("profile"));      // it says there are none left
     sfx.tap();
-    move(() => { setScenario(s); setNotice(""); setScreen("brief"); });
+    const byHand = tapped && (navigator.userActivation ? navigator.userActivation.isActive : true);
+    const mode = byHand && !still() ? "auto" : "manual";
+    move(() => { setScenario(s); setNotice(""); setIntro({ mode, ms: readingTime(s, progress) }); setScreen("call"); });
+    if (mode === "auto") call.start(s, carryFor(s, scenarios, progress), { hold: true });
+    else call.ready(s);
   }
 
+  /** The situation has been read, or the player would not wait: the call begins. */
   function pickUp() {
     sfx.pickup();
-    move(() => setScreen("call"));
-    call.start(scenario, carryFor(scenario, scenarios, progress));
+    if (!call.begin()) call.start(scenario, carryFor(scenario, scenarios, progress));      // none is held: this press is the tap ("Pick up", or "Try again" after the microphone was refused)
   }
 
   function home() {
@@ -157,7 +173,7 @@ export default function App() {
     dared.current = true;
     try { sessionStorage.removeItem("scopecreep.challenge"); } catch { /* private mode */ }
     const wanted = scenarios.find(s => s.id === dare.id);
-    if (wanted) open(wanted);
+    if (wanted) open(wanted, false);
     else setDare(null);
   }, [dare, scenarios, account, screen]);
   const beat = dare && scenario && dare.id === scenario.id ? dare.beat : 0;
@@ -198,8 +214,7 @@ export default function App() {
   else if (screen === "cast") page = <CastSheet onBack={home} />;
   else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
-  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} beat={beat} tokens={account.me?.tokens} onPickUp={pickUp} onBack={home} />;
-  else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} />;
+  else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} intro={intro && { ...intro, recording, tokens: account.me?.tokens, beat, onStart: pickUp, onCancel: home }} />;
   else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
     page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Character, heatFor, moodFor, sceneOf, spot } from "../cast.jsx";
 import { amount, clock, moodColour } from "../format.js";
 import { Flag, Mic, PhoneDown, Words } from "../ui.jsx";
+import Intro, { waiting } from "./Intro.jsx";
 
 /** What is on the table, where it started, and where it has to get to. */
 function goalOf(scenario, game, seconds) {
@@ -17,7 +18,12 @@ function goalOf(scenario, game, seconds) {
   return { label: "Time on the line", now: clock(seconds), need: clock(scenario.target_s), done: seconds / scenario.target_s };
 }
 
-export default function Call({ scenario, call, onHangUp }) {
+/**
+ * The call. `intro`, if given, is how it begins: { mode: "auto" | "manual", ms, recording, tokens, beat, onStart, onCancel }.
+ * Until the call has begun the situation floats over this screen (see Intro.jsx).
+ */
+export default function Call({ scenario, call, onHangUp, intro = null }) {
+  const before = waiting(intro, call);
   const game = call.game || { meter: scenario.meter_start, offer: scenario.open };
   const goal = goalOf(scenario, game, call.seconds);
   const done = Math.max(0, Math.min(1.18, goal.done || 0));
@@ -38,7 +44,7 @@ export default function Call({ scenario, call, onHangUp }) {
   const worse = jolt && (scam ? jolt.by > 0 : jolt.by < 0);
   const kick = jolt ? (worse ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
 
-  const status = {
+  const status = before ? { asking: "Allow your microphone", blocked: "No microphone" }[call.phase] || "Incoming call" : {
     connecting: "Connecting…",
     talking: `${who.name} is talking`,
     listening: "Your turn. Speak.",
@@ -46,11 +52,11 @@ export default function Call({ scenario, call, onHangUp }) {
     thinking: `${who.name} is thinking…`,
     leaving: "You hung up",
   }[call.phase] || "";
-  const state = { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", thinking: "thinking" }[call.phase] || "idle";
+  const state = before ? "ringing" : { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", thinking: "thinking" }[call.phase] || "idle";
   const length = call.caption.length;
 
   return (
-    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined}>
+    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
       <header className="call-top"><span>{scenario.title}</span><span className="clock">{clock(call.seconds)}</span></header>
 
       <div className="meter" data-jolt={kick}>
@@ -88,11 +94,13 @@ export default function Call({ scenario, call, onHangUp }) {
 
       {call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
 
+      {intro && <Intro scenario={scenario} call={call} intro={intro} />}
+
       <div className="dock" data-mine={mine || undefined}>
         <span className="dock-mic"><Mic /></span>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
-        <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
+        <button className="hangup" aria-label={before ? "Not now. Back to all calls" : "Hang up"} onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && !before && <b>Hang up</b>}</button>
       </div>
     </main>
   );

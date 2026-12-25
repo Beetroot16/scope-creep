@@ -1,0 +1,58 @@
+/* The situation, floated over a call before it begins. It covers the meter and the number, which mean nothing yet,
+   and leaves the caller and the bar at the bottom in view. When the call begins it lifts away. */
+.intro { --from: calc(max(12px, env(safe-area-inset-top)) + var(--u) * 34 + 6px);
+  position: absolute; z-index: 6; left: 10px; right: 10px; top: var(--from); max-height: calc(100% - var(--from) - max(14px, env(safe-area-inset-bottom)) - 82px);
+  overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 16px 18px 13px; border-radius: 32px; background: var(--card); color: var(--card-fg);
+  box-shadow: 0 22px 40px -22px #000a; animation: intro-in .6s .08s var(--out) both; transition: translate .45s var(--out), opacity .3s, visibility 0s .45s; }
+.intro::-webkit-scrollbar { display: none; }
+.intro[data-gone] { translate: 0 -30px; opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes intro-in { from { transform: translateY(-26px) scale(.96); opacity: 0; } }
+.intro .ringing { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--pop); }
+.intro-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin-top: 5px; font-size: inherit; font-weight: inherit; }
+.intro-who b { font-size: max(24px, calc(var(--u) * 28)); line-height: 1; }
+.intro-who > span { font-size: 15px; font-weight: 600; opacity: .8; }
+.intro .dare { background: color-mix(in srgb, var(--card-fg) 14%, transparent); color: inherit; }
+.intro .situation { margin-top: 8px; font-size: max(15px, calc(var(--u) * 16.5)); line-height: 1.28; }
+.intro .mission { margin-top: 9px; font-size: max(16.5px, calc(var(--u) * 18.5)); }
+.intro-problem { margin-top: 12px; padding: 10px 14px; border-radius: 18px; background: var(--rani); color: #fff; font-size: 15px; font-weight: 600; line-height: 1.28; }
+.intro-go { display: flex; gap: 8px; margin-top: 13px; }
+.intro-later { flex: none; height: 56px; padding: 0 18px; border-radius: 28px; background: color-mix(in srgb, var(--card-fg) 15%, transparent); font-size: 16px; font-weight: 700; transition: scale .25s var(--spring); }
+.intro-later:active { scale: .95; }
+.intro .pickup { min-width: 0; height: 56px; gap: 10px; overflow: hidden; font-size: 20px; isolation: isolate; }
+.intro .pickup:disabled { opacity: .6; animation: none; }
+.intro .pickup > * { position: relative; }
+/* The reading time, filling the button from the left. */
+.intro .pickup .intro-fill { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ink) 22%, transparent); transform-origin: 0 50%; transition: transform .1s linear; }
+.intro .pickup em { display: grid; place-items: center; min-width: 28px; height: 28px; padding-top: 1px; border-radius: 50%; background: var(--ink); color: var(--mint); font: 400 17px var(--display); font-variant-numeric: tabular-nums; }
+.intro-wait { margin-top: 9px; font-size: 14.5px; font-weight: 650; text-align: center; color: var(--pop); }
+.intro .fine { margin-top: 9px; font-size: 12.5px; line-height: 1.28; }
+
+/* Before the call there is nothing to measure, and the caller waits below the card (Intro.jsx works out how far down). */
+.call .meter, .call .goal { transition: opacity .4s .12s; }
+.call[data-intro] .meter, .call[data-intro] .goal { opacity: 0; }
+.call .stage { transition: translate .55s var(--out); }
+.call[data-intro] .stage { translate: 0 var(--intro-push, 0px); }
+
+@media (max-height: 700px) {
+  .intro { padding: 13px 16px 11px; border-radius: 28px; }
+  .intro .situation { margin-top: 6px; }
+  .intro-go { margin-top: 10px; }
+  .intro-later, .intro .pickup { height: 50px; }
+  .intro .fine { font-size: 12px; margin-top: 7px; }
+}
+
+@media (max-width: 340px) {
+  .intro .pickup .icon { display: none; }
+  .intro-later { padding: 0 14px; }
+}
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .intro { --from: calc(22px + var(--u) * 34 + 8px); left: var(--side); right: auto; width: var(--rail); max-height: calc(100% - var(--from) - 122px); padding: 22px 24px 16px; border-radius: 38px; }
+  .intro .fine { text-align: left; }
+  .intro-wait { text-align: left; }
+  .call[data-intro] .stage { translate: none; }      /* the card is beside the caller here, not over it */
+}
+
+@media (hover: hover) {
+  .intro-later:hover { scale: 1.04; }
+}
