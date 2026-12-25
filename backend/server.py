@@ -78,7 +78,10 @@ LAST_CALLS_S = 480                                        # on SIGTERM, how long
 KEEP_MADE = 200                                           # made-up calls remembered at once
 MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, a day
 SAID_S = 30                                               # the longest one, in seconds
-VOICE_MODEL = "bulbul:v4-flash"
+VOICE_MODEL = os.environ.get("VOICE_MODEL", "bulbul:v4-pro")      # acts out a feeling given as a tag: <angry>, <shout>, [SIGH]
+PLAIN_VOICE_MODEL = "bulbul:v4-flash"                              # the fallback. It reads tags aloud, so it is never sent one
+PLAIN_ONLY = set()                                                 # voices the first model does not have, found as calls are made
+JUDGE_SAME = {"type": "noul", "instructions": "A learner was asked to say the TARGET line out loud. HEARD is the speech recognition of what they said, possibly in a different script (Devanagari or Roman) and with small recognition errors. Did the learner say the target line, in the same or nearly the same words?"}
 MIC_RATE, VOICE_RATE = 16000, 24000
 FRAME_MS = 30
 FRAME_BYTES = MIC_RATE * FRAME_MS // 1000 * 2
@@ -139,7 +142,8 @@ class Recording:
             return
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
-                 "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over}
+                 "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
+                 **{k: turn[k] for k in ("player_asked", "player_accepts", "judge") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
@@ -170,17 +174,22 @@ class Recording:
 
 
 class WebMic:
-    """Audio frames arriving from the browser. Any text message means "I finished playing"."""
+    """Audio frames arriving from the browser. The text `hangup` means the player cut the call and waits for the
+    result; any other text means "I finished playing"."""
 
     def __init__(self, ws):
         self.ws, self.frames, self.played = ws, queue.Queue(), threading.Event()
-        self.closed = False
+        self.closed = self.left = False
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
         try:
             for message in self.ws:
-                if isinstance(message, str):
+                if message == "hangup":
+                    self.left = True
+                    self.frames.put(None)
+                    self.played.set()
+                elif isinstance(message, str):
                     self.played.set()
                 elif len(message) == FRAME_BYTES and self.frames.qsize() < 2000:
                     self.frames.put(message)
@@ -204,23 +213,62 @@ class Call:
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
         self.game = Game(client, scenario, carry)
         self.recording = recording
+        self.language = scenario.get("lang", "hi-IN")
+        self.sighed = -9      # the turn of the caller's last sigh
 
     def send(self, **message):
         self.ws.send(json.dumps(message, ensure_ascii=False))
 
     def transcribe(self, pcm):
+        language = {} if self.language == "hi-IN" else {"language_code": self.language}      # Hinglish is heard as before
         return self.client.speech_to_text.transcribe(
-            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix"
+            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", **language
         ).transcript.strip()
 
-    def voice(self, line, draft):
+    def feeling(self, turn):
+        """The tag that makes the voice match the meter, or nothing. Only the tags the model acts out reliably."""
+        game = self.game
+        if game.s.get("gentle") or turn["agreed"] or turn["failed"]:
+            return ""
+        meter = game.meter + turn["mood_change"]      # voiced before the turn counts, so the meter has not moved yet
+        if meter < 18:                                # the same levels at which the face turns furious, then angry
+            return "<shout> "
+        if meter < 38 or (turn["mood_change"] <= -12 and game.kind != "refuse"):      # a scammer loses ground at every refusal: that alone is not anger
+            return "<angry> "
+        if game.kind == "number" and None not in (turn["offer"], game.offer) and turn["offer"] != game.offer and game.turn - self.sighed >= 2:
+            if (turn["offer"] > game.offer) == (game.s["better"] == "high"):      # giving ground, and not happy about it
+                return "[SIGH] "
+        return ""
+
+    def _speak(self, text, speaker, model):
         audio = b"".join(self.client.text_to_speech.convert_stream(
-            text=line["say"], speaker=self.game.cast[line["who"]]["voice"], model=VOICE_MODEL,
-            language_code="hi-IN" if re.search(r"[\u0900-\u097f]", line["say"]) else "en-IN",
+            text=text, speaker=speaker, model=model,
+            language_code=self.language if re.search(r"[^\x00-\x7f]", text) else "en-IN",      # a line all in English letters is English
             output_audio_codec="linear16", speech_sample_rate=VOICE_RATE,
         ))
-        self.game.usage.tts(len(line["say"]), draft)
         return audio[:len(audio) // 2 * 2]
+
+    def voice(self, line, draft):
+        """One line as speech, with the caller's feeling in it when the voice model can act it."""
+        speaker, text = self.game.cast[line["who"]]["voice"], line["say"]
+        audio = None
+        if speaker not in PLAIN_ONLY:
+            try:
+                feeling = self.feeling(draft)
+                if feeling == "[SIGH] ":
+                    if line is not draft["lines"][0]:      # only the one who names the number sighs, and not at every step
+                        feeling = ""
+                    else:
+                        self.sighed = self.game.turn
+                audio = self._speak(feeling + text, speaker, VOICE_MODEL)
+            except Exception as error:
+                if "not recognized" in str(error):      # this voice exists only on the older model
+                    PLAIN_ONLY.add(speaker)
+                print(f"    {VOICE_MODEL} could not say a line as {speaker}, using {PLAIN_VOICE_MODEL}: {str(error)[-120:]}", flush=True)
+        if not audio:
+            audio = self._speak(text, speaker, PLAIN_VOICE_MODEL)
+        self.game.usage.tts(len(text), draft)
+        return audio
 
     def say(self, turn, _said=None):
         """Voice every line of a turn at the same time."""
@@ -238,6 +286,8 @@ class Call:
         self.mic.drop_backlog()
 
     def on_reply(self, pcm, reply, stopped_at):
+        if self.mic.left:      # they cut the call while this was being prepared: it was never heard, so it does not count
+            return False
         turn, said = reply.text, reply.mood
         self.game.apply(reply.heard, turn, said)
         self.send(t="heard", text=reply.heard)
@@ -257,7 +307,7 @@ class Call:
         timed_out = threading.Event()
         timer = threading.Timer(scenario["limit_s"], lambda: (timed_out.set(), self.mic.frames.put(None)))
         timer.daemon = True
-        transcriber = turns.LiveTranscriber(self.transcribe, game.usage.stt)
+        transcriber = turns.LiveTranscriber(self.transcribe, game.usage.stt, self.language)
         began, ended = time.monotonic(), "error"
         try:
             opening = game.opening()
@@ -271,7 +321,7 @@ class Call:
             self.send(t="listening")
             turns.converse(self.mic, 0.5, speech_detector(), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
                            transcriber, game.think, self.say, self.on_reply, lambda: self.send(t="again"))
-            ended = "hung_up" if self.mic.closed else game.over or ("timeout" if timed_out.is_set() else "left")
+            ended = "hung_up" if self.mic.closed else game.over or ("hung_up" if self.mic.left else "timeout" if timed_out.is_set() else "left")
         except (ConnectionClosed, ConnectionError):
             ended = "hung_up"
             raise
@@ -279,8 +329,8 @@ class Call:
             timer.cancel()
             transcriber.close()
             self.recording.finish(game, ended, time.monotonic() - began)
-        if self.mic.closed:
-            return                       # the player hung up: nothing to score
+        if self.mic.closed or (ended == "hung_up" and (game.kind != "refuse" or not game.turn)):
+            return                       # the player hung up: nothing to score, except on a scam call they have answered, where it is the right move
         result = game.result(ended, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)
@@ -387,17 +437,27 @@ class Server:
             pass
 
     def write_down(self, ws):
-        """A player says their situation instead of typing it: microphone frames, then the text `done`. Answers with the words."""
+        """A player says something instead of typing it: microphone frames, then the text `done`. Answers with the words.
+
+        Sent first, the text {"target": "a line"} makes it a drill: the answer also carries `match`, from 0 to 1, how
+        likely it is that they said that line (null when the judge did not answer).
+        """
         def answer(**message):
             try:
                 ws.send(json.dumps(message, ensure_ascii=False))
             except ConnectionClosed:
                 pass
 
-        pcm = bytearray()
+        pcm, target = bytearray(), None
         try:
             while len(pcm) < MIC_RATE * 2 * SAID_S:
                 message = ws.recv(timeout=10)
+                if isinstance(message, str) and message.startswith("{") and target is None and not pcm:
+                    try:
+                        target = str(json.loads(message)["target"]).strip()[:custom.TEXT_LIMIT] or None
+                    except (ValueError, KeyError, TypeError):
+                        pass
+                    continue
                 if isinstance(message, str):
                     break
                 pcm += message
@@ -415,7 +475,18 @@ class Server:
         except Exception as error:
             print(f"Could not write down what was said: {str(error)[-200:]}", flush=True)
             return answer(error="Could not hear that. Say it again, or type it.")
-        answer(text=words[:custom.TEXT_LIMIT]) if words else answer(error="Heard nothing. Say it again, a little louder.")
+        if not words:
+            return answer(error="Heard nothing. Say it again, a little louder.")
+        if target is None:
+            return answer(text=words[:custom.TEXT_LIMIT])
+        try:
+            judged = self.client.decisions.create(model="sarvam-prism", state=f"TARGET: {target}\nHEARD: {words}", questions={"same": JUDGE_SAME},
+                                                  request_options={"timeout_in_seconds": 6})
+            match = round(float(judged.answers["same"].noul), 2)
+        except Exception as error:
+            print(f"The judge did not answer: {str(error)[-200:]}", flush=True)
+            match = None
+        answer(text=words[:custom.TEXT_LIMIT], match=match)
 
     def handle(self, ws):
         if ws.request.path.split("?")[0] == "/say":

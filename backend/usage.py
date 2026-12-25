@@ -14,6 +14,7 @@ import threading
 # Each call keeps the prices it was made at, so a change here affects new calls only.
 PRICES = {
     "llm": {"input": 10.0, "cached": 0.25, "output": 25.0},   # per million tokens
+    "judge": {"input": 4.0, "cached": 4.0, "output": 0.0},     # Sarvam Prism: it answers with probabilities, so no output tokens
     "stt_minute": 0.49,
     "tts_1000_chars": 2.0,
 }
@@ -28,7 +29,7 @@ def key_id():
 def cost(event, prices=PRICES):
     """Rupees for one event."""
     if event["service"] == "llm":
-        p = prices["llm"]
+        p = prices.get("judge", prices["llm"]) if event.get("purpose") == "judge" else prices["llm"]
         fresh = event["input"] - event["cached"]
         return (fresh * p["input"] + event["cached"] * p["cached"] + event["output"] * p["output"]) / 1e6
     if event["service"] == "stt":
@@ -55,6 +56,12 @@ class Usage:
                           "cached": getattr(details, "cached_tokens", 0) or 0,
                           "output": getattr(usage, "completion_tokens", 0) or 0,
                           "turn": None, "used": purpose != "reply", "draft": None})
+
+    def judge(self, model, usage):
+        """One question to the judge. It is asked for every draft, kept or not."""
+        return self._add({"service": "llm", "purpose": "judge", "model": model, "reported": usage is not None,
+                          "input": getattr(usage, "input_tokens", 0) or 0, "cached": 0, "output": 0,
+                          "turn": None, "used": True, "draft": None})
 
     def stt(self, seconds, live):
         if seconds > 0:

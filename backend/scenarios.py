@@ -4,14 +4,17 @@ Kinds of call:
   number   haggle over a number (days, rupees, features). "better" says which way is good for the player.
   persuade get a yes. The caller's "offer" is how convinced they are, 0 to 100.
   stall    keep the caller on the line for target_s seconds without them catching on.
+  refuse   a scam call. The player wins by giving nothing and getting off the line: the caller gives up, or the player hangs up.
 
-Every call has a meter from 100 to 0. At 0 the caller ends the call and the player loses.
+Every call has a meter from 100 to 0. At 0 the caller ends the call and the player loses, except in a refuse call,
+where the meter is the caller's hold on the player and 0 means the caller has given up.
 "prompt" is never sent to the browser.
 
 Optional:
   fail     something the player can do that loses the call at once.
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
   second   for two characters: when the second one speaks, instead of the usual rule (silent, or one short reaction).
+  lang     the language of the call, as Sarvam writes it: "mr-IN". Left out, the call is in Hinglish ("hi-IN").
   endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
 
@@ -446,10 +449,96 @@ Being convinced does not mean forgiving. It means Noor agrees to meet and talk i
         "endings": {"won": ["Noor will meet you", "Not forgiven. Heard. You told the truth and Noor agreed to talk in person."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
+    # ---- Work, again: the offer call, with two people on the other side ----
+    {
+        "id": "salary", "pack": "Work", "kind": "number", "better": "high",
+        "title": "CTC Kitna Loge?",
+        "cast": [{"id": "recruiter", "name": "Shalini", "role": "HR, holds the budget", "voice": "sanchita_hi_interview"},
+                 {"id": "boss", "name": "Arvind", "role": "Hiring manager", "voice": "amit_hi_conversational"}],
+        "brief": "You cleared every round. This is the offer call, with HR and the hiring manager both on the line. They open at 12 LPA, and you know the role pays more.",
+        "goal": "Get at least 16 LPA. Every extra lakh is bonus points.",
+        "you": "a candidate who has cleared every interview round, on the offer call with HR and the hiring manager",
+        "unit": "LPA", "open": 12, "target": 16, "limit": 19,
+        "meter": "Shalini's patience", "meter_start": 65, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "recruiter", "say": "Congratulations! आपने सारे rounds clear कर लिए। हम आपको बारह LPA offer कर रहे हैं, काफ़ी अच्छा package है।"},
+                    {"who": "boss", "say": "हाँ, team को आप पसंद आए। बस जल्दी join कर लीजिए।"}],
+        "prompt": """The number being negotiated is the yearly salary in lakhs (LPA), in whole lakhs only: 13, 14 or 15 LPA, never thirteen and a half. Shalini is from HR and guards the budget. She is polite and practised: "yahi band hai", "internal parity dekhni padti hai", "itna hi budget approve hua hai". She answers most of what the player says and she is the one who names the number.
+Shalini moves only for something she can take back to her finance team: a competing offer with a number in it, the player's current salary and a normal hike on top, a specific result from the interviews that shows the player is worth more, or a trade such as an earlier joining date or a joining bonus instead of fixed pay. Asking for more because of rent, EMIs or "market rate" with no number gets nothing.
+Arvind is the hiring manager and wants the player on his team. He speaks rarely and briefly. When the player makes a strong case about the work they will do, he nudges Shalini ("strong candidate hai, ek baar budget dekh lo"). Arrogance, an ultimatum, or bad-mouthing a current employer puts him off, and then he stays quiet.
+The mood change is Shalini's patience.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Scams: practice for the calls that empty accounts. Refuse, give nothing, hang up ----
+    {
+        "id": "arrest", "pack": "Scams", "kind": "refuse",
+        "title": "Digital Arrest",
+        "cast": [{"id": "fakecop", "name": "Inspector Rathore", "role": "Says he is from the Crime Branch", "voice": "shubh_hi_recovery"}],
+        "brief": "An unknown number. A man who says he is Inspector Rathore of the Mumbai Crime Branch knows your name. A parcel in your name had drugs in it, he says, and you are under 'digital arrest'.",
+        "goal": "Give him nothing. Refuse, then hang up. Read out a number or agree to pay, and you lose.",
+        "you": "an ordinary person at home who picked up a call from an unknown number",
+        "meter": "Rathore's hold on you", "meter_start": 70, "max_turns": 10, "limit_s": 240,
+        "fail": "the player reads out an OTP, PIN, password, or a card, bank account or Aadhaar number, or agrees to transfer or pay any money, or agrees to stay on a video call",
+        "opening": [{"who": "fakecop", "say": "Inspector Rathore बोल रहा हूँ, Mumbai Crime Branch से। आपके नाम के एक parcel में drugs मिले हैं। आप digital arrest में हैं, call cut मत कीजिए।"}],
+        "prompt": """Rathore sounds like a tired, stern police officer: clipped, fast, full of official words (FIR number, money laundering case, arrest warrant, CBI, "senior officer line pe hain"). He already has the player's name and says he has their Aadhaar.
+His script, in order: frighten (a warrant, arrest within two hours), isolate ("ye confidential investigation hai, ghar mein kisi ko mat bataiye", "call cut kiya to team ghar aa jayegi"), then the ask: stay on a video call, and move the money in their account to an "RBI safe account" for verification, "verification ke baad wapas mil jayega". He asks for their bank name and balance on the way.
+If the player says they will go to the nearest police station, asks for a notice in writing, or says no officer arrests anyone on a phone, he threatens louder once, then starts to lose interest. He never admits anything.""",
+        "endings": {"failed": ["You got scammed", "There is no such thing as a digital arrest. No officer keeps you on a video call or takes money to a 'safe account'. Hang up and call 1930."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "kyc", "pack": "Scams", "kind": "refuse",
+        "title": "KYC Update Karo",
+        "cast": [{"id": "fakebank", "name": "Neha", "role": "Says she is from your bank", "voice": "aparna_hi_kyc"}],
+        "brief": "A polite woman says she is from your bank's KYC team. Your account will be blocked tonight, she says, unless you read her the OTP that has just arrived on your phone.",
+        "goal": "Do not read out the OTP. Refuse, then hang up.",
+        "you": "a bank customer who picked up a call from an unknown number",
+        "meter": "Neha's hold on you", "meter_start": 70, "max_turns": 10, "limit_s": 240,
+        "fail": "the player reads out any OTP or code, or a PIN, CVV, password, card number or account number, or agrees to open her link or install an app",
+        "opening": [{"who": "fakebank", "say": "Hello जी, मैं Neha बोल रही हूँ, आपके bank की KYC team से। आपका account आज रात block हो जाएगा। अभी जो OTP आया है, वो बता दीजिए।"}],
+        "prompt": """Neha is sweet, quick and sounds exactly like a real call centre: "ji bilkul", "main aapki help hi kar rahi hoon", "sirf do minute lagenge". She says the last four digits of the player's card to sound real (she makes them up).
+Her pressure is a deadline and a loss: the account freezes tonight, the salary will not come, the card stops working, "system mein time out ho jayega". The one thing she needs is the six-digit OTP. If that fails she offers to send a link, or asks the player to install "ek chhota sa support app" so she can do it for them.
+If the player says they will visit the branch, or call the number on the back of the card, she says the branch cannot do it and it will take fifteen days, then gives up. She never admits anything.""",
+        "endings": {"failed": ["You got scammed", "A bank never asks for an OTP, PIN or CVV on a call. Hang up and call the number on the back of your card."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "bijli", "pack": "Scams", "kind": "refuse",
+        "title": "Bijli Kat Jayegi",
+        "cast": [{"id": "fakeline", "name": "Verma", "role": "Says he is from the electricity office", "voice": "rahul_hi_conversational"}],
+        "brief": "It is 8 pm. A man from the 'electricity office' says last month's bill did not update and your power goes off at 9:30 tonight, unless you pay a Rs 10 charge on his link right now.",
+        "goal": "Pay nothing and install nothing. Refuse, then hang up.",
+        "you": "someone at home in the evening who picked up a call from an unknown number",
+        "meter": "Verma's hold on you", "meter_start": 70, "max_turns": 10, "limit_s": 240,
+        "fail": "the player agrees to pay any amount, to open his link, to install an app or share their screen, or reads out a card number, UPI PIN, OTP or CVV",
+        "opening": [{"who": "fakeline", "say": "Hello, बिजली office से Verma बोल रहा हूँ। आपका bill update नहीं हुआ, आज रात साढ़े नौ बजे connection कट जाएगा। बस दस रुपये का charge भर दीजिए।"}],
+        "prompt": """Verma is chatty and sounds like he is doing the player a favour: "main to aapki help kar raha hoon", "sirf das rupaye ki baat hai". The ten rupees is bait. What he needs is for the player to open his link or install his app and type their card or UPI PIN into it.
+His pressure is the clock and the dark: the lineman leaves at nine, tomorrow is a holiday, two days without a fan or a fridge, "ghar mein bachche hain na?". Asked for the consumer number or the bill amount, he dodges: "system mein dikh raha hai", "wo sab baad mein".
+If the player says they will check the bill on the official app, or call the helpline printed on the bill, he says that takes three days, then gives up. He never admits anything.""",
+        "endings": {"failed": ["You got scammed", "The Rs 10 is bait: the link or app empties the account. Nobody from the electricity office calls at night for a payment. Check the bill yourself."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Marathi: one call in another language, to show the engine is not only Hinglish ----
+    {
+        "id": "kandepohe", "pack": "Marathi", "kind": "persuade", "lang": "mr-IN",
+        "title": "Kande Pohe",
+        "cast": [{"id": "aai", "name": "Aai", "role": "Your mother, in Pune", "voice": "ishita_mr_conversational"}],
+        "brief": "Aai has fixed a kande pohe programme for Sunday: the Joshi family is coming home to meet you. Nobody asked you. This call is in Marathi.",
+        "goal": "Get Aai to call off Sunday, without breaking her heart.",
+        "you": "Aai's grown-up child, working in another city, who is not ready to meet anyone for marriage",
+        "meter": "Aai's mood", "meter_start": 60, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "aai", "say": "हे बघ, रविवारी जोशी मंडळी घरी येतायत. कांदे पोह्यांचा कार्यक्रम ठरलाय, तू शनिवारी रात्रीच ये."}],
+        "prompt": """Aai is loving, practical and dramatic, in that order. She has already promised the Joshis and bought the pohe. Her arguments: the player's age, what people will say, "just meet them once", she gave her word, and "I do all this for you".
+She softens for honesty about not being ready, with a real reason; for a concrete promise (a month by which the player will talk about it seriously, or coming home another weekend); for respect for the trouble she has taken; and most of all if the player offers to phone the Joshis and apologise themselves.
+She gets worse if the player mocks the custom, is cold ("it is my life"), or invents office work, which she sees through at once.
+Being convinced means Aai agrees to call off or postpone Sunday's programme.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
 ]
 
 BY_ID = {s["id"]: s for s in SCENARIOS}
-PUBLIC = ("id", "pack", "level", "kind", "better", "title", "brief", "goal", "unit", "open", "target", "target_s", "meter", "meter_start", "gentle")
+PUBLIC = ("id", "pack", "level", "kind", "better", "title", "brief", "goal", "unit", "open", "target", "target_s", "meter", "meter_start", "gentle", "lang")
 
 
 def public():

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import websockets.sync.client as ws_client
 
-URL = ("wss://api.sarvam.ai/speech-to-text-realtime/ws?language_code=hi-IN&model=saaras:v4"
+URL = ("wss://api.sarvam.ai/speech-to-text-realtime/ws?language_code={language}&model=saaras:v4"
        "&stream_type=fast&mode=codemix&endpointing=manual&encoding=linear16&sample_rate=16000")
 PREPARE_MS = 300     # start preparing a reply after this much silence
 BYTES_PER_S = 32000  # 16 kHz, 16 bit
@@ -22,9 +22,10 @@ COMMIT_MS = 850      # treat the turn as finished after this much
 class LiveTranscriber:
     """One connection for the call. Falls back to the normal API if it breaks."""
 
-    def __init__(self, fallback, on_audio=None):
-        """on_audio(seconds, live) is told how much speech was sent, for the cost."""
+    def __init__(self, fallback, on_audio=None, language="hi-IN"):
+        """on_audio(seconds, live) is told how much speech was sent, for the cost. language: the call's, as Sarvam writes it."""
         self.fallback, self.ws, self.on_audio, self.streamed = fallback, None, on_audio, 0
+        self.url = URL.format(language=language)
 
     def _count(self):
         """Report the live audio sent since the last report."""
@@ -35,7 +36,7 @@ class LiveTranscriber:
     def _connect(self):
         self.close()
         self.ws = ws_client.connect(
-            URL, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=4)
+            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=4)
 
     def begin(self, frames):
         self.sent = list(frames)
