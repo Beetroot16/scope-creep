@@ -1,9 +1,10 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import { bodyCanvas } from "./grain.js";
+import { bodyCanvas } from "./paint.js";
 
 /*
- * The cast. Every caller is a grainy body (painted in grain.js) with a live face drawn on top as SVG,
- * so they can blink, look at your finger, talk with the real voice and lose their temper.
+ * The cast. Every caller is something to eat: a softly shaded body (painted in paint.js) inside a thick ink line,
+ * with a live face drawn on top as SVG, so they can blink, look at your finger, talk with the real voice
+ * and lose their temper.
  *
  * A caller with no entry here is not a problem: castOf() makes one up from their id (see newcomer below).
  * To draw one by hand, add an entry to CAST under the id used in backend/scenarios.py.
@@ -18,6 +19,8 @@ const oval = (cx, cy, rx, ry, deg = 0) => {
   return `M${cx - X} ${cy - Y}A${rx} ${ry} ${deg} 1 1 ${cx + X} ${cy + Y}A${rx} ${ry} ${deg} 1 1 ${cx - X} ${cy - Y}Z`;
 };
 const Ink = ({ d, w = 8, colour = INK, ...rest }) => <path d={d} stroke={colour} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" {...rest} />;
+/** A filled piece with the same ink line as the body: a leaf, a lid, a hat. */
+const Part = ({ d, fill, w = 10, ...rest }) => <path d={d} fill={fill} stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" {...rest} />;
 const Bindi = ({ x, y, r = 10, colour = "#d1102f" }) => <circle cx={x} cy={y} r={r} fill={colour} />;
 const Cheeks = ({ x, y, gap, colour, rx = 22, ry = 13 }) => <g fill={colour} opacity=".7"><ellipse cx={x - gap} cy={y} rx={rx} ry={ry} /><ellipse cx={x + gap} cy={y} rx={rx} ry={ry} /></g>;
 
@@ -459,6 +462,8 @@ export function Character({ id, size = 300, tall = 520, mood = "calm", heat = 0,
           <g clipPath={`url(#${clip})`}>
             {who.inside?.()}
           </g>
+          <clipPath id={clip + "b"}><rect x={-who.w} y={-600} width={who.w * 3} height={rows + 600} /></clipPath>
+          <path d={who.shape} clipPath={`url(#${clip}b)`} stroke={INK} strokeWidth={who.line ?? who.w * 0.024} strokeLinejoin="round" fill="none" />
           {who.extras?.(who.face)}
           <Face who={who} mood={mood} />
         </svg>

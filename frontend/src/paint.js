@@ -1,5 +1,5 @@
-// Paints a character's body: a flat shape, then grain. Dark specks gather on the side away from the light,
-// pale specks on the side facing it. Done once per character and size, in the browser, so there are no image files.
+// Paints a character's body: a flat shape with soft shading, darker on the side away from the light and paler
+// on the side facing it. Done once per character and size, in the browser, so there are no image files.
 
 const painted = new Map();          // "id:width:rows:colour" -> canvas
 const KEEP = 28;
@@ -59,7 +59,7 @@ function edgeFinder(inside, width, height) {
  * @param who     a cast entry: { id, w, shape, colours: [base, shade, light] }
  * @param rows    how much of the body to paint, in the character's own units, from the top
  * @param width   canvas width in pixels
- * @param ratio   canvas pixels per CSS pixel, so the grain is the same size on every screen
+ * @param ratio   canvas pixels per CSS pixel
  * @param colours paint in these instead of the caller's own, for when they see red
  */
 export function bodyCanvas(who, rows, width, ratio = 2, colours = who.colours) {
@@ -78,24 +78,19 @@ export function bodyCanvas(who, rows, width, ratio = 2, colours = who.colours) {
   const shade = edge(-0.1, -0.09, 0.15), light = edge(0.055, 0.06, 0.085);    // the light comes from the top left
   const [base, dark, pale] = colours.map(rgb);
 
-  let seed = 7;
-  for (const ch of who.id) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
-  const random = () => {            // small, fast, and the same every time for the same character
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-
-  const speck = Math.max(1, Math.round(ratio * 0.62));     // one speck, in canvas pixels
-  for (let y = 0; y < height; y += speck) {
-    for (let x = 0; x < width; x += speck) {
-      if (!out[(y * width + x) * 4 + 3] && speck === 1) continue;         // outside the body
+  const step = Math.max(1, Math.round(ratio));             // shade one CSS pixel at a time: the blend is too gentle to show the steps
+  const colour = [0, 0, 0];
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      if (!out[(y * width + x) * 4 + 3] && step === 1) continue;          // outside the body
       const d = shade(x, y), l = light(x, y);
-      const colour = d < 0.004 && l < 0.03 ? base                         // deep inside: no grain, so no dice
-        : random() < d * Math.sqrt(d) ? dark : random() < l * l * 0.62 ? pale : base;
-      for (let yy = y; yy < Math.min(y + speck, height); yy++) {
-        for (let xx = x; xx < Math.min(x + speck, width); xx++) {
+      const kd = Math.min(1, d * Math.sqrt(d) * 1.15), kl = Math.min(1, l * l * 0.8);
+      for (let c = 0; c < 3; c++) {
+        const shaded = base[c] + (dark[c] - base[c]) * kd;
+        colour[c] = shaded + (pale[c] - shaded) * kl;
+      }
+      for (let yy = y; yy < Math.min(y + step, height); yy++) {
+        for (let xx = x; xx < Math.min(x + step, width); xx++) {
           const i = (yy * width + xx) * 4;
           if (out[i + 3]) { out[i] = colour[0]; out[i + 1] = colour[1]; out[i + 2] = colour[2]; }
         }

@@ -138,7 +138,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
 | `frontend/src/screens/` | Home, Brief (the incoming call), Call, Result and About screens |
 | `frontend/src/cast.jsx` | The characters: each caller's body shape, colours and live face, and the moods that follow the meter |
-| `frontend/src/grain.js` | Paints the grainy bodies in the browser, so there are no image files |
+| `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
 | `frontend/src/sounds.js` | The ring and the small sounds, made in code |
 | `frontend/src/styles.css` | Every colour, size and animation. Phone first; the wide layout for laptops is the block at the end |
 | `frontend/src/progress.js` | Scores and level memory, kept in the browser |
