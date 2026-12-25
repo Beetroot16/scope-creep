@@ -13,6 +13,7 @@ function goalOf(scenario, game, seconds) {
     };
   }
   if (scenario.kind === "persuade") return { label: "Convinced", now: `${game.offer || 0}%`, need: "a yes", done: (game.offer || 0) / 100 };
+  if (scenario.kind === "refuse") return { label: "You have given", now: "Nothing", need: "to say no, then hang up", done: 1 - game.meter / scenario.meter_start };
   return { label: "Time on the line", now: clock(seconds), need: clock(scenario.target_s), done: seconds / scenario.target_s };
 }
 
@@ -33,7 +34,9 @@ export default function Call({ scenario, call, onHangUp }) {
     if (by) setJolt(old => ({ by, n: (old?.n || 0) + 1 }));
   }, [game.meter]);
 
-  const kick = jolt ? (jolt.by < 0 ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
+  const scam = scenario.kind === "refuse";      // the meter is the caller's hold on you: down is good
+  const worse = jolt && (scam ? jolt.by > 0 : jolt.by < 0);
+  const kick = jolt ? (worse ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
 
   const status = {
     connecting: "Connecting…",
@@ -41,21 +44,22 @@ export default function Call({ scenario, call, onHangUp }) {
     listening: "Your turn. Speak.",
     missed: "Missed that. Say it again.",
     thinking: `${who.name} is thinking…`,
+    leaving: "You hung up",
   }[call.phase] || "";
   const state = { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", thinking: "thinking" }[call.phase] || "idle";
   const length = call.caption.length;
 
   return (
-    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle) || undefined}>
+    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined}>
       <header className="call-top"><span>{scenario.title}</span><span className="clock">{clock(call.seconds)}</span></header>
 
       <div className="meter" data-jolt={kick}>
         <div className="meter-label">
           <span>{scenario.meter}</span>
-          <b>{game.meter}{jolt && <i key={jolt.n} className={jolt.by < 0 ? "down" : "up"}>{jolt.by > 0 ? "+" : "−"}{Math.abs(jolt.by)}</i>}</b>
+          <b>{game.meter}{jolt && <i key={jolt.n} className={worse ? "down" : "up"}>{jolt.by > 0 ? "+" : "−"}{Math.abs(jolt.by)}</i>}</b>
         </div>
         <div className="meter-bar" role="meter" aria-label={scenario.meter} aria-valuemin={0} aria-valuemax={100} aria-valuenow={game.meter}>
-          <i style={{ width: game.meter + "%", background: moodColour(game.meter) }} />
+          <i style={{ width: game.meter + "%", background: moodColour(scam ? 100 - game.meter : game.meter) }} />
         </div>
       </div>
 
@@ -88,7 +92,7 @@ export default function Call({ scenario, call, onHangUp }) {
         <span className="dock-mic"><Mic /></span>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
-        <button className="hangup" aria-label="Hang up" onClick={onHangUp}><PhoneDown size={26} /></button>
+        <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
       </div>
     </main>
   );

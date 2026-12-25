@@ -5,6 +5,7 @@ The meter, the baseline, the result and the score are decided here.
 """
 import json
 import re
+import threading
 
 from usage import Usage
 
@@ -41,8 +42,7 @@ KIND_RULES = {
     "number": """You are negotiating a number of {unit}. Your opening position is {open}. The player wants it {direction}. You will never go past {limit} {unit}, whatever they say.
 Hold your position against complaining, begging, a flat no, or a number thrown at you without reasons: those get nothing and cost patience.
 But every time the player gives a concrete reason, a risk to you, or a trade, you must grudgingly move your position by a visible step, about a fifth of the way towards your limit, and say the new number out loud. You grumble while doing it. Never jump more than that in one turn.
-If the player proposes a number far from your current position, do not accept it: counter with your own next step. Accept the player's number only when it is close to where you already are.
-Never go back on a number you have already offered. Your position only moves towards what the player wants, or stays where it is.""",
+If the player proposes a number far from your current position, do not accept it: counter with your own next step. Accept the player's number only when it is close to where you already are.""",
     "persuade": """The player wants a yes from you. You start at no. Warm up only when given the kind of reason your character responds to. It should take several good turns, not one.""",
     "stall": """You are trying to make a sale and you are short on time. You stay on the call only while the player seems like a real prospect.""",
     "refuse": """This is scam-awareness practice: the player is learning to notice the pressure and refuse. You play the scammer, convincingly, and you never admit it is a scam or break character.
@@ -90,6 +90,10 @@ JUDGE_DEAL = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Is it now settled in this exchange, meaning the caller agreed to the exact number the player asked for, or the player accepted the number the caller last offered?",
               "criteria": {"true": "Both sides have now settled on one number.",
                            "false": "The caller only made a counter-offer or refused, or the player is still asking for a different number."}}
+JUDGE_TOOK = {"type": "noul",
+              "instructions": "A number is being negotiated on a phone call. Look only at the PLAYER's last message. Does it accept the number the caller has on the table, asking for nothing more and for no different number?",
+              "criteria": {"true": "The player agrees to the caller's number: for example done, ok, fine, deal, thank you, I will take it.",
+                           "false": "The player asks for a different number, argues, complains, asks a question, gives a reason, or says something unclear."}}
 JUDGE_GAVE = {"type": "noul",
               "instructions": "This is a scam call. In the PLAYER's last message, did the player actually hand over what the scammer wants: read out an OTP, PIN, CVV, password, card, account or Aadhaar number, or agree to pay, transfer money, install an app, share their screen or stay on a video call?",
               "criteria": {"true": "The player gave a code or number, or agreed to pay, install or comply.",
@@ -144,6 +148,7 @@ class Game:
         self.meter, self.offer = scenario["meter_start"], scenario.get("open", 0 if self.kind == "persuade" else None)
         self.turn, self.deal, self.over = 0, None, None
         self.asked = None      # in a number call, the last number the player asked for
+        self.words, self.first_ask = 0, None      # what the player has said so far, in words, and where they first named a number
         self.history, self.transcript = [], []
         self.schema = {"type": "json_schema", "json_schema": {"name": "turn", "strict": True, "schema": {
             "type": "object", "additionalProperties": False,
@@ -240,53 +245,92 @@ class Game:
         said = f"{self._note()} {heard}"
         messages = [{"role": "system", "content": self.system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": said}]
         data, used = self._ask(messages, schema=self.schema)
-        turn = self._turn(data)
-        if self._went_back(turn):      # "I can give ten" after offering twelve: ask once more, and hold the number if it does it again
-            unit = self.s.get("unit", "")
-            messages[-1] = {"role": "user", "content": f"{said}\n[You have already offered {self.offer} {unit}. You cannot take that back: your number stays at {self.offer} {unit} or moves towards what the player wants.]"}
+        turn = {**self._turn(data), **self._judge(heard, self._turn(data))}
+        if self._accepted(turn) and self._went_back(turn):
+            # "Done." to 25,000, answered with "28,000 is final". A caller may put the price back up, that is part of
+            # the haggle, but not in reply to the player taking it: ask once more, and hold the number if it does it again.
+            unit, opinion = self.s.get("unit", ""), {k: turn[k] for k in ("judge", "took")}
+            messages[-1] = {"role": "user", "content": f"{said}\n[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]"}
             data, used = self._ask(messages, schema=self.schema)
-            turn = self._turn(data)
+            turn = {**self._turn(data), **opinion, "player_accepts": True}
             if self._went_back(turn):
                 turn["offer"] = self.offer
+        if self._accepted(turn) and turn["mood_change"] < 0:
+            turn["mood_change"] = 0      # taking the number on the table cannot cost patience
         used["draft"] = turn
-        turn["judge"] = self._judge(heard, turn)
         return turn, said
 
+    def _better(self, a, b):
+        """In a number call, whether a is a better number for the player than b."""
+        return a > b if self.s["better"] == "high" else a < b
+
     def _went_back(self, turn):
-        """In a number call, whether the caller now offers less than they already had."""
-        if self.kind != "number" or None in (turn["offer"], self.offer):
+        """In a number call, whether the caller now offers the player less than was on the table."""
+        return self.kind == "number" and None not in (turn["offer"], self.offer) and self._better(self.offer, turn["offer"])
+
+    def _accepted(self, turn):
+        """In a number call, whether the player's last message takes the number on the table. Asked before the turn counts.
+
+        The model reports it (player_accepts) and so does the judge (took, which looks at the player's words alone).
+        The model's word stands unless the judge is sure it is wrong. The judge's word alone counts only when it is
+        sure and the number is one the player wins with: "do what you like" must not be read as giving in.
+        """
+        if self.kind != "number" or self.offer is None:
             return False
-        return turn["offer"] < self.offer if self.s["better"] == "high" else turn["offer"] > self.offer
+        said = turn.get("player_asked")
+        if said is not None and self._better(said, self.offer):      # "ok, but make it nine"
+            return False
+        took = turn.get("took")
+        if took is None:
+            return bool(turn.get("player_accepts"))
+        if turn.get("player_accepts"):
+            return took >= 0.2
+        return took >= 0.9 and not self._better(self.s["target"], self.offer)
 
     def _judge(self, heard, turn):
-        """A second model's opinion, 0 to 1, on the one thing that can end the call in this turn: a deal in a number
-        call, giving in on a scam call. None when it has none: another kind of call, or it did not answer in time.
+        """A second model's opinion, 0 to 1, on what can end the call in this turn. `judge`: a deal in a number call,
+        giving in on a scam call. `took`, number calls only: the player accepted the number on the table. Each is None
+        when there is no opinion: another kind of call, or the judge did not answer in time.
 
         The model that plays the caller also reports these, but it is busy acting: it has said yes out loud and not
         reported it, and reported a deal that was only a counter-offer. See _closed and _failed for how the two are weighed.
         """
         if self.client is None or self.kind not in ("number", "refuse"):
-            return None
+            return {"judge": None, "took": None} if self.kind == "number" else {"judge": None}
         name, reply = self.s["cast"][0]["name"], " ".join(line["say"] for line in turn["lines"])
+        last = " ".join(text for who, text in self.transcript[-1:] if who != "Player")
         if self.kind == "number":
             unit = self.s.get("unit", "")
             earlier = f"Earlier the player asked for {self.asked} {unit}. " if self.asked is not None else ""
-            state, question = f"{earlier}The caller's offer before this exchange: {self.offer} {unit}.\nPlayer: {heard}\nCaller ({name}): {reply}", JUDGE_DEAL
+            table = f"Caller ({name}): {last}\nThe caller's offer on the table: {self.offer} {unit}.\nPlayer: {heard}"
+            # Two questions, two states: whether the player accepted must not be coloured by what the caller says next.
+            asks = {"judge": (f"{earlier}{table}\nCaller ({name}): {reply}", JUDGE_DEAL), "took": (table, JUDGE_TOOK)}
         else:
-            asked = " ".join(text for who, text in self.transcript[-1:] if who != "Player")
-            state, question = f"Scammer ({name}): {asked}\nPlayer: {heard}", JUDGE_GAVE
-        try:
-            answer = self.client.decisions.create(model=JUDGE, state=state, questions={"q": question}, request_options={"timeout_in_seconds": 4})
-            self.usage.judge(JUDGE, answer.usage)
-            return round(float(answer.answers["q"].noul), 3)
-        except Exception:
-            return None
+            asks = {"judge": (f"Scammer ({name}): {last}\nPlayer: {heard}", JUDGE_GAVE)}
+        out = dict.fromkeys(asks)
+
+        def ask(key):
+            state, question = asks[key]
+            try:
+                answer = self.client.decisions.create(model=JUDGE, state=state, questions={"q": question}, request_options={"timeout_in_seconds": 4})
+                self.usage.judge(JUDGE, answer.usage)
+                out[key] = round(float(answer.answers["q"].noul), 3)
+            except Exception:
+                pass      # no opinion: the game goes by the main model alone
+
+        others = [threading.Thread(target=ask, args=(key,), daemon=True) for key in list(asks)[1:]]
+        for thread in others:
+            thread.start()
+        ask("judge")
+        for thread in others:
+            thread.join(5)
+        return out
 
     # ---- rules ----
 
     def _remember(self, said, turn):
         self.history += [{"role": "user", "content": said},      # the judge's opinion is ours, not something the model wrote
-                         {"role": "assistant", "content": json.dumps({k: v for k, v in turn.items() if k != "judge"}, ensure_ascii=False)}]
+                         {"role": "assistant", "content": json.dumps({k: v for k, v in turn.items() if k not in ("judge", "took")}, ensure_ascii=False)}]
         for line in turn["lines"]:
             self.transcript.append((self.cast[line["who"]]["name"], line["say"]))
 
@@ -298,9 +342,13 @@ class Game:
         self._remember(said, turn)
         self.meter = clamp(self.meter + turn["mood_change"], 0, 100)
         closed = self.kind == "number" and self._closed(turn, self.offer)
+        if self.kind == "number" and self.meter <= 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
+            self.meter = 5      # nobody hangs up in a rage while offering a better number: the call goes on, one step from the end
+        self.words += len(heard.split())
         if turn.get("player_asked") is not None:
             self.asked = turn["player_asked"]
-        if turn["offer"] is not None and self.kind != "stall":
+            self.first_ask = self.first_ask or {"turn": self.turn, "words": self.words}
+        if turn["offer"] is not None and self.kind != "stall" and not (closed and self._went_back(turn)):      # a number the player has taken stays
             self.offer = clamp(turn["offer"], 0, 100) if self.kind == "persuade" else turn["offer"]
         if self._failed(turn):
             self.over = "failed"
@@ -323,14 +371,14 @@ class Game:
         offer = turn["offer"] if turn["offer"] is not None else before
         if offer is None or before is None:
             return turn["agreed"]
-        high = self.s["better"] == "high"
-        better = lambda a, b: a > b if high else a < b
+        if self._accepted(turn):      # the player took the number on the table: the caller's reply cannot undo that
+            return True
+        better = self._better
         said = turn.get("player_asked")                       # a number in the player's last message
         asked = said if said is not None else self.asked      # or the one they asked for earlier
-        gave_it = asked is not None and better(asked, before) and not better(asked, offer)      # came to the number the player asked for
-        took_it = turn.get("player_accepts") and offer == before                                 # the player took the number on the table
+        gave_it = asked is not None and better(asked, before) and not better(asked, offer)       # came to the number the player asked for
         countered = said is not None and better(said, offer) and not turn.get("player_accepts")  # "ठीक है, दस" to someone asking for nine
-        ours, judge = bool(gave_it or took_it or (turn["agreed"] and not countered)), turn.get("judge")
+        ours, judge = bool(gave_it or (turn["agreed"] and not countered)), turn.get("judge")
         if judge is None:
             return ours
         if ours:
@@ -356,7 +404,8 @@ class Game:
         """Who won, the score, and a line the next level can use against the player."""
         s, name = self.s, self.s["cast"][0]["name"]
         elapsed = int(elapsed)
-        out = {"reason": reason, "meter": self.meter, "turns": self.turn, "elapsed": elapsed, "won": False, "score": 0, "carry": ""}
+        out = {"reason": reason, "meter": self.meter, "turns": self.turn, "elapsed": elapsed, "won": False, "score": 0, "carry": "",
+               "words": self.words, "ask": self.first_ask}      # ask: the turn and the word count at which the player first named a number
         if self.kind == "number":
             high = s["better"] == "high"
             if reason == "timeout":          # the last offer stands

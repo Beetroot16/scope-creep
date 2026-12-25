@@ -59,7 +59,8 @@ In the Caught pack and the crush call the character is written to reward honesty
 
 - **Saaras** (`saaras:v4`) hears the player: real-time speech to text in code-mixed Hindi and English.
 - **Sarvam 105B** (`sarvam-105b`, `sarvam-105b-conversations`) plays every character, tracks the negotiation, and writes the coaching note.
-- **Bulbul** (`bulbul:v4-flash`) speaks, with a different voice for each character.
+- **Bulbul** (`bulbul:v4-pro`, with `bulbul:v4-flash` as the fallback) speaks, with a different voice for each character. The v4-pro model acts: an angry caller sounds angry.
+- **Sarvam Prism** (`sarvam-prism`) is the judge: a second, fast opinion on whether a deal was struck, whether the player gave in to a scam, and whether they said the coach's line.
 
 The model plays the character and reports what happened in each turn. The game server owns the meter, the baseline, the result and the score, so the model cannot hand out a win.
 
@@ -72,6 +73,17 @@ The model plays the character and reports what happened in each turn. The game s
 - **The moment it turned.** The result screen shows the line that moved the meter most, and what to say instead.
 - **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
 - **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
+
+### Later the same day
+
+- **Scam calls**, a new pack: a "digital arrest" by a fake inspector, a fake bank asking for an OTP, a fake electricity office. The player wins by giving nothing and getting off the line, so on these calls hanging up is scored.
+- **Callers that sound angry.** The caller's voice follows the meter: a sigh when giving ground, anger below 38, shouting below 18, the same levels at which the face changes.
+- **A judge.** Sarvam Prism answers yes or no questions each turn: is it a deal, did the player accept the number on the table, did the player give in to the scam. It stops a counter-offer being counted as a deal.
+- **A price you accept is yours.** A player said "Done." to Rohit's Rs 25,000 and Rohit answered "Rs 28,000 is final" (25 December 2026). A caller may still put the price back up while haggling, that is part of the game, but not in reply to the player taking it: the call ends as a deal at the accepted number. Accepting never costs patience, and a caller cannot hang up in a rage in the same breath as a better offer.
+- **Say it back.** On the result screen, say the coach's better line out loud and see whether you said it.
+- **Gets to the point.** The result says how many words the player spent before naming a number. Two new skill bars: "Gets to the point" and "Spots a scam".
+- **Salary call** with two people on the line (HR and the hiring manager), in the Work pack.
+- **One call in Marathi** (Kande Pohe), in its own pack at the end. Everything else is Hinglish.
 
 ## Layout
 
@@ -176,7 +188,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
 | `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
-| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day |
+| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. If the first message is the text `{"target": "a line", "lang": "mr-IN"}` (`lang` is optional), it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
 | `GET /health` | `ok` and the running commit |
 | `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
@@ -231,13 +243,19 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 
 ## Add a call
 
-Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are three kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes) and `stall` (keep them on the line). Copy the closest existing call and change it.
+Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are four kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes), `stall` (keep them on the line) and `refuse` (a scam: give nothing, then hang up; the meter is the caller's hold on the player, and it needs a `fail` that says what giving in means). Copy the closest existing call and change it.
 
-Four optional fields: `fail` (something the player can do that loses at once), `second` (for two characters: when the second one speaks, instead of the usual one short reaction), `endings` (the call's own words for a result) and `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
+Five optional fields: `fail` (something the player can do that loses at once), `second` (for two characters: when the second one speaks, instead of the usual one short reaction), `endings` (the call's own words for a result), `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly) and `lang` (`mr-IN` for a call in Marathi; the voice must be one that speaks it). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
 
 **The character comes for free.** Every caller is something to eat: Mehta is a samosa, Papa is a coconut, Mummy is a raw mango. A cast id the frontend has not seen gets something from the pantry (a laddu, a momo, a mirchi), a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: the food's name, a shape, three colours, where the eyes and mouth sit, and any extras (a leaf, a bindi, a headset). Do not make the body red: callers turn red as they lose patience.
 
 Open the page at `/#cast` to see every caller in every mood. Add `?try=landlord,hr` before the `#` to see what a new id would look like before you write the call.
+
+## Voice and judge
+
+`VOICE_MODEL` (default `bulbul:v4-pro`) is the voice. It is a beta model that acts out `<angry>`, `<shout>` and `[SIGH]` at the start of a line. If it refuses a line or a speaker, that line is spoken by `bulbul:v4-flash` with no tag, because v4-flash reads tags out loud. Set `VOICE_MODEL=bulbul:v4-flash` to turn the acting off.
+
+The judge is asked on every turn of a `number` or `refuse` call, with a four second limit (it answers in about 0.1 seconds). If it does not answer, the game goes by the main model alone. It can stop a deal the main model reported, and it can close one the main model missed only when it is sure and the player has reached their target. Its opinions are saved with each turn and shown in the developer dashboard. In the client, the hang-up button on a scam call sends the text `hangup` on the call socket and waits for the result.
 
 ## Limits
 

@@ -27,6 +27,8 @@ ISSUES = {
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
            "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
+# A scam call (kind refuse) ends the other way round: the caller giving up or the player hanging up is a win.
+SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up, as they should", "left": "Gave nothing, stayed on the line"}
 
 
 def tokens(text):
@@ -81,8 +83,9 @@ def said_yes(text):
     return len(keys) <= 8 and any(keys[i:i + len(p)] == p for p in YES for i in range(len(keys)))
 
 
-def find_issues(turns, scenario, usage, ending):
-    found, earlier = [], []
+def find_issues(turns, scenario, usage, ending, scored=False):
+    """scored: the call has a result. On a scam call a hang-up is then how it was won, not a player walking away."""
+    found, earlier, scam = [], [], scenario.get("kind") == "refuse"
 
     def add(kind, turn=None, note=""):
         found.append({"kind": kind, "turn": turn, "note": note})
@@ -103,11 +106,11 @@ def find_issues(turns, scenario, usage, ending):
                 add("repeats", t["turn"], line["say"])
             earlier.append((line["who"], now))
     moves = [t["mood_change"] for t in turns if t["turn"]]
-    if len(moves) >= 4 and max(moves) <= 0:
+    if len(moves) >= 4 and max(moves) <= 0 and not scam:      # on a scam call the meter is the caller's hold, and it should fall
         add("only_fell", None, f"{len(moves)} turns, none of them raised it")
     if usage["unused_replies"] >= 3 and usage["unused_replies"] >= usage["replies"] / 2:
         add("dropped", None, f"{usage['unused_replies']} of {usage['replies']} replies were never played")
-    if ending in ("left", "hung_up"):
+    if ending in ("left", "hung_up") and not (scam and scored):
         add("left")
     if ending == "error":
         add("error")
@@ -153,6 +156,8 @@ def load(id, data, audio=None, has_audio=False, row=None):
         turns.append({"turn": t["turn"], "heard": t["heard"], "mood_change": t["mood_change"], "meter": t["meter"], "offer": t["offer"],
                       "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
+                      # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
+                      "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"),
                       "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in mine),
                       "cost": sum(cost(e, recorded["prices"]) for e in mine),
                       "lines": [{"who": l["who"], "name": names.get(l["who"], l["who"]), "say": l["say"]} for l in t["lines"]]})
@@ -168,11 +173,12 @@ def load(id, data, audio=None, has_audio=False, row=None):
         "caller": " and ".join(names.values()), "kind": scenario.get("kind"), "unit": scenario.get("unit"),
         "goal": scenario.get("goal"), "meter_name": scenario.get("meter", "Patience"), "started": data["started"],
         "outcome": ("won" if result["won"] else "lost") if result else "unfinished",
-        "ending": ENDINGS.get(ending, "No result saved"), "score": result["score"] if result else None,
+        "ending": (scenario.get("kind") == "refuse" and result and SCAM_ENDINGS.get(ending)) or ENDINGS.get(ending, "No result saved"),
+        "score": result["score"] if result else None,
         "verdict": result.get("verdict") if result else None,
         "seconds": seconds if seconds is not None else (audio_length(audio) if audio else 0) or 0, "seconds_estimated": seconds is None,
         "turns": turns, "meter_start": turns[0]["meter"] if turns else None, "meter_end": turns[-1]["meter"] if turns else None,
         "delay": mean(delays) if delays else None, "usage": usage,
-        "issues": find_issues(turns, scenario, usage, ending or (None if result else "left")),
+        "issues": find_issues(turns, scenario, usage, ending or (None if result else "left"), bool(result)),
         "debrief": data["debrief"], "carry": data["carry"], "audio": has_audio,
     }

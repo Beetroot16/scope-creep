@@ -57,7 +57,7 @@ import custom
 import scenarios
 import turns
 import version
-from game import Game
+from game import LANGUAGES, Game
 from team import Team, TeamError
 from usage import cost, key_id
 
@@ -143,7 +143,7 @@ class Recording:
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
-                 **{k: turn[k] for k in ("player_asked", "player_accepts", "judge") if k in turn}}
+                 **{k: turn[k] for k in ("player_asked", "player_accepts", "judge", "took") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
@@ -287,6 +287,9 @@ class Call:
 
     def on_reply(self, pcm, reply, stopped_at):
         if self.mic.left:      # they cut the call while this was being prepared: it was never heard, so it does not count
+            if self.game.kind == "refuse" and self.game._failed(reply.text):      # unless the last thing they said gave the scammer what he wanted
+                self.game.apply(reply.heard, reply.text, reply.mood)
+                self.recording.add(self.game, reply.text, [], reply.heard, pcm, 0, {})
             return False
         turn, said = reply.text, reply.mood
         self.game.apply(reply.heard, turn, said)
@@ -440,7 +443,8 @@ class Server:
         """A player says something instead of typing it: microphone frames, then the text `done`. Answers with the words.
 
         Sent first, the text {"target": "a line"} makes it a drill: the answer also carries `match`, from 0 to 1, how
-        likely it is that they said that line (null when the judge did not answer).
+        likely it is that they said that line (null when the judge did not answer). {"lang": "mr-IN"} beside it names
+        the language of the line when it is not Hinglish.
         """
         def answer(**message):
             try:
@@ -448,14 +452,17 @@ class Server:
             except ConnectionClosed:
                 pass
 
-        pcm, target = bytearray(), None
+        pcm, target, language = bytearray(), None, {}
         try:
             while len(pcm) < MIC_RATE * 2 * SAID_S:
                 message = ws.recv(timeout=10)
                 if isinstance(message, str) and message.startswith("{") and target is None and not pcm:
                     try:
-                        target = str(json.loads(message)["target"]).strip()[:custom.TEXT_LIMIT] or None
-                    except (ValueError, KeyError, TypeError):
+                        drill = json.loads(message)
+                        target = str(drill["target"]).strip()[:custom.TEXT_LIMIT] or None
+                        if drill.get("lang") in LANGUAGES and drill["lang"] != "hi-IN":
+                            language = {"language_code": drill["lang"]}
+                    except (ValueError, KeyError, TypeError, AttributeError):
                         pass
                     continue
                 if isinstance(message, str):
@@ -471,7 +478,7 @@ class Server:
             return answer(error="No more listening today. Type it instead.")
         try:
             words = self.client.speech_to_text.transcribe(
-                file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix").transcript.strip()
+                file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", **language).transcript.strip()
         except Exception as error:
             print(f"Could not write down what was said: {str(error)[-200:]}", flush=True)
             return answer(error="Could not hear that. Say it again, or type it.")

@@ -22,7 +22,7 @@ const VERDICTS = {
 };
 
 /** Say the coach's line out loud: one press starts the microphone, the next stops it, and the game says whether that was the line. */
-function SayIt({ line }) {
+function SayIt({ line, lang }) {
   const [ear, setEar] = useState("off");            // off, on (listening), checking (the server is writing it down)
   const [heard, setHeard] = useState(null);         // { text, match } from the last try
   const [problem, setProblem] = useState("");
@@ -40,7 +40,7 @@ function SayIt({ line }) {
     setHeard(null);
     setEar("on");
     try {
-      const mic = await sayBack(line, level => bars.current?.style.setProperty("--loud", level.toFixed(2)));
+      const mic = await sayBack(line, level => bars.current?.style.setProperty("--loud", level.toFixed(2)), lang);
       if (!alive.current) return void mic.stop();          // the player left while the browser was asking for the microphone
       hearing.current = mic;
       const answer = await mic.words;
@@ -116,6 +116,9 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
       <p className="who dots"><span>{names(scenario).join(" & ")}</span><span>{scenario.title}</span></p>
       <h1 className="display verdict">{result.verdict || (result.won ? "You won" : "You lost")}</h1>
       <p className="detail">{result.detail}</p>
+      {result.ask?.words > 0 && (
+        <p className="asked">You named your number after <b>{result.ask.words} words</b>{result.ask.turn > 1 ? `, on your turn ${result.ask.turn}` : ""}. {result.ask.words <= 25 ? "Straight to it." : result.ask.words >= 70 ? "Get there sooner." : ""}</p>
+      )}
 
       <p className="score">
         <b className="display"><Count to={result.score} /></b>
@@ -150,7 +153,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
                 <div className="missed"><dt><span><Cross size={15} /></span>What you missed</dt><dd>{coach.missed}</dd></div>
                 <div className="say"><dt><span><Quote size={15} /></span>Next time, try saying</dt><dd>{coach.try_saying}</dd></div>
               </dl>
-              {coach.try_saying && <SayIt line={coach.try_saying} />}
+              {coach.try_saying && <SayIt line={coach.try_saying} lang={scenario.lang} />}
             </>
           )}
         </section>

@@ -27,3 +27,7 @@
   .skills { margin-top: 14px; padding: 13px 18px 12px; }
   .skills ul { gap: 6px; margin-top: 8px; }
 }
+
+/* On a scam call the hang-up button is the way to win, so it says so. */
+.call[data-scam] .hangup { width: auto; padding: 0 calc(18 * var(--u)) 0 calc(14 * var(--u)); gap: calc(8 * var(--u)); display: inline-flex; align-items: center; }
+.call[data-scam] .hangup b { font-size: calc(15 * var(--u)); font-weight: 800; white-space: nowrap; }

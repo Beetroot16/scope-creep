@@ -16,12 +16,12 @@ const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard:
  *
  * onResult also gets the call's turns: [{ said, before, after, reply }], the meter before and after each thing the player said.
  */
-export function useCall({ onResult, onCoach, onDropped }) {
+export function useCall({ onResult, onCoach, onDropped, onLeft }) {
   const [view, setView] = useState(QUIET);
   const call = useRef(null);            // everything that belongs to the call in progress
   const stage = useRef(null);
   const handlers = useRef({});
-  handlers.current = { onResult, onCoach, onDropped };
+  handlers.current = { onResult, onCoach, onDropped, onLeft };
 
   const stop = useCallback(() => {
     const c = call.current;
@@ -40,7 +40,8 @@ export function useCall({ onResult, onCoach, onDropped }) {
   const start = useCallback(async (scenario, carry) => {
     stop();
     const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
-                turns: [], said: null, meter: scenario.meter_start };     // turns: what the player said and what it did to the meter
+                turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
+                kind: scenario.kind, leaving: false, source: null };      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
     setView({ ...QUIET, phase: "connecting", status: "Connecting", speaker: scenario.cast[0].name, who: scenario.cast[0].id,
@@ -48,9 +49,11 @@ export function useCall({ onResult, onCoach, onDropped }) {
 
     const drop = message => {
       if (!c.live) return;
-      const finished = c.finished;
+      const finished = c.finished, leaving = c.leaving;
       stop();
-      if (!finished) handlers.current.onDropped(message);
+      if (finished) return;
+      if (leaving) handlers.current.onLeft?.();      // they hung up, and there was nothing to score
+      else handlers.current.onDropped(message);
     };
 
     try {
@@ -84,13 +87,15 @@ export function useCall({ onResult, onCoach, onDropped }) {
     levels();
 
     const playLine = async (line, bytes) => {
-      if (!c.live) return;
+      if (!c.live || c.leaving) return;
       patch({ phase: "talking", speaker: line.name, who: line.who || "", caption: line.text, status: "Talking" });
       try {
         const source = c.context.createBufferSource();
         source.buffer = await c.context.decodeAudioData(bytes);
         source.connect(voice);
+        c.source = source;
         await new Promise(done => { source.onended = done; source.start(); });
+        c.source = null;
       } catch (error) { console.error(error); }
     };
 
@@ -106,7 +111,7 @@ export function useCall({ onResult, onCoach, onDropped }) {
       if (typeof data !== "string") {             // the audio for the next waiting line
         const line = c.pending.shift(), last = c.pending.length === 0;
         c.chain = c.chain.then(() => playLine(line, data)).then(() => {
-          if (last && c.live && !c.finished) {
+          if (last && c.live && !c.finished && !c.leaving) {
             c.speaking = false;
             patch({ phase: "listening", status: "Your turn. Speak." });
             socket.send("played");
@@ -146,5 +151,25 @@ export function useCall({ onResult, onCoach, onDropped }) {
     };
   }, [stop]);
 
-  return { ...view, stage, start, hangUp: stop };
+  /**
+   * Cut the call. On a scam call the player has answered, hanging up is the right move and is scored: the server is
+   * told, the result arrives as usual, and this returns true. Otherwise the call just ends and this returns false.
+   */
+  const hangUp = useCallback(() => {
+    const c = call.current;
+    if (c?.kind === "refuse" && c.turns.length && !c.finished && c.socket?.readyState === 1) {
+      if (c.leaving) return true;
+      c.leaving = c.speaking = true;
+      c.pending.length = 0;
+      try { c.source?.stop(); } catch { /* it had already ended */ }
+      c.socket.send("hangup");
+      setView(v => ({ ...v, phase: "leaving", status: "Hanging up", heard: "" }));
+      setTimeout(() => { if (call.current === c && !c.finished) { stop(); handlers.current.onLeft?.(); } }, 9000);     // no result came
+      return true;
+    }
+    stop();
+    return false;
+  }, [stop]);
+
+  return { ...view, stage, start, hangUp };
 }

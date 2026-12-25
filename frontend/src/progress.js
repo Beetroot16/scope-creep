@@ -30,13 +30,26 @@ function readCalls() {
   try { const calls = JSON.parse(localStorage.getItem(SKILLS) || "[]"); return Array.isArray(calls) ? calls : []; } catch { return []; }
 }
 
+/**
+ * How directly the player spoke on one call, 0 to 100, or null if the call does not say. Where the server saw them name
+ * a number, it is how many words they spent before doing so (20 or fewer is 100, 110 or more is 0). Otherwise it is how
+ * long their turns were (18 words a turn or fewer is 100, 60 or more is 0).
+ */
+export function directness(result) {
+  const scale = (n, best, worst) => Math.round(100 * Math.max(0, Math.min(1, (worst - n) / (worst - best))));
+  if (result.ask?.words) return scale(result.ask.words, 20, 110);
+  if (result.words && result.turns) return scale(result.words / result.turns, 18, 60);
+  return null;
+}
+
 /** Remember how one call ended. */
 export function noteCall(scenario, result) {
-  const calls = [...readCalls(), { id: scenario.id, kind: scenario.kind, won: Boolean(result.won), meter: result.meter || 0, turns: result.turns || 0, score: result.score || 0 }];
+  const calls = [...readCalls(), { id: scenario.id, kind: scenario.kind, won: Boolean(result.won), meter: result.meter || 0, turns: result.turns || 0, score: result.score || 0,
+                                   direct: directness(result) }];
   try { localStorage.setItem(SKILLS, JSON.stringify(calls.slice(-REMEMBER))); } catch { /* a full or blocked store: the card just stays as it was */ }
 }
 
-/** How many calls are remembered, and four skills from 0 to 100. A skill is null until a call has tested it. */
+/** How many calls are remembered, and five skills from 0 to 100. A skill is null until a call has tested it. */
 export function skills() {
   const calls = readCalls();
   const share = list => (list.length ? Math.round(100 * list.filter(c => c.won).length / list.length) : null);
@@ -46,9 +59,11 @@ export function skills() {
     played: calls.length,
     bars: [
       ["Holds the line", share(calls.filter(c => c.kind === "number"))],
-      ["Keeps them calm", mean(calls.map(c => Math.max(0, Math.min(100, c.meter))))],
+      ["Keeps them calm", mean(calls.filter(c => c.kind !== "refuse").map(c => Math.max(0, Math.min(100, c.meter))))],      // on a scam call a calm caller is a bad sign
       ["Gets the yes", share(calls.filter(c => c.kind === "persuade"))],
       ["Closes fast", mean(wins.map(c => Math.max(0, Math.min(100, (12 - c.turns) / 9 * 100))))],
+      ["Gets to the point", mean(calls.map(c => c.direct).filter(n => typeof n === "number"))],
+      ["Spots a scam", share(calls.filter(c => c.kind === "refuse"))],
     ],
   };
 }

@@ -283,8 +283,10 @@ function detail(c, at) {
   const turns = c.turns.map(t => h("div", { class: "turn" + (t.turn === at ? " at" : ""), id: "turn-" + t.turn },
     h("div", null, t.heard && h("div", { class: "said you" }, h("b", null, "Player"), t.heard), t.lines.map(l => h("div", { class: "said" }, h("b", null, l.name), l.say)),
       c.issues.filter(i => i.turn === t.turn).map(i => h("p", { class: "warn" }, state.issues[i.kind] + (["slow_reply", "big_jump"].includes(i.kind) ? `: ${i.note}` : "")))),
-    h("div", { class: "facts" }, h("b", { style: "color:var(--ink)" }, `Patience ${t.meter} `, t.turn > 0 && h("span", { class: tone(t.mood_change) }, `(${signed(t.mood_change)})`)),
+    h("div", { class: "facts" }, h("b", { style: "color:var(--ink)" }, `${c.kind === "refuse" ? "Hold on player" : "Patience"} ${t.meter} `, t.turn > 0 && h("span", { class: tone(c.kind === "refuse" ? -t.mood_change : t.mood_change) }, `(${signed(t.mood_change)})`)),
       t.offer != null && h("span", null, c.kind === "persuade" ? `${t.offer}% convinced` : `Offer ${num(t.offer)} ${c.unit || ""}`),
+      t.asked != null && h("span", null, `Player asked for ${num(t.asked)} ${c.unit || ""}`), t.accepts && h("span", null, "Model: player accepted"),
+      t.judge != null && h("span", null, c.kind === "refuse" ? `Judge: gave in ${t.judge.toFixed(2)}` : `Judge: deal ${t.judge.toFixed(2)}${t.took != null ? `, player accepted ${t.took.toFixed(2)}` : ""}`),
       t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
       audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here"))));

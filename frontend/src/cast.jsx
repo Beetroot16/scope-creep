@@ -441,7 +441,11 @@ function garnish(kind, x, y, w, f, [, dark, pale]) {
   return { inside: <g>{spots.map(([sx, sy], i) => <ellipse key={i} cx={sx} cy={sy} rx={i % 2 ? 9 : 12} ry={i % 2 ? 9 : 7} fill={i % 3 ? dark : pale} opacity={i % 3 ? 0.45 : 0.9} transform={`rotate(${i * 37} ${sx} ${sy})`} />)}</g> };
 }
 
+/* Pantry callers whose face is not left to the roll: Neha and Aai are women, so no moustache. */
+const LOOKS = { fakebank: { lash: true, bindi: false }, aai: { lash: true, bindi: true } };
+
 function newcomer(id) {
+  const look = LOOKS[id] || {};
   let n = 2166136261;
   for (const ch of String(id)) n = Math.imul(n ^ ch.charCodeAt(0), 16777619) >>> 0;
   const roll = sides => {              // a fresh number each time, all of them decided by the id
@@ -453,9 +457,9 @@ function newcomer(id) {
   // A player who makes their own call chooses the food: the id is then own-<food>-<number>.
   const chosen = /^own-([a-z-]+)-[0-9a-f]+$/.exec(String(id))?.[1];
   const rolled = pick(PANTRY), item = PANTRY.find(p => pantryKey(p.food) === chosen) || rolled, body = BODIES[item.body], f = body.face;
-  const lash = roll(3) === 0;
+  const rolledLash = roll(3) === 0, lash = look.lash ?? rolledLash;
   const face = { ...f, lash, glasses: roll(4) === 0, moustache: !lash && roll(3) === 0 ? "neat" : undefined };
-  const bindi = lash && roll(2) === 0, cheeks = roll(2) === 0;
+  const bindi = look.bindi ?? (lash && roll(2) === 0), cheeks = roll(2) === 0;
   const { inside, extras } = garnish(item.top, f.x, body.top, body.w, f, item.colours);
   return {
     food: item.food, w: body.w, shape: body.shape, colours: item.colours, screen: pick(item.screens), face,

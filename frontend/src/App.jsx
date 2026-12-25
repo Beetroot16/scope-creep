@@ -100,6 +100,9 @@ export default function App() {
     onDropped(message) {
       move(() => { setNotice(message); setScreen("home"); });
     },
+    onLeft() {
+      move(() => setScreen("home"));
+    },
   });
 
   const startSignIn = () => signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
@@ -120,7 +123,7 @@ export default function App() {
 
   function home() {
     if (screen === "call") sfx.hangup();
-    call.hangUp();
+    if (call.hangUp()) return;      // a scam call: hanging up is scored, so wait for the result
     move(() => setScreen("home"));
   }
 

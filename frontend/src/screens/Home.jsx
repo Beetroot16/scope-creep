@@ -7,7 +7,7 @@ import { setSound, sfx, soundOn } from "../sounds.js";
 import { Arrow, Check, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
 import Custom from "./Custom.jsx";
 
-const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Caught"];     // packs not named here come last
+const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Scams", "Caught", "Marathi"];     // packs not named here come last
 const NOTES = {
   "Warm-up": "One easy call to find your voice.",
   Office: "Four calls, in order. Each caller knows what you told the last one.",
@@ -16,7 +16,9 @@ const NOTES = {
   Campus: "College, where every answer is no.",
   Friends: "Easy to talk to. Hard to convince.",
   Everyday: "Shops, banks and queues. Any order.",
+  Scams: "Fake police, fake bank. Give nothing, say no, hang up.",
   Caught: "You did it. Now talk. Honesty scores, excuses do not.",
+  Marathi: "One call in Marathi.",
 };
 const rank = pack => (ORDER.indexOf(pack) + 1) || ORDER.length + 1;
 const CREEP = [[0, 0], [-3, 1], [4, 3], [-6, 6], [10, 12]];      // the last word slides off, letter by letter

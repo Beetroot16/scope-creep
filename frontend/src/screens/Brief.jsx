@@ -52,7 +52,8 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
           <button className="pickup" onClick={onPickUp}><Phone size={26} /><span>Pick up</span></button>
         </div>
         <p className="fine">
-          Talk out loud, Hinglish is fine. Headphones help.
+          {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : "Talk out loud, Hinglish is fine."} Headphones help.
+          {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}
           {recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
         </p>
       </section>

@@ -79,7 +79,7 @@ export async function listen(onLevel = () => {}) {
  * to { text, match }: what was heard, and how likely it is that it says the same thing as the target, from 0 to 1
  * (null when the server could not judge).
  */
-export async function sayBack(target, onLevel = () => {}) {
+export async function sayBack(target, onLevel = () => {}, lang) {
   const context = new AudioContext();
   let stream;
   try {
@@ -97,7 +97,7 @@ export async function sayBack(target, onLevel = () => {}) {
   let greeted = false, ending = false, finished = false, timer;
   const flush = () => { while (waiting.length) socket.send(waiting.shift()); };
   socket.onopen = () => {                       // the target goes first, then whatever was said while connecting
-    socket.send(JSON.stringify({ target }));
+    socket.send(JSON.stringify(lang ? { target, lang } : { target }));
     greeted = true;
     flush();
     if (ending) socket.send("done");
