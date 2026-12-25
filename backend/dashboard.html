@@ -287,6 +287,7 @@ function detail(c, at) {
       t.offer != null && h("span", null, c.kind === "persuade" ? `${t.offer}% convinced` : `Offer ${num(t.offer)} ${c.unit || ""}`),
       t.asked != null && h("span", null, `Player asked for ${num(t.asked)} ${c.unit || ""}`), t.accepts && h("span", null, "Model: player accepted"),
       t.judge != null && h("span", null, c.kind === "refuse" ? `Judge: gave in ${t.judge.toFixed(2)}` : `Judge: deal ${t.judge.toFixed(2)}${t.took != null ? `, player accepted ${t.took.toFixed(2)}` : ""}${t.moved != null ? `, caller's new number ${t.moved.toFixed(2)}` : ""}`),
+      t.reported != null && h("span", null, `Model reported ${t.reported}, the line said otherwise`),
       t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
       audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here"))));
