@@ -12,7 +12,7 @@ export default function CastSheet({ onBack }) {
       <div className="top"><button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button><span className="tag">The cast</span></div>
       {[...Object.keys(CAST), ...NEW].map(id => (
         <section key={id}>
-          <h2 className="display">{id}</h2>
+          <h2 className="display">{id}{castOf(id).food && <small> {castOf(id).food}</small>}</h2>
           <div className="strip">
             {MOODS.map((mood, i) => (
               <figure key={mood} style={tones(castOf(id).screen)}>

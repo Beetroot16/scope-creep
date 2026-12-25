@@ -272,29 +272,53 @@ export const CAST = {
 
 /*
  * Callers nobody has drawn yet. Add a call in backend/scenarios.py and its cast shows up here on its own:
- * the id picks a body, a coat, a screen colour, hair and a few features, and picks the same ones every time.
+ * the id picks something from the pantry, a screen colour and a few features, and picks the same ones every time.
  * Draw them properly later by adding an entry to CAST above.
  */
 const BODIES = [
-  { w: 340, shape: "M0 1300V190C0 70 70 20 170 20S340 70 340 190V1300Z", face: { x: 170, y: 190, gap: 56, rx: 34, ry: 38, mouth: 280, m: 28 } },
-  { w: 400, shape: "M0 1300V110Q0 24 84 24H316Q400 24 400 110V1300Z", face: { x: 200, y: 190, gap: 64, rx: 35, ry: 36, mouth: 294, m: 28 } },
-  { w: 440, shape: "M0 1300V350C0 170 90 60 220 60S440 170 440 350V1300Z", face: { x: 220, y: 240, gap: 72, rx: 37, ry: 42, mouth: 334, m: 32 } },
-  { w: 360, shape: "M0 1300V470C0 380 26 300 44 170C58 60 100 8 180 8S302 60 316 170C334 300 360 380 360 470V1300Z", face: { x: 180, y: 172, gap: 50, rx: 36, ry: 42, mouth: 264, m: 30 } },
-  { w: 420, shape: "M0 1300V180Q0 30 150 30H270Q420 30 420 180V1300Z", face: { x: 210, y: 200, gap: 68, rx: 36, ry: 40, mouth: 300, m: 30 } },
-  { w: 400, shape: "M0 1300V540C0 450 40 390 70 310L128 118C146 54 170 16 200 16S254 54 272 118L330 310C360 390 400 450 400 540V1300Z", face: { x: 200, y: 252, gap: 45, rx: 32, ry: 38, mouth: 340, m: 34 } },
+  { w: 340, top: 20, shape: "M0 1300V190C0 70 70 20 170 20S340 70 340 190V1300Z", face: { x: 170, y: 190, gap: 56, rx: 34, ry: 38, mouth: 280, m: 28 } },
+  { w: 400, top: 24, shape: "M0 1300V110Q0 24 84 24H316Q400 24 400 110V1300Z", face: { x: 200, y: 190, gap: 64, rx: 35, ry: 36, mouth: 294, m: 28 } },
+  { w: 440, top: 60, shape: "M0 1300V350C0 170 90 60 220 60S440 170 440 350V1300Z", face: { x: 220, y: 240, gap: 72, rx: 37, ry: 42, mouth: 334, m: 32 } },
+  { w: 360, top: 8, shape: "M0 1300V470C0 380 26 300 44 170C58 60 100 8 180 8S302 60 316 170C334 300 360 380 360 470V1300Z", face: { x: 180, y: 172, gap: 50, rx: 36, ry: 42, mouth: 264, m: 30 } },
+  { w: 420, top: 30, shape: "M0 1300V180Q0 30 150 30H270Q420 30 420 180V1300Z", face: { x: 210, y: 200, gap: 68, rx: 36, ry: 40, mouth: 300, m: 30 } },
+  { w: 400, top: 16, shape: "M0 1300V540C0 450 40 390 70 310L128 118C146 54 170 16 200 16S254 54 272 118L330 310C360 390 400 450 400 540V1300Z", face: { x: 200, y: 252, gap: 45, rx: 32, ry: 38, mouth: 340, m: 34 } },
 ];
-const COATS = [       // body colours, then the screens they stand out on
-  [["#ff7a2e", "#bf3207", "#ffd6b0"], ["blue", "ink", "mint", "sky"]],
-  [["#8f6bff", "#3d1bbf", "#e4dbff"], ["gold", "mint", "tang", "sky"]],
-  [["#f0387a", "#a00840", "#ffc6da"], ["mint", "sky", "gold", "ink"]],
-  [["#16a39a", "#065a60", "#b9f1e8"], ["lilac", "gold", "tang", "rani"]],
-  [["#ffbf1f", "#cc6d00", "#fff3c4"], ["rani", "blue", "ink", "lilac"]],
-  [["#7cc6ff", "#2462cf", "#e6f5ff"], ["ink", "rani", "tang", "blue"]],
-  [["#3cb86a", "#126e38", "#cbf5d8"], ["tang", "lilac", "gold", "ink"]],
-  [["#3d49dc", "#141a80", "#c3c9ff"], ["tang", "gold", "mint", "sky"]],
-  [["#c64be0", "#6d1298", "#f5d2ff"], ["sky", "gold", "mint", "ink"]],
+/* What is in the pantry: a body from the list above, its colours, what sits on top, and the screens it stands out on.
+   Nothing red: a caller turns red from the feet up as they lose patience, and that has to show. */
+const PANTRY = [
+  { food: "Laddu", body: 2, colours: ["#ffb52e", "#c96a00", "#ffeab0"], top: "bits", screens: ["blue", "ink", "rani", "lilac"] },
+  { food: "Orange", body: 2, colours: ["#ff8a1f", "#c04a00", "#ffd9a8"], top: "leaf", screens: ["blue", "ink", "mint", "sky"] },
+  { food: "Green apple", body: 4, colours: ["#8fce3a", "#4f8a12", "#e3f7bf"], top: "leaf", screens: ["rani", "sky", "ink", "tang"] },
+  { food: "Jamun", body: 0, colours: ["#5a4be0", "#241a8f", "#cfc9ff"], top: "crown", screens: ["gold", "tang", "mint", "sky"] },
+  { food: "Kulfi", body: 1, colours: ["#bfe08a", "#6f9a34", "#f0f9d8"], top: "bits", screens: ["rani", "ink", "tang", "blue"] },
+  { food: "Momo", body: 2, colours: ["#fff1dc", "#d3b184", "#ffffff"], top: "pleats", screens: ["rani", "blue", "ink", "tang"] },
+  { food: "Mirchi", body: 3, colours: ["#3cb86a", "#126e38", "#cbf5d8"], top: "cap", screens: ["tang", "lilac", "gold", "ink"] },
+  { food: "Carrot", body: 5, colours: ["#ff7a2e", "#bf3207", "#ffd6b0"], top: "greens", screens: ["blue", "ink", "sky", "lilac"] },
+  { food: "Lemon", body: 0, colours: ["#ffd93b", "#c79a00", "#fff7c2"], top: "leaf", screens: ["rani", "blue", "ink", "lilac"] },
+  { food: "Gulab jamun", body: 2, colours: ["#9a4420", "#541e0a", "#e0a57c"], top: "syrup", screens: ["gold", "sky", "mint", "lilac"] },
+  { food: "Peda", body: 1, colours: ["#f3c98a", "#b47a34", "#fff0d2"], top: "bits", screens: ["blue", "rani", "ink", "mint"] },
 ];
 const MOUTHS = ["smile", "smile", "grin", "smirk", "flat"];
+const LEAF = "#3cb86a", STALK = "#7a4a1c";
+
+/** What sits on top of a pantry item, and what is scattered over it. x is the middle, y the top of the body. */
+function garnish(kind, x, y, w, f, [, dark, pale]) {
+  const spots = [[-0.36, -0.3], [0.37, -0.24], [-0.41, 0.34], [0.4, 0.42], [-0.17, -0.5], [0.2, -0.54], [0.03, 0.78], [-0.3, 0.86], [0.33, 0.9]]
+    .map(([dx, dy]) => [f.x + dx * w, f.y + dy * w * 0.62]);
+  const stalk = <Part fill={STALK} w={8} d={`M${x - 9} ${y + 12}q4 -34 -8 -52l17 -7q14 26 9 59Z`} />;
+  const leaf = (dx, dy, turn) => (
+    <g transform={`translate(${x + dx} ${y + dy}) rotate(${turn})`}>
+      <Part fill={LEAF} w={8} d="M0 0q44 -52 98 -24q-36 46 -98 24Z" /><Ink w={5} d="M12 -5q36 -18 70 -17" />
+    </g>
+  );
+  if (kind === "leaf") return { extras: <>{stalk}{leaf(-2, -24, 0)}</> };
+  if (kind === "greens") return { extras: <>{leaf(-6, 6, -122)}{leaf(0, 4, -86)}{leaf(6, 8, -48)}</> };
+  if (kind === "cap") return { extras: <><Part fill={LEAF} w={8} d={`M${x - 62} ${y + 44}q62 -70 124 0q-30 22 -62 6q-32 16 -62 -6Z`} /><Ink w={12} colour={STALK} d={`M${x} ${y + 4}q-4 -32 20 -46`} /></> };
+  if (kind === "crown") return { extras: <Part fill={LEAF} w={8} d={`M${x - 64} ${y + 22}l22 -30l20 24l22 -34l22 34l20 -24l22 30q-64 26 -128 0Z`} /> };
+  if (kind === "pleats") return { inside: <Ink w={6} colour={dark} opacity=".8" d={[-70, -36, 0, 36, 70].map(dx => `M${x} ${y + 6}q${dx * 0.7} 30 ${dx} 76`).join("")} /> };
+  if (kind === "syrup") return { inside: <><Ink w={12} colour="#fff" opacity=".55" d={`M${x - 96} ${y + 96}q22 -52 74 -70`} /><ellipse cx={x + 6} cy={y + 34} rx={22} ry={9} fill="#a9d86e" stroke={INK} strokeWidth={6} transform={`rotate(-18 ${x + 6} ${y + 34})`} /></> };
+  return { inside: <g>{spots.map(([sx, sy], i) => <ellipse key={i} cx={sx} cy={sy} rx={i % 2 ? 9 : 12} ry={i % 2 ? 9 : 7} fill={i % 3 ? dark : pale} opacity={i % 3 ? 0.45 : 0.9} transform={`rotate(${i * 37} ${sx} ${sy})`} />)}</g> };
+}
 
 function newcomer(id) {
   let n = 2166136261;
@@ -305,18 +329,22 @@ function newcomer(id) {
     return ((n ^= n >>> 16) >>> 0) % sides;
   };
   const pick = list => list[roll(list.length)];
-  const body = pick(BODIES), [colours, screens] = pick(COATS), f = body.face;
-  const lash = roll(3) === 0, hair = roll(4), top = f.y - f.ry - 96;
+  const item = pick(PANTRY), body = BODIES[item.body], f = body.face;
+  const lash = roll(3) === 0;
   const face = { ...f, lash, glasses: roll(4) === 0, moustache: !lash && roll(3) === 0 ? "neat" : undefined };
   const bindi = lash && roll(2) === 0, cheeks = roll(2) === 0;
+  const { inside, extras } = garnish(item.top, f.x, body.top, body.w, f, item.colours);
   return {
-    w: body.w, colours, screen: pick(screens), face,
-    shape: body.shape + (hair === 1 ? oval(f.x, Math.max(40, top + 30), 56, 56) : hair === 2 ? oval(f.x + 40, Math.max(34, top + 44), 74, 34, -16) : ""),
+    food: item.food, w: body.w, shape: body.shape, colours: item.colours, screen: pick(item.screens), face,
     calm: { mouth: pick(MOUTHS), cock: roll(5) === 0 },
+    inside: () => <>
+      {inside}
+      <Ink w={11} colour="#fff" opacity=".5" d={`M${body.w * 0.13} ${body.top + body.w * 0.36}q${body.w * 0.02} ${-body.w * 0.16} ${body.w * 0.15} ${-body.w * 0.25}`} />
+    </>,
     extras: () => <>
-      {hair === 3 && <Ink w={6} d={`M${f.x - 46} ${top + 76}q46 -18 92 0M${f.x - 30} ${top + 56}q30 -12 60 0`} />}
+      {extras}
       {bindi && <Bindi x={f.x} y={f.y - f.ry - 24} />}
-      {cheeks && <Cheeks x={f.x} y={f.y + f.ry + 16} gap={f.gap + f.rx + 14} colour={colours[2]} rx={18} ry={11} />}
+      {cheeks && <Cheeks x={f.x} y={f.y + f.ry + 16} gap={f.gap + f.rx + 14} colour={item.colours[2]} rx={18} ry={11} />}
     </>,
   };
 }

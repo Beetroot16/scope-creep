@@ -83,7 +83,7 @@ export function bodyCanvas(who, rows, width, ratio = 2, colours = who.colours) {
   for (let y = 0; y < height; y += step) {
     for (let x = 0; x < width; x += step) {
       if (!out[(y * width + x) * 4 + 3] && step === 1) continue;          // outside the body
-      const d = shade(x, y), l = light(x, y);
+      const d = Math.max(0, shade(x, y)), l = Math.max(0, light(x, y));      // the blur can come out a hair below zero
       const kd = Math.min(1, d * Math.sqrt(d) * 1.15), kl = Math.min(1, l * l * 0.8);
       for (let c = 0; c < 3; c++) {
         const shaded = base[c] + (dark[c] - base[c]) * kd;

@@ -99,7 +99,7 @@ export default function About({ scenarios = [], onBack }) {
           {calls.map(([key, id, who, what, scene]) => (
             <li key={key}>
               <span className="mug" style={scene} aria-hidden="true"><Character id={id} size={castOf(id).w > 420 ? 74 : 62} tall={90} eyes={30} /></span>
-              <div><h3>{who}</h3><p>{what}</p></div>
+              <div><h3>{who}</h3>{castOf(id).food && <em className="food">{castOf(id).food}</em>}<p>{what}</p></div>
             </li>
           ))}
         </ul>
