@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Character, sceneOf, spot, u } from "../cast.jsx";
-import { together } from "../format.js";
+import { languageNote, together } from "../format.js";
 import { sfx } from "../sounds.js";
 import { Back, Letters, Phone, PhoneDown, nameSize } from "../ui.jsx";
 import "../result-extras.css";
@@ -26,7 +26,7 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
     <main className="screen brief" style={sceneOf(scenario)}>
       <div className="top">
         <button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button>
-        <span className="tag dots"><span>{scenario.pack}</span>{scenario.level && <span>Level {scenario.level}</span>}</span>
+        <span className="tag dots"><span>{scenario.pack}</span>{scenario.level && <span>Level {scenario.level}</span>}{languageNote(scenario) && <span>{languageNote(scenario)}</span>}</span>
       </div>
 
       <div className="brief-head">
@@ -52,7 +52,7 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
           <button className="pickup" onClick={onPickUp}><Phone size={26} /><span>Pick up</span></button>
         </div>
         <p className="fine">
-          {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : "Talk out loud, Hinglish is fine."} Headphones help.
+          {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : scenario.lang === "en-IN" ? "Talk out loud, in English." : "Talk out loud, Hinglish is fine."} Headphones help.
           {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}
           {recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
         </p>

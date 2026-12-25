@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Character, sceneOf, spot, tones, u } from "../cast.jsx";
-import { together } from "../format.js";
+import { languageNote, together } from "../format.js";
 import { skills, unlocked } from "../progress.js";
 import "../home-extras.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
@@ -147,6 +147,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
                   <span className="badge" data-won={best?.won || undefined}>
                     {!open ? <><Lock />{before ? `After ${before.cast[0].name}` : null}</> : best ? <>{best.won && <Check size={15} />}{best.best}</> : s.level ? `Level ${s.level}` : <Arrow size={18} />}
                   </span>
+                  {languageNote(s) && <span className="badge language">{languageNote(s)}</span>}
                   <span className="what" data-three={s.cast.length > 2 || undefined}>{together(s)}</span>
                   <b>{s.title}</b>
                   <span className="tile-cast"><Heads scenario={s} size={120} tall={130} asleep={!open} /></span>

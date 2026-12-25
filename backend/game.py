@@ -60,6 +60,7 @@ MOOD_RULES = {
 # How each language is spoken and written. The code is the one Sarvam's speech models use.
 LANGUAGES = {
     "hi-IN": ("Hinglish", "Spoken Hinglish, the way real Indians talk on the phone. Write Hindi words in Devanagari and English words in English letters."),
+    "en-IN": ("English", "Spoken English only, casual and natural, the way people really talk on the phone. No Hindi or Hinglish words at all, even if the player uses them."),
     "mr-IN": ("Marathi", "Spoken Marathi, the way people in Pune and Mumbai really talk on the phone, with the English words they naturally mix in. Write Marathi words in Devanagari and English words in English letters. Never switch to Hindi, even if the player does."),
     "ta-IN": ("Tamil", "Spoken Tamil, the way people in Chennai really talk on the phone, colloquial and not bookish, with the English words they naturally mix in. Write Tamil words in Tamil script and English words in English letters. Never switch to Hindi or English, even if the player does."),
 }
