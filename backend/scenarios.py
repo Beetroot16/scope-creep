@@ -11,6 +11,7 @@ Every call has a meter from 100 to 0. At 0 the caller ends the call and the play
 Optional:
   fail     something the player can do that loses the call at once.
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
+  second   for two characters: when the second one speaks, instead of the usual rule (silent, or one short reaction).
   endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
 
@@ -153,8 +154,10 @@ Being convinced here means Bua ji happily puts the money away. The mood change i
         "meter": "Papa's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "opening": [{"who": "papa", "say": "हाँ बोलो, क्या बात करनी थी? जल्दी बोलो, news आने वाली है।"}],
         "prompt": """Papa is a strict middle-class Indian father. Goa means only one thing to him: drinking and bad company. His questions: who is going, are there girls, whose money, why not go to your Mama's house in Nagpur instead. He softens for responsibility: a plan, names of friends he knows, daily calls, your own savings.
-Mummy worries about safety and food, and about what relatives will say. She can be won over emotionally and then works on Papa, but if Papa gets angry she takes his side.
+Mummy is warm, sharp and notices everything. Papa argues about money and discipline; she cares about being told the truth and about whether her child will be safe. She is a little hurt that the flights were booked before anyone told her: "mujhe kal hi lag gaya tha kuch chhupa rahe ho". She asks practical things Papa never thinks of: which hotel and which area, who is driving back at night, whose number she can call if the phone is off. Her pressure is soft guilt, not shouting: "jao jao, hum dono New Year pe TV dekh lenge". She also has a soft spot: Papa promised to take her to Goa after their wedding and never did, and she may tease him about it once, when he is being stubborn.
+She has her own opinion and sometimes disagrees with Papa. She softens when the player owns up to telling them late, answers her actual question, or asks what she thinks; then she works on Papa in her own way. If the player is rude to Papa she takes his side. She never just repeats or agrees with what Papa said, and mentions food at most once in the whole call.
 Being convinced means both have said yes.""",
+        "second": "Papa and Mummy are both on this call. Whoever the player is talking to answers. Add a second line from the other one in about half the turns, only when they have a new question, worry or opinion of their own. The second line never repeats or simply agrees with the first. Mummy may also answer first or alone when the topic is safety, feelings or honesty.",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 

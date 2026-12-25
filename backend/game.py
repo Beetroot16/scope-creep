@@ -136,7 +136,7 @@ class Game:
             field_rules=FIELD_RULES[self.kind].format(**fill),
             offer_example="null" if self.kind == "stall" else self.offer,
             lines_rule=("one line, or two when a second character reacts. who is one of: " + ", ".join(self.cast)
-                        + ". Only the character the player is talking to answers. The other stays silent unless spoken to, or adds one short reaction when something surprising is said.")
+                        + ". " + s.get("second", "Only the character the player is talking to answers. The other stays silent unless spoken to, or adds one short reaction when something surprising is said."))
             if several else f'exactly one line, with who set to "{first["id"]}".',
         )
 
