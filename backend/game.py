@@ -6,6 +6,8 @@ The meter, the baseline, the result and the score are decided here.
 import json
 import re
 
+from usage import Usage
+
 MODEL = "sarvam-105b"
 COACH_MODEL = "sarvam-105b-conversations"   # the main model returns empty notes for this prompt
 MAX_HISTORY = 24          # messages sent to the model; even, so the first is the player's
@@ -100,7 +102,7 @@ def money(scenario, value):
 
 class Game:
     def __init__(self, client, scenario, carry=()):
-        self.client, self.s = client, scenario
+        self.client, self.s, self.usage = client, scenario, Usage()
         self.kind = scenario["kind"]
         self.cast = {c["id"]: c for c in scenario["cast"]}
         self.meter, self.offer = scenario["meter_start"], scenario.get("open", 0 if self.kind == "persuade" else None)
@@ -140,12 +142,15 @@ class Game:
 
     # ---- talking to the model ----
 
-    def _ask(self, messages, max_tokens=400, temperature=0.8, schema=None, model=MODEL):
-        raw = self.client.chat.completions_v2(
+    def _ask(self, messages, max_tokens=400, temperature=0.8, schema=None, model=MODEL, purpose="reply"):
+        """The model's JSON, and the usage record of this request."""
+        response = self.client.chat.completions_v2(
             model=model, max_tokens=max_tokens, temperature=temperature,
             response_format=schema or {"type": "json_object"}, messages=messages,
-        ).choices[0].message.content or ""
-        return json.loads(re.search(r"\{.*\}", raw, re.S).group())
+        )
+        used = self.usage.llm(purpose, model, response.usage)
+        raw = response.choices[0].message.content or ""
+        return json.loads(re.search(r"\{.*\}", raw, re.S).group()), used
 
     def _turn(self, data):
         lines, given = [], data.get("lines") or data.get("say") or []
@@ -175,7 +180,9 @@ class Game:
                 "agreed": False, "number": None, "failed": False}
         if "What already happened" in self.system:
             try:
-                fresh = self._turn(self._ask([{"role": "system", "content": self.system}, {"role": "user", "content": start}], schema=self.schema))
+                data, _ = self._ask([{"role": "system", "content": self.system}, {"role": "user", "content": start}],
+                                    schema=self.schema, purpose="opening")
+                fresh = self._turn(data)
                 turn["lines"] = fresh["lines"]
             except Exception:
                 pass
@@ -186,7 +193,9 @@ class Game:
         """Write the reply to what the player said. Changes nothing: the reply may be dropped."""
         said = f"{self._note()} {heard}"
         messages = [{"role": "system", "content": self.system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": said}]
-        return self._turn(self._ask(messages, schema=self.schema)), said
+        data, used = self._ask(messages, schema=self.schema)
+        used["draft"] = turn = self._turn(data)
+        return turn, said
 
     # ---- rules ----
 
@@ -199,6 +208,7 @@ class Game:
     def apply(self, heard, turn, said):
         """Make a reply count, once it is really being played."""
         self.turn += 1
+        self.usage.keep(turn, self.turn)
         self.transcript.append(("Player", heard))
         self._remember(said, turn)
         self.meter = clamp(self.meter + turn["mood_change"], 0, 100)
@@ -280,7 +290,7 @@ class Game:
         messages = [{"role": "system", "content": DEBRIEF.format(you=self.s["you"], goal=self.s["goal"], outcome=outcome)},
                     {"role": "user", "content": f"Transcript:\n{transcript}\n\nWrite the coaching note now."}]
         try:
-            data = self._ask(messages, max_tokens=700, temperature=0.6, schema=DEBRIEF_SCHEMA, model=COACH_MODEL)
+            data, _ = self._ask(messages, max_tokens=700, temperature=0.6, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach")
             note = {k: clean(data.get(k, ""))[:300] for k in DEBRIEF_FIELDS}
             return note if len(note["headline"]) > 3 else None
         except Exception:

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scope Creep calls</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light; --page:#f9f9f9; --card:#fff; --ink:#191919; --soft:#666; --grid:#e7e7e7; --axis:#c2c2c2; --edge:rgba(11,11,11,.1);
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --good:#006c10; --bad:#b92627; --wash:rgba(37,125,224,.09); --mark:#ffe9a8; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#0b0b0b; --card:#191919; --ink:#efefef; --soft:#9c9c9c; --grid:#303030; --axis:#474747; --edge:rgba(255,255,255,.1);
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --good:#53c556; --bad:#f07b7b; --wash:rgba(51,140,237,.16); --mark:#5a4708; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 16px; margin: 0; } h3 { font-size: 14px; margin: 0; } p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; text-align: left; }
+input, select, .btn { background: var(--card); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 11px; }
+:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.soft { color: var(--soft); } .small { font-size: 13px; } .good { color: var(--good); } .bad { color: var(--bad); }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+.bar input { flex: 1 1 320px; min-width: 0; }
+section, .card { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 18px; }
+section { margin-top: 16px; } section > h2 + p { margin: 2px 0 12px; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; } .two > section { min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 18px 24px; }
+.tile b { display: block; font-size: 24px; font-weight: 600; line-height: 1.25; } .tile.hero b { font-size: 48px; line-height: 1.05; }
+.tile.hero { grid-column: span 2; }
+.split { display: flex; gap: 2px; height: 28px; margin: 14px 0 8px; } .split i { border-radius: 4px; color: #fff; font: 600 13px/28px system-ui; padding: 0 8px; min-width: 2px; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--soft); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th { font-size: 13px; font-weight: 500; color: var(--soft); text-align: left; white-space: nowrap; } th button { color: inherit; }
+th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--grid); vertical-align: middle; } .n { text-align: right; } td.n { white-space: nowrap; }
+tbody tr { cursor: pointer; } tbody tr:hover { background: var(--wash); } tbody tr:last-child td { border: 0; }
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--axis); } .link:hover { text-decoration-color: currentColor; }
+.minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; } svg text { fill: var(--soft); font-size: 11px; }
+.quote { display: grid; grid-template-columns: 48px 1fr; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--grid); width: 100%; } .quote:last-child { border: 0; } .quote:hover { background: var(--wash); }
+.quote > b { font-size: 18px; text-align: right; } .quote span { display: block; }
+.turn { display: grid; grid-template-columns: 1fr 190px; gap: 6px 20px; padding: 14px 10px; border-top: 1px solid var(--grid); scroll-margin-top: 60px; } .turn.at { background: var(--wash); }
+.said { margin-bottom: 8px; } .said b { font-size: 13px; display: block; } .you { padding-left: 12px; border-left: 3px solid var(--s1); }
+.facts { font-size: 13px; color: var(--soft); } .facts > * { display: block; }
+.warn { font-size: 13px; margin-top: 4px; } .warn::before { content: "! "; font-weight: 700; color: var(--bad); }
+mark { background: var(--mark); color: inherit; border-radius: 2px; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--card); padding: 6px 10px; border-radius: 6px; font-size: 13px; max-width: 320px; z-index: 9; white-space: pre-line; } #tip[hidden] { display: none; }
+audio { width: 100%; margin: 12px 0; }
+@media (max-width: 640px) { td { white-space: nowrap; } .turn { grid-template-columns: 1fr; } .tile.hero { grid-column: auto; } main { padding: 16px 12px 60px; } }
+</style>
+<main id="app"><p class="soft">Reading the saved calls...</p></main>
+<div id="tip" hidden></div>
+<script>
+"use strict";
+const app = document.getElementById("app"), tip = document.getElementById("tip");
+const state = { calls: [], issues: {}, version: "", broken: [], scenario: "", outcome: "", issue: "", days: "", q: "", mode: "both", who: "", found: null, sort: "started", down: true };
+
+// Text only ever enters the page as text nodes: transcripts are other people's words.
+function h(tag, props, ...kids) {
+  const svg = ["svg", "path", "line", "circle", "text", "rect"].includes(tag);
+  const el = svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v === true ? "" : v);
+  }
+  el.append(...kids.flat(9).filter(k => k != null && k !== false));
+  return el;
+}
+const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+const avg = a => { a = a.filter(x => x != null); return a.length ? sum(a, x => x) / a.length : null; };
+const median = a => { a = a.filter(x => x != null).sort((x, y) => x - y); const m = a.length >> 1; return a.length ? (a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2) : null; };
+const rs = v => v == null ? "-" : "Rs " + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: v && v < .1 ? 3 : 2 });
+const num = v => v == null ? "-" : Math.round(v).toLocaleString("en-IN");
+const signed = v => v == null ? "-" : (v > 0 ? "+" : "") + Math.round(v);
+const clock = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const secs = v => v == null ? "-" : v.toFixed(1) + " s";
+const tone = v => v > 0 ? "good" : v < 0 ? "bad" : "soft";
+const est = c => c.usage.estimated ? "~" : "";
+const when = c => new Date(c.started.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const OUTCOME = { won: "Won", lost: "Lost", unfinished: "Unfinished" };
+const change = c => c.meter_end == null ? null : c.meter_end - c.meter_start;
+const open = (c, turn) => { location.hash = "call=" + encodeURIComponent(c.id) + (turn != null ? "&turn=" + turn : ""); };
+const hover = text => ({
+  onpointermove: e => { tip.textContent = text; tip.hidden = false; const w = tip.offsetWidth; tip.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - w - 8)) + "px"; tip.style.top = Math.max(4, e.clientY - tip.offsetHeight - 10) + "px"; },
+  onpointerleave: () => { tip.hidden = true; } });
+
+const tile = (label, value, note, cls = "") => h("div", { class: "tile " + cls }, h("span", { class: "soft small" }, label), h("b", null, value), note && h("span", { class: "soft small" }, note));
+
+function filtered() {
+  const from = state.days && Date.now() - state.days * 864e5;
+  return state.calls.filter(c => (!state.scenario || c.scenario === state.scenario) && (!state.outcome || c.outcome === state.outcome)
+    && (!state.issue || c.issues.some(i => i.kind === state.issue)) && (!from || new Date(c.started.replace(" ", "T")) >= from));
+}
+
+function pick(name, label, options) {
+  return h("select", { "aria-label": label, onchange: e => { state[name] = e.target.value; draw(); } },
+    options.map(([v, t]) => h("option", { value: v, selected: String(state[name]) === String(v) }, t)));
+}
+
+// Patience over the turns. One line per call, all on the same 0 to 100 scale.
+function patience(calls, { w = 230, hgt = 120, turnClick } = {}) {
+  const L = 26, B = 18, longest = Math.max(1, ...calls.map(c => c.turns.length - 1));
+  const x = t => L + t / longest * (w - L - 8), y = v => 6 + (100 - v) / 100 * (hgt - B - 6);
+  const svg = h("svg", { viewBox: `0 0 ${w} ${hgt}`, role: "img", "aria-label": "Patience after each turn" });
+  for (const v of [0, 50, 100]) svg.append(h("line", { x1: L, x2: w, y1: y(v), y2: y(v), stroke: v ? "var(--grid)" : "var(--axis)" }), h("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, String(v)));
+  svg.append(h("text", { x: L, y: hgt - 2 }, "start"), h("text", { x: w - 8, y: hgt - 2, "text-anchor": "end" }, `turn ${longest}`));
+  for (const c of calls) {
+    const d = c.turns.map((t, i) => (i ? "L" : "M") + x(i) + " " + y(t.meter)).join(""), end = c.turns.at(-1), i = c.turns.length - 1;
+    const text = `${when(c)}\n${OUTCOME[c.outcome]}: patience ${c.meter_start} to ${c.meter_end} in ${i} turns`;
+    const line = h("path", { d, fill: "none", stroke: "var(--s1)", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    if (turnClick) {
+      svg.append(line, ...c.turns.map((t, i) => [h("circle", { cx: x(i), cy: y(t.meter), r: 4, fill: "var(--s1)", stroke: "var(--card)", "stroke-width": 2 }),
+        h("rect", { x: x(i) - 12, y: 0, width: 24, height: hgt - B, fill: "transparent", style: "cursor:pointer", onclick: () => turnClick(t.turn),
+          ...hover(`Patience ${t.meter} (${signed(t.mood_change)})\nTurn ${t.turn}${t.heard ? ": " + t.heard.slice(0, 140) : ""}`) })]).flat());
+    } else {
+      svg.append(line, h("circle", { cx: x(i), cy: y(end.meter), r: 4, fill: "var(--s1)", stroke: "var(--card)", "stroke-width": 2 }),
+        h("path", { d, fill: "none", stroke: "transparent", "stroke-width": 24, style: "cursor:pointer", onclick: () => open(c), ...hover(text) }),
+        h("circle", { cx: x(i), cy: y(end.meter), r: 13, fill: "transparent", style: "cursor:pointer", onclick: () => open(c), ...hover(text) }));
+    }
+  }
+  return svg;
+}
+
+function money(calls) {
+  const parts = [["Voice (Bulbul)", "tts", "--s1"], ["Listening (Saaras)", "stt", "--s2"], ["Thinking (105B)", "llm", "--s3"]].map(([n, k, c]) => [n, sum(calls, x => x.usage.cost[k]), c]);
+  const total = sum(parts, p => p[1]) || 1, share = v => Math.round(v / total * 100) + "%";
+  return [h("div", { class: "split", role: "img", "aria-label": parts.map(p => `${p[0]} ${rs(p[1])}`).join(", ") },
+    parts.filter(p => p[1]).map(([n, v, c]) => h("i", { style: `flex:${v / total * 100} 1 0;background:var(${c});${v / total < .1 ? "padding:0" : ""}`, ...hover(`${rs(v)} (${share(v)})\n${n}`) }, v / total >= .1 ? share(v) : ""))),
+    h("div", { class: "legend" }, parts.map(([n, v, c]) => h("span", null, h("i", { style: `background:var(${c})` }), `${n} ${rs(v)}`)))];
+}
+
+function table(columns, rows, click, sortable) {
+  return h("div", { class: "scroll" }, h("table", null,
+    h("thead", null, h("tr", null, columns.map(c => h("th", { class: c.n && "n", "aria-sort": sortable && state.sort === c.id ? (state.down ? "descending" : "ascending") : null },
+      sortable && c.id ? h("button", { onclick: () => { state.down = state.sort === c.id ? !state.down : true; state.sort = c.id; draw(); } }, c.name + (state.sort === c.id ? (state.down ? " \u2193" : " \u2191") : "")) : c.name)))),
+    h("tbody", null, rows.map(r => h("tr", { onclick: () => click(r) }, columns.map((c, i) => h("td", { class: c.n && "n" }, i ? c.show(r) : h("button", { class: "link" }, c.show(r)))))))));
+}
+
+function moments(calls, up) {
+  const all = calls.flatMap(c => c.turns.filter(t => t.heard && (up ? t.mood_change > 0 : t.mood_change < 0)).map(t => ({ c, t })));
+  all.sort((a, b) => up ? b.t.mood_change - a.t.mood_change : a.t.mood_change - b.t.mood_change);
+  return all.length ? all.slice(0, 6).map(({ c, t }) => h("button", { class: "quote", onclick: () => open(c, t.turn) }, h("b", { class: tone(t.mood_change) }, signed(t.mood_change)),
+    h("span", null, t.heard.length > 170 ? t.heard.slice(0, 170) + "..." : t.heard, h("span", { class: "soft small" }, `${c.caller}, turn ${t.turn}`))))
+    : h("p", { class: "soft" }, up ? "Nothing a player said has raised patience in these calls." : "Nothing a player said has lowered patience in these calls.");
+}
+
+function overview() {
+  const calls = filtered();
+  const box = [];
+  if (!calls.length) return [h("section", null, h("p", null, state.calls.length ? "No calls match these filters." : "No saved calls yet. Play one with the game server running and it will appear here."))];
+  const done = calls.filter(c => c.outcome !== "unfinished"), won = calls.filter(c => c.outcome === "won"), cost = sum(calls, c => c.usage.total_cost), guess = calls.filter(c => c.usage.estimated).length;
+  const delays = calls.flatMap(c => c.turns.map(t => t.delay)).filter(Boolean).sort((a, b) => a - b), minutes = sum(calls, c => c.seconds) / 60, metered = calls.filter(c => !c.usage.estimated);
+  const replies = sum(metered, c => c.usage.replies), unused = sum(metered, c => c.usage.unused_replies);
+  box.push(h("section", null, h("div", { class: "tiles" },
+    tile("Total cost", (guess ? "~" : "") + rs(cost), `${rs(cost / calls.length)} per call, ${rs(minutes ? cost / minutes : 0)} per minute`, "hero"),
+    tile("Tokens", (guess ? "~" : "") + num(sum(calls, c => c.usage.tokens)), `${num(sum(calls, c => c.usage.tokens) / calls.length)} per call`),
+    tile("Calls", num(calls.length), `${done.length} finished, ${calls.length - done.length} unfinished`),
+    tile("Won", done.length ? Math.round(won.length / done.length * 100) + "%" : "-", `${won.length} of ${done.length} finished`),
+    tile("Typical length", clock(median(calls.map(c => c.seconds))), `${clock(sum(calls, c => c.seconds))} in total`),
+    tile("Typical reply wait", secs(median(delays)), delays.length ? `slowest ${secs(delays.at(-1))}` : null),
+    tile("Spent on unused replies", metered.length ? rs(sum(metered, c => c.usage.unused_cost)) : "-", metered.length ? `${unused} of ${replies} drafts never played` : "Known for new calls only")),
+    money(calls),
+    guess > 0 && h("p", { class: "soft small", style: "margin-top:10px" }, `~ means estimated. ${guess === calls.length ? "All" : guess} of these calls ${guess === 1 ? "was" : "were"} saved before usage was recorded, so tokens and cost are worked out from the transcript. Unused replies and cache savings are not in those figures. Prices exclude GST.`)));
+
+  const counts = Object.entries(state.issues).map(([k, name]) => ({ k, name, hits: calls.flatMap(c => c.issues.filter(i => i.kind === k).map(i => ({ c, i }))) })).filter(x => x.hits.length)
+    .sort((a, b) => b.hits.length - a.hits.length);
+  box.push(h("section", null, h("h2", null, "Worth checking"), h("p", { class: "soft small" }, "Found by simple rules, so some will be false alarms. Click one to see its calls."),
+    counts.length ? table([{ name: "Problem", show: r => r.name }, { name: "Times", n: 1, show: r => r.hits.length }, { name: "Calls", n: 1, show: r => new Set(r.hits.map(x => x.c.id)).size },
+      { name: "Where", show: r => [...new Set(r.hits.map(x => x.c.title))].join(", ") }, { name: "Latest example", show: r => h("span", { class: "soft" }, (r.hits[0].i.note || "-").slice(0, 80)) }],
+      counts, r => { if (new Set(r.hits.map(x => x.c.id)).size === 1) open(r.hits[0].c, r.hits[0].i.turn); else { state.issue = r.k; draw(); } }) : h("p", { class: "soft" }, "Nothing flagged in these calls.")));
+
+  const groups = [...Map.groupBy(calls, c => c.scenario).values()].sort((a, b) => b.length - a.length);
+  box.push(h("section", null, h("h2", null, "How each scenario is doing"), h("p", { class: "soft small" }, "Averages per call. Click one to see only its calls."), table([
+    { name: "Scenario", show: g => g[0].title }, { name: "Calls", n: 1, show: g => g.length }, { name: "Finished", n: 1, show: g => g.filter(c => c.outcome !== "unfinished").length },
+    { name: "Won", n: 1, show: g => g.filter(c => c.outcome === "won").length }, { name: "Score", n: 1, show: g => num(avg(g.map(c => c.score))) },
+    { name: "Patience", n: 1, show: g => { const v = avg(g.map(change)); return h("span", { class: tone(v) }, signed(v)); } },
+    { name: "Turns", n: 1, show: g => avg(g.map(c => c.turns.length - 1)).toFixed(1) }, { name: "Length", n: 1, show: g => clock(avg(g.map(c => c.seconds))) },
+    { name: "Reply wait", n: 1, show: g => secs(avg(g.map(c => c.delay))) }, { name: "Tokens", n: 1, show: g => num(avg(g.map(c => c.usage.tokens))) }, { name: "Cost", n: 1, show: g => rs(avg(g.map(c => c.usage.total_cost))) }],
+    groups, g => { state.scenario = state.scenario ? "" : g[0].scenario; draw(); })));
+
+  box.push(h("section", null, h("h2", null, "Patience through each call"), h("p", { class: "soft small" }, "One line per call. A healthy scenario has lines that go both ways. Click a line to open the call."),
+    h("div", { class: "minis" }, groups.map(g => h("div", null, h("h3", { style: "margin-bottom:8px" }, g[0].title), patience(g.filter(c => c.turns.length)))))));
+
+  box.push(h("div", { class: "two" }, h("section", null, h("h2", null, "What won patience"), h("p", { class: "soft small" }, "The player lines that raised it most."), moments(calls, true)),
+    h("section", null, h("h2", null, "What lost patience"), h("p", { class: "soft small" }, "The player lines that lowered it most."), moments(calls, false))));
+
+  const columns = [
+    { id: "started", name: "When", by: c => c.started, show: when }, { id: "title", name: "Scenario", by: c => c.title, show: c => c.title },
+    { id: "outcome", name: "Outcome", by: c => c.outcome, show: c => [h("span", { class: c.outcome === "won" ? "good" : c.outcome === "lost" ? "bad" : "soft" }, OUTCOME[c.outcome]), h("span", { class: "soft small" }, " " + c.ending)] },
+    { id: "score", name: "Score", n: 1, by: c => c.score, show: c => num(c.score) },
+    { id: "change", name: "Patience", n: 1, by: change, show: c => c.meter_end == null ? "-" : [`${c.meter_start} to ${c.meter_end} `, h("span", { class: tone(change(c)) }, `(${signed(change(c))})`)] },
+    { id: "turns", name: "Turns", n: 1, by: c => c.turns.length, show: c => c.turns.length - 1 }, { id: "seconds", name: "Length", n: 1, by: c => c.seconds, show: c => (c.seconds_estimated ? "~" : "") + clock(c.seconds) },
+    { id: "delay", name: "Reply wait", n: 1, by: c => c.delay, show: c => secs(c.delay) }, { id: "tokens", name: "Tokens", n: 1, by: c => c.usage.tokens, show: c => est(c) + num(c.usage.tokens) },
+    { id: "cost", name: "Cost", n: 1, by: c => c.usage.total_cost, show: c => est(c) + rs(c.usage.total_cost) }, { id: "issues", name: "To check", n: 1, by: c => c.issues.length, show: c => c.issues.length || "-" }];
+  const by = columns.find(c => c.id === state.sort).by, side = state.down ? -1 : 1;
+  const rows = [...calls].sort((a, b) => { a = by(a) ?? -Infinity; b = by(b) ?? -Infinity; return (a > b ? 1 : a < b ? -1 : 0) * side; });
+  box.push(h("section", null, h("h2", null, "All calls"), h("p", { class: "soft small" }, `${calls.length} shown`), table(columns, rows, c => open(c), true)));
+  return box;
+}
+
+function highlight(text, marks) {
+  if (!marks.length) return text;
+  const set = new Set(marks);
+  return text.normalize("NFC").split(/([\u0900-\u0963\u0966-\u097f]+|[A-Za-z0-9]+(?:'[A-Za-z]+)?)/).map(p => set.has(p.toLowerCase()) ? h("mark", null, p) : p);
+}
+
+function results() {
+  const found = state.found, calls = new Map(filtered().map(c => [c.id, c]));
+  const hits = found.results.filter(r => calls.has(r.call)), groups = [...Map.groupBy(hits, r => r.call)];
+  return [h("section", null, h("h2", null, hits.length ? `${hits.length} moments in ${groups.length} ${groups.length === 1 ? "call" : "calls"}` : "Nothing found"),
+    h("p", { class: "soft small" }, found.meaning === "ready" ? "Matches by word (either script) and by meaning. Put quotes around a phrase to match it exactly."
+      : found.meaning === "loading" ? "Meaning search is still loading. These are word matches; search again in a moment." : "Word matches only. For meaning search, install requirements-dashboard.txt and restart."),
+    groups.map(([id, rows]) => { const c = calls.get(id); return h("div", { style: "margin-top:18px" }, h("h3", null, h("button", { class: "link", onclick: () => open(c) }, `${c.title}, ${when(c)}`), h("span", { class: "soft", style: "font-weight:400" }, `  ${OUTCOME[c.outcome]}`)),
+      rows.map(r => h("button", { class: "quote", style: "grid-template-columns:1fr 130px", onclick: () => open(c, r.turn) },
+        h("span", null, h("span", { class: "soft small" }, `${r.name}, turn ${r.turn}`), highlight(r.text, r.marks)),
+        h("span", { class: "soft small", style: "text-align:right" }, r.word && h("span", null, "word match"), r.similarity && h("span", null, `meaning ${Math.round(r.similarity * 100)}%`))))); }))];
+}
+
+let asked = 0;
+async function search() {
+  const mine = ++asked;
+  if (!state.q.trim()) state.found = null;
+  else {
+    const found = await (await fetch("/api/search?" + new URLSearchParams({ q: state.q, mode: state.mode, who: state.who }))).json();
+    if (mine !== asked) return;
+    state.found = found;
+  }
+  draw();
+}
+
+let typing;
+function home() {
+  const names = [...new Map(state.calls.map(c => [c.scenario, c.title]))];
+  const view = h("div", { id: "view" }, state.found ? results() : overview());
+  return [h("h1", null, "Scope Creep calls"),
+    h("div", { class: "bar" },
+      h("input", { id: "q", type: "search", placeholder: "Search what was said: paise, \"last piece\", player asks for a discount", "aria-label": "Search transcripts", value: state.q,
+        oninput: e => { state.q = e.target.value; clearTimeout(typing); typing = setTimeout(search, 300); } }),
+      h("select", { "aria-label": "How to match", onchange: e => { state.mode = e.target.value; search(); } }, [["both", "Words and meaning"], ["words", "Words only"], ["meaning", "Meaning only"]].map(([v, t]) => h("option", { value: v, selected: state.mode === v }, t))),
+      h("select", { "aria-label": "Who said it", onchange: e => { state.who = e.target.value; search(); } }, [["", "Anyone"], ["player", "Player"], ["character", "Character"]].map(([v, t]) => h("option", { value: v, selected: state.who === v }, t)))),
+    h("div", { class: "bar", style: "margin-top:-6px" }, pick("days", "Dates", [["", "All dates"], [1, "Last 24 hours"], [7, "Last 7 days"], [30, "Last 30 days"]]),
+      pick("scenario", "Scenario", [["", "All scenarios"], ...names]), pick("outcome", "Outcome", [["", "Any outcome"], ...Object.entries(OUTCOME)]), pick("issue", "Problem", [["", "Any problem or none"], ...Object.entries(state.issues)]),
+      (state.scenario || state.outcome || state.issue || state.days) && h("button", { class: "link", onclick: () => { state.scenario = state.outcome = state.issue = state.days = ""; draw(); } }, "Clear filters"),
+      state.broken.length > 0 && h("span", { class: "small bad" }, `Could not read: ${state.broken.join(", ")}`)), view];
+}
+
+function detail(c, at) {
+  const u = c.usage, audio = c.audio && h("audio", { controls: true, preload: "metadata", src: "/api/audio?id=" + encodeURIComponent(c.id) });
+  const go = n => { const el = document.getElementById("turn-" + n); document.querySelectorAll(".turn.at").forEach(e => e.classList.remove("at")); el?.classList.add("at"); el?.scrollIntoView({ block: "center" }); };
+  const turns = c.turns.map(t => h("div", { class: "turn" + (t.turn === at ? " at" : ""), id: "turn-" + t.turn },
+    h("div", null, t.heard && h("div", { class: "said you" }, h("b", null, "Player"), t.heard), t.lines.map(l => h("div", { class: "said" }, h("b", null, l.name), l.say)),
+      c.issues.filter(i => i.turn === t.turn).map(i => h("p", { class: "warn" }, state.issues[i.kind] + (["slow_reply", "big_jump"].includes(i.kind) ? `: ${i.note}` : "")))),
+    h("div", { class: "facts" }, h("b", { style: "color:var(--ink)" }, `Patience ${t.meter} `, t.turn > 0 && h("span", { class: tone(t.mood_change) }, `(${signed(t.mood_change)})`)),
+      t.offer != null && h("span", null, c.kind === "persuade" ? `${t.offer}% convinced` : `Offer ${num(t.offer)} ${c.unit || ""}`),
+      t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
+      !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
+      audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here"))));
+  setTimeout(() => at != null ? go(at) : scrollTo(0, 0));
+  return [h("button", { class: "link", onclick: () => { location.hash = ""; } }, "\u2190 All calls"),
+    h("h1", { style: "margin-top:14px" }, `${c.title}: ${c.verdict || OUTCOME[c.outcome]}`), h("p", { class: "soft" }, `${c.caller}, ${when(c)}. ${c.ending}. ${c.goal || ""}`),
+    h("section", null, h("div", { class: "tiles" }, tile("Cost", est(c) + rs(u.total_cost), c.seconds ? `${rs(u.total_cost / c.seconds * 60)} per minute` : null),
+      tile("Tokens", est(c) + num(u.tokens), `${num(u.input)} in${u.cached ? ` (${num(u.cached)} cached)` : ""}, ${num(u.output)} out`), tile("Length", (c.seconds_estimated ? "~" : "") + clock(c.seconds), `${c.turns.length - 1} turns`),
+      tile("Score", num(c.score)), tile(c.meter_name, c.meter_end == null ? "-" : `${c.meter_start} to ${c.meter_end}`, signed(change(c))), tile("Reply wait", secs(c.delay), "average"),
+      tile("Unused replies", u.estimated ? "-" : `${u.unused_replies} of ${u.replies}`, u.estimated ? "Not recorded for this call" : rs(u.unused_cost))), money([c]),
+      h("p", { class: "soft small", style: "margin-top:8px" }, `${Math.round(u.seconds)} s of speech heard, ${num(u.chars)} characters voiced.${u.estimated ? " Tokens and cost are worked out from the transcript." : ""}${u.not_reported ? ` ${u.not_reported} requests came back without token counts.` : ""}`)),
+    c.issues.some(i => i.turn == null) && h("section", null, h("h2", null, "Worth checking"), c.issues.filter(i => i.turn == null).map(i => h("p", { class: "warn" }, state.issues[i.kind] + (i.note ? `: ${i.note}` : "")))),
+    c.turns.length > 1 && h("section", null, h("h2", null, c.meter_name), h("p", { class: "soft small" }, "Click a point to jump to that turn."), patience([c], { w: 900, hgt: 170, turnClick: go })),
+    c.debrief && h("section", null, h("h2", null, "Coaching note the player saw"), h("p", { style: "margin:8px 0" }, c.debrief.headline), [["Worked", "worked"], ["Missed", "missed"], ["Try saying", "try_saying"]].map(([n, k]) => h("p", null, h("span", { class: "soft" }, n + ": "), c.debrief[k]))),
+    c.carry.length > 0 && h("section", null, h("h2", null, "What the character knew from earlier calls"), c.carry.map(x => h("p", null, x))),
+    h("section", null, h("h2", null, "Transcript"), audio, turns)];
+}
+
+function draw() {
+  tip.hidden = true;
+  const hash = new URLSearchParams(location.hash.slice(1)), c = state.calls.find(c => c.id === hash.get("call"));
+  const old = document.getElementById("q"), typingNow = old && document.activeElement === old, at = typingNow && old.selectionStart;
+  app.replaceChildren(...(c ? detail(c, hash.has("turn") ? +hash.get("turn") : null) : home()).filter(Boolean));
+  const q = document.getElementById("q");
+  if (typingNow && q) { q.focus(); q.setSelectionRange(at, at); }
+}
+
+async function load() {
+  try {
+    const data = await (await fetch("/api/calls?have=" + state.version)).json();
+    document.title = "Scope Creep calls";
+    if (data.calls) {
+      const first = !state.version;
+      Object.assign(state, { calls: data.calls, issues: data.issues, version: data.version, broken: data.broken });
+      if (first || !location.hash) draw();      // never redraw a call someone is reading or listening to
+    }
+  } catch { document.title = "(offline) Scope Creep calls"; }
+}
+let place = 0;
+addEventListener("scroll", () => { if (!location.hash) place = scrollY; }, { passive: true });
+addEventListener("hashchange", () => { const back = place; draw(); if (!location.hash) scrollTo(0, back); });
+load(); setInterval(load, 10000);
+</script>
+</html>

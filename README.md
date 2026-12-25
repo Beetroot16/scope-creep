@@ -116,6 +116,29 @@ One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are not saved with `--public` unless you add `--save`; the page then tells players the call is recorded.
 
+## Developer dashboard
+
+See what happened in every saved call, what it cost and where it went wrong:
+
+```
+cd backend
+uv pip install -r requirements-dashboard.txt     # once; adds search by meaning
+.venv/bin/python dashboard.py                    # then open http://127.0.0.1:8766
+```
+
+It shows cost, tokens, length, score and patience per call and per scenario, the player lines that won or lost patience, how long replies took, money spent on replies nobody heard, and calls that look broken. Open a call for its transcript, patience chart and audio.
+
+Search works on words in either script ("paise" finds the Devanagari spelling) and on meaning ("player asks for a discount"). It uses no LLM: a small embedding model runs on your machine, downloaded the first time (about 220 MB).
+
+It reads `backend/private/calls`, so it only covers calls that were saved. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.
+
+| File | What it does |
+|---|---|
+| `backend/usage.py` | Counts tokens, speech seconds and voiced characters during a call, and prices them |
+| `backend/insights.py` | Turns saved calls into metrics and warnings. Warning rules and thresholds are at the top |
+| `backend/search.py` | Search by word and by meaning |
+| `backend/dashboard.py`, `backend/dashboard.html` | The local server and the page |
+
 ## Add a call
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are three kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes) and `stall` (keep them on the line). Copy the closest existing call and change it.

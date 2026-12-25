@@ -15,7 +15,8 @@ ALLOWED_ORIGINS is a comma-separated list of sites allowed to use this server
 from a browser, for example https://scope-creep.vercel.app. Default: any.
 
 Every call is saved in private/calls as a .json (what was said, the meter and
-offer after each turn, timings, result, coaching note) and a .wav of both sides.
+offer after each turn, timings, tokens and cost, result, coaching note) and a
+.wav of both sides. dashboard.py shows them.
 private/ is never committed. Calls are not saved with --public, because those
 players have not agreed to be recorded; add --save to save them anyway.
 """
@@ -102,13 +103,13 @@ class Recording:
         self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{os.getpid()}_{threading.get_ident() % 10000}.json"
         self.audio = bytearray()
         self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "carry": list(carry),
-                     "turns": [], "result": None, "debrief": None}
+                     "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None}
 
     def _at(self):
         return round(len(self.audio) / 2 / VOICE_RATE, 2)
 
-    def add(self, game, turn, audio, heard=None, pcm=None, delay=None):
-        entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay,
+    def add(self, game, turn, audio, heard=None, pcm=None, delay=None, stages=None):
+        entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over}
         if pcm:                                   # the player's side, from 16 to 24 kHz
@@ -119,6 +120,12 @@ class Recording:
         for part in audio:
             self.audio += part + bytes(int(0.3 * VOICE_RATE) * 2)
         self.data["turns"].append(entry)
+        self.data["usage"] = game.usage.saved()
+        self.write()
+
+    def finish(self, game, ended, seconds):
+        """Also reached when the player hangs up, so unfinished calls keep their length and cost."""
+        self.data.update(ended=ended, duration_s=round(seconds, 1), usage=game.usage.saved())
         self.write()
 
     def write(self):
@@ -170,17 +177,18 @@ class Call:
             file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix"
         ).transcript.strip()
 
-    def voice(self, line):
+    def voice(self, line, draft):
         audio = b"".join(self.client.text_to_speech.convert_stream(
             text=line["say"], speaker=self.game.cast[line["who"]]["voice"], model=VOICE_MODEL,
             language_code="hi-IN" if re.search(r"[\u0900-\u097f]", line["say"]) else "en-IN",
             output_audio_codec="linear16", speech_sample_rate=VOICE_RATE,
         ))
+        self.game.usage.tts(len(line["say"]), draft)
         return audio[:len(audio) // 2 * 2]
 
     def say(self, turn, _said=None):
         """Voice every line of a turn at the same time."""
-        return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line)), turn["lines"]))
+        return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line, turn)), turn["lines"]))
 
     def play(self, turn, audio):
         """Send lines to the browser and wait until it has played them."""
@@ -199,7 +207,10 @@ class Call:
         self.send(t="heard", text=reply.heard)
         audio, delay = reply.audio[0].result(), round(time.perf_counter() - stopped_at, 2)
         if self.recording:
-            self.recording.add(self.game, turn, audio, reply.heard, pcm, delay)
+            m = reply.marks
+            stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
+                      "voice": round(m["voiced"] - m["thought"], 2)}
+            self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages)
         self.play(turn, audio)
         print(f"    {reply.heard!r} -> {turn['lines'][0]['say']!r} "
               f"[{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
@@ -210,11 +221,12 @@ class Call:
         timed_out = threading.Event()
         timer = threading.Timer(scenario["limit_s"], lambda: (timed_out.set(), self.mic.frames.put(None)))
         timer.daemon = True
-        transcriber = turns.LiveTranscriber(self.transcribe)
-        began = time.monotonic()
+        transcriber = turns.LiveTranscriber(self.transcribe, game.usage.stt)
+        began, ended = time.monotonic(), "error"
         try:
             opening = game.opening()
             audio = self.say(opening)
+            game.usage.keep(opening, 0)
             self.send(t="start", game=game.state())
             if self.recording:
                 self.recording.add(game, opening, audio)
@@ -224,18 +236,23 @@ class Call:
             self.send(t="listening")
             turns.converse(self.mic, 0.5, speech_detector(), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
                            transcriber, game.think, self.say, self.on_reply, lambda: self.send(t="again"))
+            ended = "hung_up" if self.mic.closed else game.over or ("timeout" if timed_out.is_set() else "left")
+        except (ConnectionClosed, ConnectionError):
+            ended = "hung_up"
+            raise
         finally:
             timer.cancel()
             transcriber.close()
+            if self.recording:
+                self.recording.finish(game, ended, time.monotonic() - began)
         if self.mic.closed:
             return                       # the player hung up: nothing to score
-        reason = game.over or ("timeout" if timed_out.is_set() else "left")
-        result = game.result(reason, time.monotonic() - began)
+        result = game.result(ended, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)
         debrief = game.debrief(result)
         if self.recording:
-            self.recording.data.update(result=result, debrief=debrief)
+            self.recording.data.update(result=result, debrief=debrief, usage=game.usage.saved())
             self.recording.write()
             print(f"    saved: {self.recording.path}", flush=True)
         self.send(t="debrief", debrief=debrief)

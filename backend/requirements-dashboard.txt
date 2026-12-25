@@ -1,0 +1,1 @@
+fastembed>=0.10     # meaning search; only dashboard.py uses it, the game server does not need it

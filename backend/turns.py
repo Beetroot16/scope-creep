@@ -14,6 +14,7 @@ import websockets.sync.client as ws_client
 URL = ("wss://api.sarvam.ai/speech-to-text-realtime/ws?language_code=hi-IN&model=saaras:v4"
        "&stream_type=fast&mode=codemix&endpointing=manual&encoding=linear16&sample_rate=16000")
 PREPARE_MS = 300     # start preparing a reply after this much silence
+BYTES_PER_S = 32000  # 16 kHz, 16 bit
 RESUME_FRAMES = 4    # this much new speech in a row cancels a prepared reply
 COMMIT_MS = 850      # treat the turn as finished after this much
 
@@ -21,8 +22,15 @@ COMMIT_MS = 850      # treat the turn as finished after this much
 class LiveTranscriber:
     """One connection for the call. Falls back to the normal API if it breaks."""
 
-    def __init__(self, fallback):
-        self.fallback, self.ws = fallback, None
+    def __init__(self, fallback, on_audio=None):
+        """on_audio(seconds, live) is told how much speech was sent, for the cost."""
+        self.fallback, self.ws, self.on_audio, self.streamed = fallback, None, on_audio, 0
+
+    def _count(self):
+        """Report the live audio sent since the last report."""
+        streamed, self.streamed = self.streamed, 0
+        if self.on_audio and streamed:
+            self.on_audio(streamed / BYTES_PER_S, True)
 
     def _connect(self):
         self.close()
@@ -46,18 +54,21 @@ class LiveTranscriber:
         self.ws.send(json.dumps({"event": "speech_start"}))
         for frame in self.sent:
             self.ws.send(frame)
+            self.streamed += len(frame)
 
     def feed(self, frame):
         self.sent.append(frame)
         if self.ws:
             try:
                 self.ws.send(frame)
+                self.streamed += len(frame)
             except Exception:
                 self.close()
 
     def finish(self):
         """Return a function that waits for the text of everything fed so far."""
         audio, ws = b"".join(self.sent), self.ws
+        self._count()
         if ws:
             try:
                 ws.send(json.dumps({"event": "speech_end"}))
@@ -78,6 +89,8 @@ class LiveTranscriber:
                 except Exception:
                     pass
                 self.close()
+            if self.on_audio:
+                self.on_audio(len(audio) / BYTES_PER_S, False)
             return twice(lambda: self.fallback(audio))
         return text
 
