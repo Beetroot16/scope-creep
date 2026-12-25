@@ -59,7 +59,7 @@ const STEPS = [
     why: "The talks that decide your pay, your time and your savings happen live, and the first try is the one that counts. This is where you rehearse.",
   },
   {
-    id: "context", screen: "call", target: "[data-intro]", wait: ".call",
+    id: "context", screen: "call", target: ".intro",
     frames: [[0, { phase: "briefing", caption: "", heard: "", meter: 70, offer: 15, seconds: 0, mic: false }]],
     title: "One tap, and you know the goal",
     text: "The situation and what counts as a win float up for a few seconds. Then the call starts by itself. Here: pay Rs 10 or less.",
@@ -150,11 +150,11 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
       document.documentElement.style.setProperty("--x", box.left + spot.tap.x + "px");
       document.documentElement.style.setProperty("--y", box.top + spot.tap.y + "px");
     }
-    document.startViewTransition(() => flushSync(change));
+    document.startViewTransition(() => flushSync(change)).ready.catch(() => {});      // a second press before the first has opened skips it, which is fine
   }
   const next = () => { sfx.tap(); go(going.current + 1); };
   const leave = () => { markSeen(); onDone(); };
-  const play = () => { markSeen(); if (signIn) onSignIn(); else if (online) onPlay(raju); else onDone(); };
+  const play = () => { markSeen(); if (online) onPlay(raju); else if (signIn) onSignIn(); else onDone(); };      // signed out, the app remembers Raju and opens his call after Google
 
   // The step plays by itself, like a short film: each frame arrives at its time.
   useEffect(() => {
@@ -248,7 +248,7 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
 
   const call = { phase: state.phase || "", game: { meter: state.meter ?? raju.meter_start, offer: state.offer ?? raju.open }, seconds: state.seconds || 0,
                  who: raju.cast[0].id, speaker: raju.cast[0].name, caption: state.caption || "", heard: state.heard || "", problem: "", stage };
-  const intro = step.id === "context" ? { mode: "auto", ms: 8000, recording, tokens: account.me?.tokens, beat: 0, onStart: nothing, onCancel: nothing } : null;
+  const intro = step.id === "context" ? { mode: still() ? "manual" : "auto", ms: 8000, quiet: true, recording, tokens: account.me?.tokens, beat: 0, onStart: nothing, onCancel: nothing } : null;
 
   let screen;
   if (step.screen === "home") screen = <Home key={step.id} scenarios={calls} progress={NONE} notice="" account={account} onSignIn={nothing} onProfile={nothing} onLeaderboard={nothing} onPick={nothing} onAbout={nothing} />;

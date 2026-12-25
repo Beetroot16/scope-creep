@@ -15,8 +15,8 @@ Most people know what they should have said about ten minutes after the call end
 **How one call works**
 
 1. **Pick a call.** The home screen is a call log: who is calling and what they want.
-2. **Read the brief.** Two sentences on the situation, and the baseline you must beat. You always know it before you pick up.
-3. **Pick up and talk.** The character speaks first. You reply by voice. They guilt-trip, stall and bargain.
+2. **Read the brief.** Two sentences on the situation, and the baseline you must beat, float over the call for a few seconds. You always know it before the talking starts.
+3. **Talk.** The call begins by itself. The character speaks first. You reply by voice. They guilt-trip, stall and bargain.
 4. **Get your result.** Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time.
 
 **The rules**
@@ -88,6 +88,8 @@ The model plays the character and reports what happened in each turn. The game s
 - **One call in Marathi** (Kande Pohe), in its own pack at the end. Everything else is Hinglish.
 - **Everything on screen is in English letters.** The caller's lines and what the player was heard to say are shown as people type Hinglish ("Theek hai sir, pachchees hazaar mein done"), on the call screen, the result screen and the developer dashboard. `backend/roman.py` does it with fixed rules and a list of common words, no model. The voice, the game and the saved calls keep Devanagari.
 - **A guided tour for first-time visitors.** Someone who has never been here sees one call with Raju played by the page itself, on the real screens, in eight steps with Next, Back and Skip (arrow keys and Escape work too). Each step lights up one thing, says what it is and why it is there, and the last step is the home screen with one button: sign in, or call Raju. Nothing in the tour listens, records, reaches the game server or uses a token, so it also plays when the server is offline. It shows once (`scopecreep.tour` in the browser's storage); "See how a call goes" on the home screen, "Take the one-minute tour" at the bottom of it, the About page and `/#tour` play it again. It does not open for someone who arrives by a challenge link or is on the way back from Google sign-in. The "why" lines come from `reports/Real time conversation skills gap.md`. Code: `frontend/src/screens/Tutorial.jsx`.
+- **One tap starts a call.** Tapping a call opens the call screen straight away; there is no separate "incoming call" screen any more. The situation, the goal and the fine print (language, headphones, token cost, recording) float over it for 5 to 8 seconds depending on how much there is to read, or 4 seconds for a call played before, and then the call begins by itself. "Start now" skips the wait; "Not now", Escape or the red button leaves. The microphone is asked for inside the tap, but the game server is contacted only when the call begins, so leaving before that uses no token. If the microphone is refused, the card stays, says why, and offers "Try again". A call opened from a friend's link, and every call for someone who asked their device for less motion, shows "Pick up" with no countdown. Code: `frontend/src/screens/Intro.jsx`, and `start(…, { hold: true })` and `begin()` in `useCall.js`.
+- **Sign-in remembers the call you picked.** A signed-out player who taps a call is sent to Google and, on the way back, lands on that call with "Pick up", the same way a friend's link is kept.
 - **Two calls removed.** "Canteen Ki Rani" (Tanya) and "Nahi Aunty, Rehne Do" (Bua ji and Mummy) are out of the game. Saved calls of either still open in the profile and the dashboard.
 
 ## Layout
@@ -213,7 +215,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
-| `frontend/src/screens/` | Home, Brief (the incoming call), Call, Result and About screens |
+| `frontend/src/screens/` | Home, Tutorial (the guided tour), Call with Intro (the situation floated over it before it begins), Result and About screens |
 | `frontend/src/cast.jsx` | The characters, all food: each caller's shape, colours and live face, and the moods that follow the meter |
 | `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
 | `frontend/src/sounds.js` | The ring and the small sounds, made in code |

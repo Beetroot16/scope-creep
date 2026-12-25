@@ -142,7 +142,11 @@ export default function App() {
    * and so does every call for someone who asked their device for less motion.
    */
   function open(s, tapped = true) {
-    if (account.needed && !account.me) return startSignIn();
+    if (account.needed && !account.me) {
+      // Remember which call was picked, the way a friend's link is remembered, so it opens after Google sends them back.
+      try { sessionStorage.setItem("scopecreep.challenge", JSON.stringify({ id: s.id, beat: 0 })); } catch { /* private mode: they pick it again */ }
+      return startSignIn();
+    }
     if (account.me?.tokens === 0) return move(() => setScreen("profile"));      // it says there are none left
     sfx.tap();
     const byHand = tapped && (navigator.userActivation ? navigator.userActivation.isActive : true);

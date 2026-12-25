@@ -169,7 +169,7 @@ Decided in discussion:
 Proposed:
 - Phone-first, single column, because people will play and record on a phone.
 - The home screen is a call log, not a grid of cards.
-- The brief looks like an incoming call. The button says "Pick up".
+- The brief looks like an incoming call, floated over the call screen for a few seconds before the call begins by itself (since 25 December 2026; before that it was its own screen with a "Pick up" button).
 - During the call the whole screen colour is the meter: calm at 100, red at 0.
 - One typeface that covers both Latin and Devanagari, since captions are Hinglish.
 - A new visual direction is still to be explored (owner: Vishrut).

@@ -3,12 +3,14 @@
 .tour { background: var(--ink); }
 .tour-demo { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
 
-/* The light. Everything outside it is dimmed by its own shadow, so it can slide from one thing to the next. */
-.tour-light { position: absolute; z-index: 20; left: 50%; top: 50%; width: 0; height: 0; border-radius: 24px; pointer-events: none;
-  box-shadow: 0 0 0 0 transparent, 0 0 0 200vmax color-mix(in srgb, var(--ink) 62%, transparent);
-  transition: left .5s var(--out), top .5s var(--out), width .5s var(--out), height .5s var(--out), border-radius .5s var(--out), box-shadow .3s; }
-.tour-light[data-on] { box-shadow: 0 0 0 4px var(--gold), 0 0 0 200vmax color-mix(in srgb, var(--ink) 62%, transparent); animation: tour-glow 1.8s ease-in-out infinite; }
-@keyframes tour-glow { 50% { box-shadow: 0 0 0 4px var(--gold), 0 0 0 11px color-mix(in srgb, var(--gold) 30%, transparent), 0 0 0 200vmax color-mix(in srgb, var(--ink) 62%, transparent); } }
+/* The light. Everything outside it is dimmed by its own shadow, so it can slide from one thing to the next.
+   The three shadows are ring, glow, dim, in that order in every state: a browser animates a list of shadows one by one,
+   and if the dim changed places it would sweep across the screen. */
+.tour-light { --dim: 0 0 0 200vmax color-mix(in srgb, var(--ink) 62%, transparent); position: absolute; z-index: 20; left: 50%; top: 50%; width: 0; height: 0; border-radius: 24px; pointer-events: none;
+  box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, var(--dim);
+  transition: left .5s var(--out), top .5s var(--out), width .5s var(--out), height .5s var(--out), border-radius .5s var(--out); }
+.tour-light[data-on] { box-shadow: 0 0 0 4px var(--gold), 0 0 0 4px transparent, var(--dim); animation: tour-glow 1.8s ease-in-out infinite; }
+@keyframes tour-glow { 50% { box-shadow: 0 0 0 4px var(--gold), 0 0 0 11px color-mix(in srgb, var(--gold) 30%, transparent), var(--dim); } }
 
 /* The finger: where the player would tap. It presses, and a ring goes out. */
 .tour-finger { position: absolute; z-index: 21; left: 82%; top: 88%; width: 0; height: 0; opacity: 0; pointer-events: none; transition: opacity .3s .1s; animation: tour-arrive .9s var(--out) both; }
