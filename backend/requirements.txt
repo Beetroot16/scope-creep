@@ -3,3 +3,5 @@ websockets>=17
 python-dotenv
 numpy
 sherpa-onnx
+httpx
+soundfile

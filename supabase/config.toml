@@ -1,0 +1,22 @@
+# Settings for the cloud project. The Google values come from the environment.
+# Apply with: npx supabase config push --remote
+project_id = "scope-creep"
+
+[auth]
+site_url = "https://scope-creep-three.vercel.app"
+additional_redirect_urls = [      # pages that may receive a sign-in
+  "https://scope-creep-three.vercel.app/",
+  "https://scope-creep-*-beetroot16s-projects.vercel.app/",      # branch previews
+  "http://127.0.0.1:8765/", "http://localhost:8765/",            # the game server's own copy
+  "http://127.0.0.1:5173/", "http://localhost:5173/",            # npm run dev
+  "http://127.0.0.1:8766/signed-in",                             # the dashboard
+]
+enable_signup = true          # any Google account can sign in, but sees nothing unless its email is in public.testers
+
+[auth.email]
+enabled = false               # Google only
+
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_CLIENT_ID)"
+secret = "env(GOOGLE_CLIENT_SECRET)"

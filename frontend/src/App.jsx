@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadCalls } from "./api.js";
+import { connect, signIn, signOut, whoAmI } from "./auth.js";
 import { moodColour } from "./format.js";
 import { carryFor, nextLevel, readProgress, writeProgress } from "./progress.js";
 import { useCall } from "./useCall.js";
@@ -18,10 +19,20 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
   const [notice, setNotice] = useState("");
+  const [account, setAccount] = useState({ needed: false, me: null });      // guests on a public link need none
 
   useEffect(() => {
     loadCalls()
-      .then(data => { setScenarios(data.scenarios); setRecording(data.recording); })
+      .then(data => {
+        setScenarios(data.scenarios);
+        setRecording(data.recording);
+        if (!data.signin) return;
+        const failed = new URLSearchParams(window.location.search).get("error_description");
+        if (failed) setNotice("Google sign-in did not work: " + failed);
+        connect(data.signin);
+        setAccount({ needed: true, me: null });
+        whoAmI().then(me => setAccount({ needed: true, me })).catch(() => setNotice("Could not check who is signed in. Reload the page to try again."));
+      })
       .catch(() => setNotice("The game server is not online right now, so calls cannot be played from this page. You can still read what the game is."));
   }, []);
 
@@ -51,7 +62,12 @@ export default function App() {
     },
   });
 
+  const startSignIn = () => signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
+  const leave = () => signOut().then(() => setAccount({ needed: true, me: null }));
+
   function open(s) {
+    if (account.needed && !account.me) return startSignIn();
+    if (account.needed && !account.me.name) return window.scrollTo(0, 0);
     setScenario(s);
     setNotice("");
     setScreen("brief");
@@ -86,7 +102,7 @@ export default function App() {
     document.documentElement.style.setProperty("--fg", colours[1]);
   }, [screen, call.game?.meter, result]);
 
-  useEffect(() => window.scrollTo(0, 0), [screen]);
+  useEffect(() => { window.scrollTo(0, 0); }, [screen]);      // braces: Chrome returns a promise here, which React would call
 
   if (screen === "about") return <About onBack={home} />;
   if (screen === "brief") return <Brief scenario={scenario} recording={recording} onPickUp={pickUp} onBack={home} />;
@@ -96,5 +112,5 @@ export default function App() {
     return <Result scenario={scenario} result={result} coach={coach} next={next}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
   }
-  return <Home scenarios={scenarios} progress={progress} notice={notice} onPick={open} onAbout={() => setScreen("about")} />;
+  return <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onSignOut={leave} onPick={open} onAbout={() => setScreen("about")} />;
 }

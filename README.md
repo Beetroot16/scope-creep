@@ -62,6 +62,26 @@ docs/       The PRD
 
 The two are separate. The frontend only needs to know the backend's address.
 
+## The testing rule
+
+**No test call unless your code is on GitHub.** The game server enforces it:
+
+1. Commit your changes and push them, to `main` or to your own branch.
+2. Start the game server. It refuses to start if anything in `backend/` or `frontend/` is uncommitted or unpushed.
+3. Play. If you edit code meanwhile, the next call is refused until you commit, push and restart.
+
+Every call is logged in Supabase as it begins, with your name, the database's own time, and the exact commit. A call that cannot be logged is not played. Finished calls cannot be edited or deleted by testers.
+
+The check runs on your own machine, so it stops mistakes, not somebody determined to get around it.
+
+**Signing in.** Click "Sign in with Google" on the game page, and once on the dashboard. Each call is logged under the account signed in on the page. The page must also be the same code as the server: an old tab, build or Vercel deployment is refused.
+
+**To add a tester,** the project owner adds their Google email under Test users in the Google Cloud console, then runs this in the Supabase SQL editor, with the email in lower case:
+
+```sql
+insert into testers (email, name, github) values ('person@example.com', 'Name', 'github-name');
+```
+
 ## Run it locally
 
 You need Python 3.12, Node 20 or newer, and a Sarvam API key.
@@ -72,7 +92,7 @@ Backend:
 cd backend
 uv venv --python 3.12
 uv pip install -r requirements.txt
-cp .env.example .env        # then put your key in it
+cp .env.example .env        # then fill it in; ask a teammate for the two Supabase values
 .venv/bin/python server.py
 ```
 
@@ -90,7 +110,7 @@ One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python
 
 ## Hosting
 
-**Frontend on Vercel.** Import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
+**Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
 
 **Backend somewhere that keeps a process running.** It cannot go on Vercel: a call is one long WebSocket connection with audio streaming both ways, and Vercel functions do not hold connections open like that. Use a host that runs a long-lived server (Render, Railway, Fly.io or a small VM). Set `SARVAM_API_KEY`, and set `ALLOWED_ORIGINS` to the Vercel address so only your frontend can use it. The host must serve it over https so the browser can open `wss://`.
 
@@ -98,9 +118,9 @@ One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python
 
 | Route | What it returns |
 |---|---|
-| `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false}` |
+| `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
 | `GET /health` | `ok` |
-| `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...]}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
+| `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
 ## How it works
 
@@ -114,26 +134,30 @@ One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python
 | `frontend/src/screens/` | Home, Brief, Call and Result screens |
 | `frontend/src/progress.js` | Scores and level memory, kept in the browser |
 
-Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are not saved with `--public` unless you add `--save`; the page then tells players the call is recorded.
+Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.
 
 ## Developer dashboard
 
-See what happened in every saved call, what it cost and where it went wrong:
+See what happened in every call by every tester, on which code, what it cost and where it went wrong:
 
 ```
 cd backend
 uv pip install -r requirements-dashboard.txt     # once; adds search by meaning
-.venv/bin/python dashboard.py                    # then open http://127.0.0.1:8766
+.venv/bin/python dashboard.py                    # then open http://127.0.0.1:8766 and sign in
 ```
 
 It shows cost, tokens, length, score and patience per call and per scenario, the player lines that won or lost patience, how long replies took, money spent on replies nobody heard, and calls that look broken. Open a call for its transcript, patience chart and audio.
 
 Search works on words in either script ("paise" finds the Devanagari spelling) and on meaning ("player asks for a discount"). It uses no LLM: a small embedding model runs on your machine, downloaded the first time (about 220 MB).
 
-It reads `backend/private/calls`, so it only covers calls that were saved. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.
+It shows the whole team's calls from Supabase, plus older ones on your machine, and can filter by tester and code version. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.
 
 | File | What it does |
 |---|---|
+| `backend/version.py` | The testing rule: is this exact code on GitHub? |
+| `frontend/src/auth.js` | Google sign-in on the game page |
+| `backend/team.py` | Accounts, and sending calls to and from Supabase |
+| `supabase/migrations/` | The tables, and who may do what |
 | `backend/usage.py` | Counts tokens, speech seconds and voiced characters during a call, and prices them |
 | `backend/insights.py` | Turns saved calls into metrics and warnings. Warning rules and thresholds are at the top |
 | `backend/search.py` | Search by word and by meaning |

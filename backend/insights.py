@@ -25,7 +25,7 @@ ISSUES = {
     "error": "Call failed on our side",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
-           "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
+           "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
 
 
 def tokens(text):
@@ -121,12 +121,11 @@ def audio_length(path):
         return None
 
 
-def load(path):
-    """One saved call, ready to show."""
-    data = json.loads(path.read_text())
+def load(id, data, audio=None, has_audio=False, row=None):
+    """One call, ready to show. audio is a local WAV; row is the Supabase record, when there is one."""
     scenario = scenarios.BY_ID.get(data["scenario"], {})
     names = {c["id"]: c["name"] for c in scenario.get("cast", [])}
-    raw, result, audio = data["turns"], data["result"], path.with_suffix(".wav")
+    raw, result, code = data["turns"], data["result"], data.get("code")
     recorded = data.get("usage")
     usage = sum_usage(recorded or (estimate_usage(data, scenario) if scenario else {"prices": PRICES, "events": []}), not recorded)
 
@@ -145,15 +144,17 @@ def load(path):
     seconds = data.get("duration_s") or (result["elapsed"] if result else None)
     delays = [t["delay"] for t in turns if t["delay"]]
     return {
-        "id": path.stem, "scenario": data["scenario"], "title": scenario.get("title", data["scenario"]),
+        "id": id, "tester": row["tester_name"] if row else data.get("tester"), "code": code, "logged": row and row["started_at"],
+        "public": data.get("public_link", False), "words_kept": data.get("words_kept", True),
+        "scenario": data["scenario"], "title": scenario.get("title", data["scenario"]),
         "caller": " and ".join(names.values()), "kind": scenario.get("kind"), "unit": scenario.get("unit"),
         "goal": scenario.get("goal"), "meter_name": scenario.get("meter", "Patience"), "started": data["started"],
         "outcome": ("won" if result["won"] else "lost") if result else "unfinished",
         "ending": ENDINGS.get(ending, "No result saved"), "score": result["score"] if result else None,
         "verdict": result.get("verdict") if result else None,
-        "seconds": seconds if seconds is not None else audio_length(audio) or 0, "seconds_estimated": seconds is None,
+        "seconds": seconds if seconds is not None else (audio_length(audio) if audio else 0) or 0, "seconds_estimated": seconds is None,
         "turns": turns, "meter_start": turns[0]["meter"] if turns else None, "meter_end": turns[-1]["meter"] if turns else None,
         "delay": mean(delays) if delays else None, "usage": usage,
         "issues": find_issues(turns, scenario, usage, ending or (None if result else "left")),
-        "debrief": data["debrief"], "carry": data["carry"], "audio": audio.exists(),
+        "debrief": data["debrief"], "carry": data["carry"], "audio": has_audio,
     }

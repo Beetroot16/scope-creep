@@ -15,6 +15,9 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
 
 /* home: a call log */
 #home h1 { font-size: clamp(88px, 31vw, 176px); margin: 14px 0 18px -4px; }
+#signin { margin-top: 24px; }
+.account { margin-top: 20px; font-size: 17px; }
+.account button { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 #home .pitch { font-size: 22px; line-height: 1.25; max-width: 24ch; font-weight: 500; }
 .pack { margin-top: 44px; }
 .pack h2 { font-size: 30px; font-weight: 800; font-stretch: 115%; color: var(--gold); }

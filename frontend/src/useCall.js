@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openCallSocket } from "./api.js";
+import { token } from "./auth.js";
 
 const QUIET = { status: "", speaker: "", caption: "", heard: "", game: null, seconds: 0, loud: 0 };
 
@@ -68,7 +69,10 @@ export function useCall({ onResult, onCoach, onDropped }) {
     c.context.createMediaStreamSource(c.stream).connect(mic);
     const socket = c.socket = openCallSocket();
     let why = "The call dropped. Pick up again.";
-    socket.onopen = () => socket.send(JSON.stringify({ scenario: scenario.id, carry }));
+    socket.onopen = async () => {
+      const proof = await token().catch(() => null);
+      if (socket.readyState === 1) socket.send(JSON.stringify({ scenario: scenario.id, carry, token: proof, page: __CODE__ }));
+    };
     socket.onmessage = ({ data }) => {
       if (typeof data !== "string") {             // the audio for the next waiting line
         const line = c.pending.shift(), last = c.pending.length === 0;

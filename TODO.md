@@ -29,7 +29,8 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] More than one call at the same time.
 
 ## To do
-- [ ] Hosting (PRD 10). Frontend is on Vercel at https://scope-creep-three.vercel.app, deployed by hand with `vercel deploy --prod` from `frontend/`. Its `VITE_BACKEND_URL` is `http://127.0.0.1:8765`, so it only works on a machine running the backend; change it and redeploy once the backend is on Render. The backend cannot run on Vercel because calls are long WebSocket connections; pick a host for it (Render, Railway, Fly.io or a VM) and set `ALLOWED_ORIGINS`. Until then the link is a temporary tunnel that changes on every restart.
+- [ ] Hosted backend and the testing rule: `version.py` needs a git checkout, so the server will not start on a host without one yet.
+- [ ] Hosting (PRD 10). Frontend is on Vercel at https://scope-creep-three.vercel.app, deployed from GitHub on every push to `main`. Its `VITE_BACKEND_URL` is `http://127.0.0.1:8765`, so it only works on a machine running the backend; change it and redeploy once the backend is on Render. The backend cannot run on Vercel because calls are long WebSocket connections; pick a host for it (Render, Railway, Fly.io or a VM) and set `ALLOWED_ORIGINS`. Until then the link is a temporary tunnel that changes on every restart.
 - [ ] The React call, brief and result screens have only been built, not played. Play one full call in the browser after the split.
 - [ ] Measure credits per call (PRD success measures). New calls now record real usage; play a few full ones and read the figure off the dashboard, then compare with the credits Sarvam actually deducted.
 - [ ] Interrupt the character by talking over it (PRD 11).

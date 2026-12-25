@@ -1,0 +1,190 @@
+"""The team's shared record of calls, in Supabase.
+
+Everyone signs in with their own Google account, on the game page or on the
+dashboard. The key in .env only identifies the project; what an account may do
+is decided by the rules in supabase/migrations.
+"""
+import base64
+import hashlib
+import io
+import json
+import os
+import secrets
+import threading
+import time
+import wave
+from pathlib import Path
+from urllib.parse import urlencode
+
+import httpx
+import numpy as np
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent
+PRIVATE = ROOT / "private"
+SESSION = PRIVATE / "session.json"      # who is signed in on the dashboard
+SENDING = threading.Lock()
+
+
+class TeamError(Exception):
+    pass
+
+
+class Team:
+    def __init__(self):
+        load_dotenv(ROOT / ".env")
+        self.url, self.key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+        if not self.url or not self.key:
+            raise TeamError("Put SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in backend/.env first.")
+        self.fixed = None
+        self.http = httpx.Client(base_url=self.url, timeout=30, headers={"apikey": self.key})
+
+    # ---- signing in ----
+
+    def _keep(self, answer):
+        session = {"url": self.url, "access": answer["access_token"], "refresh": answer["refresh_token"],
+                   "until": time.time() + answer["expires_in"], "user": answer["user"]["id"], "email": answer["user"]["email"]}
+        PRIVATE.mkdir(exist_ok=True)
+        fresh = SESSION.with_suffix(f".{os.getpid()}")
+        fresh.touch(mode=0o600)
+        fresh.write_text(json.dumps(session))
+        fresh.replace(SESSION)
+        return session
+
+    def sign_in_link(self, back):
+        """Where to send the browser to sign in with Google, and the proof needed when it comes back."""
+        proof = secrets.token_urlsafe(48)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b"=").decode()
+        return f"{self.url}/auth/v1/authorize?" + urlencode({"provider": "google", "redirect_to": back, "code_challenge": challenge,
+                                                             "code_challenge_method": "s256", "prompt": "select_account"}), proof
+
+    def signed_in(self, code, proof):
+        answer = self.http.post("/auth/v1/token?grant_type=pkce", json={"auth_code": code, "code_verifier": proof})
+        if answer.status_code >= 400:
+            raise TeamError(f"Could not sign in: {self._why(answer)}")
+        self._keep(answer.json())
+
+    def player(self, token):
+        """The same project, acting as the person signed in on the game page."""
+        if not isinstance(token, str) or not token:
+            raise TeamError("Sign in with Google first.")
+        them = Team()
+        them.fixed = {"access": token}
+        user = them.ask("GET", "/auth/v1/user").json()
+        them.fixed.update(user=user["id"], email=user["email"])
+        return them
+
+    def session(self):
+        """A session with time left. The server and the dashboard share the file, so either may have renewed it."""
+        if self.fixed:
+            return self.fixed
+        for attempt in range(2):
+            try:
+                session = json.loads(SESSION.read_text())
+            except (OSError, ValueError):
+                break
+            if session["url"] != self.url:
+                break
+            if session["until"] > time.time() + 60:
+                return session
+            answer = self.http.post("/auth/v1/token?grant_type=refresh_token", json={"refresh_token": session["refresh"]})
+            if answer.is_success:
+                return self._keep(answer.json())
+            time.sleep(0.5)
+        raise TeamError("You are not signed in. Open the dashboard and sign in with Google.")
+
+    @staticmethod
+    def _why(answer):
+        try:
+            data = answer.json()
+            return data.get("msg") or data.get("message") or data.get("error_description") or str(data)[:200]
+        except ValueError:
+            return f"{answer.status_code} {answer.text[:200]}"
+
+    def ask(self, method, path, **kwargs):
+        headers = {"Authorization": "Bearer " + self.session()["access"], **kwargs.pop("headers", {})}
+        try:
+            answer = self.http.request(method, path, headers=headers, **kwargs)
+        except httpx.HTTPError as error:
+            raise TeamError(f"Could not reach Supabase: {error}")
+        if answer.status_code >= 400:
+            raise TeamError(self._why(answer))
+        return answer
+
+    def me(self):
+        """The signed-in tester's name. Fails if they are not on the team's list."""
+        rows = self.ask("GET", "/rest/v1/testers", params={"select": "name", "email": "eq." + self.session()["email"].lower()}).json()
+        if not rows:
+            raise TeamError(f"{self.session()['email']} is not in the testers table. Ask the project owner to add it.")
+        return rows[0]["name"]
+
+    # ---- calls ----
+
+    def start(self, id, scenario, code, public):
+        self.ask("POST", "/rest/v1/calls", json={"id": id, "scenario": scenario, "code": code, "public_link": public})
+
+    def finish(self, path):
+        """Send the audio, then the call. The call goes last because it cannot change afterwards."""
+        data, audio = json.loads(path.read_text()), path.with_suffix(".wav")
+        if audio.exists():
+            name = f"/storage/v1/object/calls/{self.session()['user']}/{path.stem}.ogg"
+            try:
+                self.ask("POST", name, content=opus(audio), headers={"Content-Type": "audio/ogg"}, timeout=120)
+            except TeamError as error:
+                if "already exists" not in str(error):      # sent by an earlier try
+                    raise
+        rows = self.ask("PATCH", "/rest/v1/calls", params={"id": "eq." + path.stem, "data": "is.null", "select": "id"},
+                        json={"data": data}, headers={"Prefer": "return=representation"}).json()
+        if not rows:            # already sent, or this file belongs to another account
+            sent = self.ask("GET", "/rest/v1/calls", params={"id": "eq." + path.stem, "tester": "eq." + self.session()["user"],
+                                                             "data": "not.is.null", "select": "id"}).json()
+            if not sent:
+                raise TeamError(f"{path.stem} was not started by {self.session()['email']}")
+        path.with_suffix(".sent").touch()
+
+    def upload_waiting(self):
+        """This person's finished calls that are still only on this machine."""
+        with SENDING:
+            try:
+                user = self.session()["user"]
+            except (TeamError, httpx.HTTPError):
+                return
+            for path in sorted((PRIVATE / "calls").glob("*.json")):
+                if path.with_suffix(".sent").exists():
+                    continue
+                try:
+                    data = json.loads(path.read_text())
+                    if data.get("complete") and data.get("tester_id") == user:
+                        self.finish(path)
+                        print(f"    uploaded: {path.stem}", flush=True)
+                except (TeamError, httpx.HTTPError, ValueError, OSError) as error:
+                    print(f"    not uploaded yet, will try again later: {path.stem}: {error}", flush=True)
+
+    def calls(self, after=""):
+        """Finished calls newer than a time, oldest first, a page at a time."""
+        while True:
+            page = self.ask("GET", "/rest/v1/calls", params={"select": "*", "order": "finished_at", "limit": 100,
+                                                             "finished_at": "gt." + after if after else "not.is.null"}).json()
+            yield from page
+            if len(page) < 100:
+                return
+            after = page[-1]["finished_at"]
+
+    def open_calls(self):
+        """Calls that started and never reported back, or are being played now."""
+        return self.ask("GET", "/rest/v1/calls", params={"select": "*", "data": "is.null"}).json()
+
+    def audio(self, user, id):
+        return self.ask("GET", f"/storage/v1/object/authenticated/calls/{user}/{id}.ogg", timeout=120).content
+
+
+def opus(path):
+    """A saved WAV as Opus, about a tenth of the size."""
+    import soundfile
+    with wave.open(str(path)) as w:
+        rate, samples = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), np.int16)
+    out = io.BytesIO()
+    with soundfile.SoundFile(out, "w", rate, 1, format="OGG", subtype="OPUS") as f:
+        for i in range(0, len(samples), rate):      # one large write can overflow the encoder's stack
+            f.write(samples[i:i + rate])
+    return out.getvalue()

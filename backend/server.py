@@ -14,17 +14,24 @@ link (needs cloudflared) that works while this is running.
 ALLOWED_ORIGINS is a comma-separated list of sites allowed to use this server
 from a browser, for example https://scope-creep.vercel.app. Default: any.
 
+It only starts when the code is committed and pushed (version.py). Players sign
+in with Google on the page. Each call is logged in Supabase as it begins, with
+the player's name and the commit; a call that cannot be logged is not played.
+With --public, guests need no account and calls are logged under whoever is
+signed in on this machine's dashboard.
+
 Every call is saved in private/calls as a .json (what was said, the meter and
 offer after each turn, timings, tokens and cost, result, coaching note) and a
-.wav of both sides. dashboard.py shows them.
-private/ is never committed. Calls are not saved with --public, because those
-players have not agreed to be recorded; add --save to save them anyway.
+.wav of both sides, then uploaded. dashboard.py shows them. private/ is never
+committed. With --public only numbers are kept, no words or audio, because
+those players have not agreed to be recorded; add --save to keep everything.
 """
 import io
 import json
 import os
 import queue
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -45,7 +52,10 @@ from websockets.sync.server import serve
 
 import scenarios
 import turns
+import version
 from game import Game
+from team import Team, TeamError
+from usage import cost
 
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT.parent / "frontend" / "dist"
@@ -63,7 +73,8 @@ MIN_SPEECH_MS = 250       # ignore clicks and coughs
 MAX_TURN_S = 28           # the speech API accepts at most 30 seconds
 IDLE_LIMIT_S = 45         # end the call if nobody speaks
 VOICES = ThreadPoolExecutor(8)
-SAVE = "--public" not in sys.argv or "--save" in sys.argv
+PUBLIC = "--public" in sys.argv
+SAVE = not PUBLIC or "--save" in sys.argv      # keep what was said, not only numbers
 
 def wav_bytes(pcm, rate):
     buffer = io.BytesIO()
@@ -97,18 +108,22 @@ def speech_detector():
 class Recording:
     """One call on disk. Written after every turn, so a dropped call is still kept."""
 
-    def __init__(self, scenario, carry):
+    def __init__(self, scenario, carry, code, tester, tester_id):
         folder = ROOT / "private" / "calls"
         folder.mkdir(parents=True, exist_ok=True)
-        self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{os.getpid()}_{threading.get_ident() % 10000}.json"
+        self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{secrets.token_hex(4)}.json"
         self.audio = bytearray()
-        self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "carry": list(carry),
-                     "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None}
+        self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "tester": tester, "tester_id": tester_id, "code": code,
+                     "public_link": PUBLIC, "words_kept": SAVE, "carry": list(carry) if SAVE else [],
+                     "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None,
+                     "complete": False}
 
     def _at(self):
         return round(len(self.audio) / 2 / VOICE_RATE, 2)
 
     def add(self, game, turn, audio, heard=None, pcm=None, delay=None, stages=None):
+        if not SAVE:
+            return
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over}
@@ -128,9 +143,17 @@ class Recording:
         self.data.update(ended=ended, duration_s=round(seconds, 1), usage=game.usage.saved())
         self.write()
 
+    def close(self):
+        """Nothing more will change, so it may be uploaded."""
+        events = (self.data["usage"] or {"events": []})["events"]
+        self.data.update(complete=True, totals={"cost_rs": round(sum(cost(e) for e in events), 4),
+                                                "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in events)})
+        self.write()
+
     def write(self):
         self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1))
-        self.path.with_suffix(".wav").write_bytes(wav_bytes(bytes(self.audio), VOICE_RATE))
+        if self.audio:
+            self.path.with_suffix(".wav").write_bytes(wav_bytes(bytes(self.audio), VOICE_RATE))
 
 
 class WebMic:
@@ -164,10 +187,10 @@ class WebMic:
 class Call:
     """One player on one call."""
 
-    def __init__(self, client, ws, scenario, carry):
+    def __init__(self, client, ws, scenario, carry, recording):
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
         self.game = Game(client, scenario, carry)
-        self.recording = Recording(scenario, carry) if SAVE else None
+        self.recording = recording
 
     def send(self, **message):
         self.ws.send(json.dumps(message, ensure_ascii=False))
@@ -206,14 +229,14 @@ class Call:
         self.game.apply(reply.heard, turn, said)
         self.send(t="heard", text=reply.heard)
         audio, delay = reply.audio[0].result(), round(time.perf_counter() - stopped_at, 2)
-        if self.recording:
-            m = reply.marks
-            stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
-                      "voice": round(m["voiced"] - m["thought"], 2)}
-            self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages)
+        m = reply.marks
+        stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
+                  "voice": round(m["voiced"] - m["thought"], 2)}
+        self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages)
         self.play(turn, audio)
-        print(f"    {reply.heard!r} -> {turn['lines'][0]['say']!r} "
-              f"[{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
+        words = f"{reply.heard!r} -> {turn['lines'][0]['say']!r} " if SAVE else ""
+        print(f"    {words}["
+              f"{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
         return self.game.over is None
 
     def run(self):
@@ -228,8 +251,7 @@ class Call:
             audio = self.say(opening)
             game.usage.keep(opening, 0)
             self.send(t="start", game=game.state())
-            if self.recording:
-                self.recording.add(game, opening, audio)
+            self.recording.add(game, opening, audio)
             self.play(opening, audio)
             began = time.monotonic()
             timer.start()
@@ -243,24 +265,21 @@ class Call:
         finally:
             timer.cancel()
             transcriber.close()
-            if self.recording:
-                self.recording.finish(game, ended, time.monotonic() - began)
+            self.recording.finish(game, ended, time.monotonic() - began)
         if self.mic.closed:
             return                       # the player hung up: nothing to score
         result = game.result(ended, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)
         debrief = game.debrief(result)
-        if self.recording:
-            self.recording.data.update(result=result, debrief=debrief, usage=game.usage.saved())
-            self.recording.write()
-            print(f"    saved: {self.recording.path}", flush=True)
+        self.recording.data.update(result=result, debrief=debrief if SAVE else None, usage=game.usage.saved())
         self.send(t="debrief", debrief=debrief)
 
 
 class Server:
-    def __init__(self, client):
-        self.client, self.live, self.calls = client, threading.Semaphore(MAX_LIVE), 0
+    def __init__(self, client, code, team):
+        self.client, self.code, self.team = client, code, team
+        self.live, self.calls = threading.Semaphore(MAX_LIVE), 0
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -273,7 +292,8 @@ class Server:
                 return None
             body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
         elif path == "/api/scenarios":
-            body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE}).encode()
+            signin = None if PUBLIC else {"url": self.team.url, "key": self.team.key}      # both are public values
+            body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin}).encode()
             kind, status = "application/json", HTTPStatus.OK
         elif path == "/health":
             body, kind, status = b"ok", "text/plain", HTTPStatus.OK
@@ -317,17 +337,30 @@ class Server:
         if not self.live.acquire(blocking=False):
             return self.end(ws, "All lines are busy. Try again in a minute.")
         self.calls += 1
-        number, why = self.calls, ""
+        number, why, recording, player = self.calls, "", None, None
         print(f"Call {number}: {scenario['id']}", flush=True)
         try:
-            Call(self.client, ws, scenario, carry).run()
+            version.still(self.code)
+            code = {**self.code, "page": version.page(self.code, hello.get("page"), ws.request.headers.get("Origin"))}
+            player = self.team if PUBLIC else self.team.player(hello.get("token"))
+            new = Recording(scenario, carry, code, player.me(), player.session()["user"])
+            player.start(new.path.stem, scenario["id"], code, PUBLIC)
+            recording = new
+            print(f"    {new.data['tester']}", flush=True)
+            Call(self.client, ws, scenario, carry, recording).run()
         except (ConnectionClosed, ConnectionError):
             pass
+        except (version.Blocked, TeamError) as error:
+            why = f"This call was not started. {error}"
+            print(f"    {why}", flush=True)
         except Exception as error:
             why = "The call dropped on our side. Call again."
             print(f"    failed: {str(error)[-300:]}", flush=True)
         finally:
             self.live.release()
+            if recording:
+                recording.close()
+                threading.Thread(target=player.upload_waiting).start()
         self.end(ws, why)
         print(f"Call {number} ended", flush=True)
 
@@ -360,13 +393,20 @@ def main():
     load_dotenv(ROOT / ".env")
     if not os.environ.get("SARVAM_API_KEY"):
         sys.exit("Put your key in .env first: SARVAM_API_KEY=...")
-    server = Server(SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=20))
+    try:
+        code, team = version.check(), Team()
+        host = team.me() if PUBLIC else None
+    except (version.Blocked, TeamError) as error:
+        sys.exit(f"Not started. {error}")
+    print(f"Running commit {code['commit'][:7]} ({code['branch']}): {code['message']}" + (f"\nGuests' calls are logged under {host}." if host else ""), flush=True)
+    threading.Thread(target=team.upload_waiting, daemon=True).start()
+    server = Server(SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=20), code, team)
     tunnel = None
     with serve(server.handle, "127.0.0.1", PORT, process_request=server.page, ping_timeout=60, max_size=100_000) as web:
         threading.Thread(target=web.serve_forever, daemon=True).start()
         try:
             print(f"Scope Creep is running: http://127.0.0.1:{PORT}", flush=True)
-            print("Calls are saved in private/calls." if SAVE else "Calls are not saved (public link). Add --save to save them.", flush=True)
+            print("Calls are saved here and in Supabase." if SAVE else "Public link: only numbers are kept, no words or audio. Add --save to keep them.", flush=True)
             if "--public" in sys.argv:
                 tunnel, address = open_tunnel()
                 print(f"Public link: {address}", flush=True)
