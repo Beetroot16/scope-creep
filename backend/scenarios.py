@@ -33,7 +33,7 @@ SCENARIOS = [
         "meter": "Raju's mood", "meter_start": 70, "max_turns": 6, "limit_s": 120,
         "opening": [{"who": "chaiwala", "say": "अरे भैया, आ गए! ये लो आपकी cutting chai। पंद्रह रुपये हुए।"}],
         "prompt": """Raju runs a small chai stall and knows the player by face. He is cheerful, chatty and not a hard bargainer. He raised the price today because milk and sugar cost more, and he says so once: "doodh mehenga ho gaya bhaiya".
-This is meant to be an easy first win. He comes down a rupee or two for any polite reason at all: the player is a regular, it was ten rupees yesterday, they will buy two, they bring friends here, they have exact change. Two decent reasons are enough for him to say ten. He only holds at fifteen if the player gives no reason, just says no, or is rude.""",
+This is meant to be an easy first win. He comes down a rupee or two for any polite reason at all: the player is a regular, it was ten rupees yesterday, they will buy two, they bring friends here, they have exact change. Two decent reasons are enough for him to say ten. A friendly grumble that it is too much gets a rupee off, once. He only holds his price if the player just says no, keeps complaining without a reason, or is rude.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -110,7 +110,7 @@ He can give access in two minutes if he wants to. He warms up to respect, to som
         "meter": "Rohit's patience", "meter_start": 70, "max_turns": 12, "limit_s": 300,
         "opening": [{"who": "rep", "say": "Hello sir, Rohit बोल रहा हूँ guitar store से। आपने जो guitar देखा है, बत्तीस हज़ार already discounted price है sir। Order book कर दूँ?"}],
         "prompt": """Rohit is a friendly, sharp sales rep at an online music store. He works on commission and calls everyone sir or ma'am. His tricks: "already discounted", "last piece", "offer ends tonight", free picks and a strap instead of money off, "let me ask my manager".
-He gives real money off only for concrete reasons: a lower price elsewhere, paying right now, buying an amp or accessories too, a small flaw, a serious threat to walk away. He moves in steps of 500 to 1500 rupees and never quickly.""",
+A good-natured "bahut mehenga hai" gets a small cut from him, once. He gives real money off only for concrete reasons: a lower price elsewhere, paying right now, buying an amp or accessories too, a small flaw, a serious threat to walk away. He moves in steps of 500 to 1500 rupees and never quickly.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {

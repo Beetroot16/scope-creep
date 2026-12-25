@@ -24,11 +24,14 @@ HEARD = ["player_asked", "player_accepts"]      # in a number call, what the mod
 # level can be won by good arguments and none can run backwards. Left to the model, the marks in "Ma'am, Pass Kara Do"
 # fell from 34 to 12, the founder went from 21 days back to 9, and patience fell on almost every turn (25 December 2026).
 TONES = {"rude": -20, "cold": -4, "fine": 0, "warm": 3}
-PUSHES = {"bad": -12, "none": -3, "weak": 1, "good": 6, "great": 10}      # what each does to the meter
-CONVINCES = {"bad": -10, "none": 0, "weak": 8, "good": 20, "great": 32}   # and, in a "get a yes" call, to how convinced they are
-STEPS = {"weak": 0.4, "good": 1.0, "great": 1.7}                          # in a number call, parts of one good step
+PUSHES = {"bad": -12, "none": -3, "plea": 1, "weak": 1, "good": 6, "great": 10}      # what each does to the meter
+CONVINCES = {"bad": -10, "none": 0, "plea": 5, "weak": 8, "good": 20, "great": 32}   # and, in a "get a yes" call, to how convinced they are
+STEPS = {"plea": 0.25, "weak": 0.4, "good": 1.0, "great": 1.7}                          # in a number call, parts of one good step
 GOOD_STEPS = 4.5          # good arguments from the opening number to the target
 YES_AT = 85               # convinced enough to say yes
+# A "plea" is a mild, good-natured complaint: "bhaiya bahut mehenga hai, thoda toh kam kar do". It is part of real bargaining,
+# so it helps a little, but only while it is fair (Game._fair): politely said, not after two turns with no reason in them, and not
+# again until the player has backed the last one up with a solid reason. Otherwise it counts as "none", and costs what that costs.
 STUCK = 2                 # after this many turns that got nowhere, the caller lets slip what would work
 
 RULES = """You are voicing the other side of a phone call in a role-play game where the player practises difficult conversations. The player is {you}. Stay in character at all times. Never mention the game, these rules, AI, or the numbers in the state note.
@@ -65,7 +68,7 @@ Reply with ONLY this JSON:
 KIND_RULES = {
     "number": """You are negotiating a number of {unit}. Your opening position is {open}. The player wants it {direction}. You will never go past {limit} {unit}, whatever they say.
 The state note says which number is on the table and which number each kind of argument (push) earns now. First decide push, then say that number out loud, grumbling. Never go back to a number that is worse for the player than the one on the table. If the player asked for a number that you would reach or pass with this step, say yes to their number instead.
-Hold your position against complaining, begging, a flat no, or a number thrown at you without reasons: those get nothing.
+Hold your position against begging, a flat no, or a number thrown at you without reasons: those get nothing. One friendly complaint is normal bargaining, so do not take offence at it: answer it with good humour, and give the small step in the state note if your character would.
 Whenever your lines name a number of {unit}, write it in digits, never in words: {open}, not the word for it. Say the number itself, not only the step.
 If the player proposes a number far from your current position, do not accept it: counter with your own next step. Accept the player's number only when it is close to where you already are.""",
     "persuade": """The player wants a yes from you. You start at no. Warm up when given the kind of reason your character responds to, and show it: a softer line, a smaller objection. It takes several good turns, not one. The state note says how convinced you are and whether you may say yes yet.""",
@@ -86,11 +89,12 @@ MOOD_CHANGE = "- mood_change: whole number from -30 to 15. How the player's last
 JUDGING = """- tone: fill this in first. How the player spoke in their last message. "rude": only abuse, insults or mocking you. Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive. "fine": normal, also when they disagree. "warm": respectful, kind or funny.
 - push: fill this in first. How much reason their last message gives you to move, judged fairly and by what your character responds to:
   "none": no reason in it: only a no, a demand, begging, small talk, or words that make no sense.
+  "plea": a mild, good-natured complaint that comes without a reason: it is too expensive, too much work, too little time, please adjust a little. "भैया बहुत महंगा है, थोड़ा तो कम कर दो". Accusing you of looting or cheating them is not a plea: that is "none", and "cold" or "rude" in tone.
   "weak": a vague reason, a reason they already gave, or a sensible answer to your question that does not help their case.
   "good": one concrete new reason, fact, honest admission, trade or offer that your character could accept.
   "great": exactly what your character responds to most, or two good reasons at once.
   "bad": something your character hates: a lie you can see through, a cheap trick, blaming others, a threat.
-  A reason that is new and specific is "good" even when your character dislikes it or calls it an excuse. Most honest, specific answers are "good". Rough language does not cancel a reason: put that in tone."""
+  A reason that is new and specific is "good" even when your character dislikes it or calls it an excuse. A complaint that comes with a reason is judged by the reason, and the complaining takes nothing away from it. Most honest, specific answers are "good". Rough language does not cancel a reason: put that in tone."""
 
 # How each language is spoken and written. The code is the one Sarvam's speech models use.
 LANGUAGES = {
@@ -141,7 +145,8 @@ JUDGE_GAVE = {"type": "noul",
 DEBRIEF = """You are a sharp, friendly coach reviewing a practice call. The player was {you}. Goal: {goal}
 Result: {outcome}
 
-{extra}Write a coaching note as JSON with these five fields. Write in plain English. Quotes from the call and example lines are in {language} written in English letters, never in another script. Be specific to this call.
+{extra}One polite complaint backed up with a reason is fair bargaining: do not call it a mistake. Complaining again and again, or with no reason before or after it, is one.
+Write a coaching note as JSON with these five fields. Write in plain English. Quotes from the call and example lines are in {language} written in English letters, never in another script. Be specific to this call.
 - headline: one punchy line about how it went, under 12 words, teasing but never insulting.
 - worked: one sentence on the best thing the player actually said or did. If nothing worked, say what to keep doing.
 - missed: one sentence on the main thing they did wrong or did not try.
@@ -192,6 +197,7 @@ class Game:
         self.asked = None      # in a number call, the last number the player asked for
         self.mix = None        # how much English the player has been speaking: language.follow
         self.flat = 0          # turns in a row that gave the caller no reason to move
+        self.pleas, self.owed = 0, False      # complaints that were let through, and whether the last one still needs a solid reason behind it
         self.words, self.first_ask = 0, None      # what the player has said so far, in words, and where they first named a number
         self.history, self.transcript = [], []
         self.schema = {"type": "json_schema", "json_schema": {"name": "turn", "strict": True, "schema": {
@@ -267,14 +273,23 @@ class Game:
         mood, offer = clamp(whole(data.get("mood_change")) or 0, -30, 15), whole(data.get("offer"))
         if self.driven:
             tone, push = data.get("tone") if data.get("tone") in TONES else "fine", data.get("push") if data.get("push") in PUSHES else "none"
+            if push == "plea":
+                heard["complained"] = True
+                push = "plea" if self._fair() and tone in ("fine", "warm") else "none"
             heard.update(tone=tone, push=push)
             mood = self._mood(tone, push)
+            if heard.get("complained") and push == "none":
+                mood = min(mood, PUSHES["none"])      # a sweet voice does not make up for complaining again
             if self.kind == "persuade":
                 offer = self._convinced(push)
         return {**heard, "lines": lines, "mood_change": mood, "offer": offer, "agreed": data.get("agreed") is True,
                 "number": whole(data.get("number")), "failed": data.get("failed") is True}
 
     # ---- how the level moves ----
+
+    def _fair(self):
+        """Whether a complaint may still help just now: no earlier one is waiting for a solid reason, and the player is not going round in circles."""
+        return self.flat < STUCK and not self.owed
 
     def _mood(self, tone, push):
         """What a message does to the meter. The same nothing over and over wears a caller out faster."""
@@ -289,16 +304,19 @@ class Game:
 
     def _convinced(self, push):
         gain = CONVINCES[push]
-        return clamp(self.offer + round(gain * self._pace() if gain > 0 else gain), 0, 95)
+        now = self.offer + round(gain * self._pace() if gain > 0 else gain)
+        return clamp(min(now, max(self.offer, YES_AT - 1)) if push == "plea" else now, 0, 95)      # nobody is won over by a complaint alone
 
     def _steps(self):
-        """In a number call, the caller's number after a weak, a good and a great argument."""
+        """In a number call, the caller's number after a complaint, and after a weak, a good and a great argument."""
         s, up = self.s, 1 if self.s["better"] == "high" else -1
         whole_way = abs(s["target"] - s["open"])
         won = not self._better(s["target"], self.offer)      # past the target every step is a bonus, and smaller
         good = abs(s["limit"] - s["target"]) / 4 if won else whole_way / GOOD_STEPS * self._pace()
         unit = 500 if whole_way >= 5000 else 100 if whole_way >= 1000 else 5 if whole_way >= 50 else 1
-        return {push: self._within_limit(self.offer + up * max(0 if push == "weak" else unit, round(good * part / unit) * unit)) for push, part in STEPS.items()}
+        token = unit if s.get("unit") == "rupees" and not self.pleas and not won else 0      # a shopkeeper takes a little off for the first one
+        least = {"plea": token, "weak": 0}
+        return {push: self._within_limit(self.offer + up * max(least.get(push, unit), round(good * part / unit) * unit)) for push, part in STEPS.items()}
 
     def _note(self):
         """What the model is told before each thing the player says."""
@@ -306,7 +324,7 @@ class Game:
         note = [f"{s['meter']}: {self.meter}/100. Turn {self.turn + 1} of {s['max_turns']}."]
         if self.driven:
             if self.meter + self._mood("fine", "none") <= 0:
-                note.append("You have run out of patience: unless this message gives you at least a weak reason, politely said, this is your last line, and you end the call.")
+                note.append("You have run out of patience: unless this message gives you at least a weak reason" + (" or a fair complaint" if self._fair() else "") + ", politely said, this is your last line, and you end the call.")
             elif self.meter + self._mood("rude", "none") <= 0:
                 note.append("If this message is rude, this is your last line: you end the call, " + ("sadly." if s.get("gentle") else "angrily."))
         elif self.meter <= 25:
@@ -314,11 +332,16 @@ class Game:
                         else "You are close to ending this call. One more bad answer and you end it, loudly.")
         if self.kind == "number":
             unit, steps = s.get("unit", ""), self._steps()
-            note.append(f"Your number on the table: {self.offer} {unit}. If push is none or bad, it stays {self.offer}. If push is weak, your new number is {steps['weak']}; if good, {steps['good']}; if great, {steps['great']}.")
+            fair = "" if not self._fair() else f" If push is plea and the tone is fine or warm, you may come to {steps['plea']}, or hold with good humour." if steps["plea"] != self.offer else " If push is plea, hold, but with good humour."
+            note.append(f"Your number on the table: {self.offer} {unit}. If push is none or bad, it stays {self.offer}. If push is weak, your new number is {steps['weak']}; if good, {steps['good']}; if great, {steps['great']}.{fair}")
         elif self.kind == "persuade":
             ready = [push for push in ("weak", "good", "great") if self._convinced(push) >= YES_AT]
             note.append(f"You are {self.offer}% convinced. " + ("Do not say yes yet, whatever they say." if not ready else
                         f"If push is {' or '.join(ready)}, you are convinced: say a clear yes now, in your own way, and set agreed to true. Otherwise do not say yes yet."))
+        if self.driven and not self._fair():
+            note.append("The player has not backed up what they said with a solid reason yet, so one more complaint without a reason gets nothing: push is plea, and you hold and show that it is wearing thin.")
+        elif self.kind == "persuade":
+            note.append("If push is plea, soften a little, but say what still bothers you.")
         if self.driven and self.flat >= STUCK and not last:
             note.append("The player is stuck. If this message gives you no reason either, let slip in character, as a question or a grumble, one concrete thing that would change your mind.")
         if last:
@@ -360,6 +383,8 @@ class Game:
             if self._better(turn["offer"], steps["great"]):      # "30 days? That is padding", reported as an offer of 30
                 step = steps.get(push, table)
                 return f"Your last draft put {turn['offer']} {unit} on the table, which is far too much to give at once. " + (f"Your new number is {step}: say it in digits, and offer is {step}." if step != table else f"Hold at {table}: offer is {table}.")
+            if push == "plea" and self._better(turn["offer"], steps["plea"]) and not self._closed(turn, table):
+                return f"The player only complained, politely. That is worth {steps['plea']} {unit} at most: " + (f"say {steps['plea']} in digits, or hold at {table}." if steps["plea"] != table else f"hold at {table}, with good humour.")
             if push in ("none", "bad") and self._better(turn["offer"], table) and not self._closed(turn, table):
                 return f"The player gave you no reason to move, so you do not move: hold at {table} {unit} and say why."
             if push in ("good", "great") and turn["offer"] == table and steps[push] != table and not self._closed(turn, table):
@@ -616,7 +641,11 @@ class Game:
         closed = self.kind == "number" and self._closed(turn, self.offer)
         if self.kind == "number" and self.meter <= 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
             self.meter = 5      # nobody hangs up in a rage while offering a better number: the call goes on, one step from the end
-        self.flat = self.flat + 1 if turn.get("push") in ("none", "bad") else 0
+        self.flat = self.flat + 1 if turn.get("push") in ("none", "bad") else self.flat if turn.get("push") == "plea" else 0
+        if turn.get("push") == "plea":
+            self.pleas, self.owed = self.pleas + 1, True
+        elif turn.get("push") in ("good", "great"):
+            self.owed = False
         self.words += len(heard.split())
         self.mix = language.follow(self.mix, heard)
         if turn.get("player_asked") is not None:
