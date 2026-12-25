@@ -70,6 +70,8 @@ MAX_LIVE = int(os.environ.get("MAX_LIVE_CALLS", 3))      # calls at the same tim
 MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # per run, so a shared link cannot use up the credits
 MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may make up, per run
 KEEP_MADE = 200                                           # made-up calls remembered at once
+MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, per run
+SAID_S = 30                                               # the longest one, in seconds
 VOICE_MODEL = "bulbul:v4-flash"
 MIC_RATE, VOICE_RATE = 16000, 24000
 FRAME_MS = 30
@@ -286,6 +288,7 @@ class Server:
         self.client, self.code, self.team = client, code, team
         self.live, self.calls = threading.Semaphore(MAX_LIVE), 0
         self.custom, self.made, self.making = {}, 0, threading.Lock()      # calls players made up, by id
+        self.said = 0
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -293,7 +296,7 @@ class Server:
     def page(self, connection, request):
         """Answer ordinary web requests. Returning None lets the WebSocket call through."""
         path, origin = request.path.split("?")[0], request.headers.get("Origin")
-        if path == "/call":
+        if path in ("/call", "/say"):
             if self.allowed(origin):
                 return None
             body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
@@ -358,7 +361,42 @@ class Server:
         except ConnectionClosed:
             pass
 
+    def write_down(self, ws):
+        """A player says their situation instead of typing it: microphone frames, then the text `done`. Answers with the words."""
+        def answer(**message):
+            try:
+                ws.send(json.dumps(message, ensure_ascii=False))
+            except ConnectionClosed:
+                pass
+
+        pcm = bytearray()
+        try:
+            while len(pcm) < MIC_RATE * 2 * SAID_S:
+                message = ws.recv(timeout=10)
+                if isinstance(message, str):
+                    break
+                pcm += message
+        except ConnectionClosed:
+            return
+        except TimeoutError:
+            pass
+        if len(pcm) < MIC_RATE:      # under half a second
+            return answer(error="That was too short. Hold on a little longer and say it again.")
+        with self.making:
+            if self.said >= MAX_SAID:
+                return answer(error="No more listening today. Type it instead.")
+            self.said += 1
+        try:
+            words = self.client.speech_to_text.transcribe(
+                file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix").transcript.strip()
+        except Exception as error:
+            print(f"Could not write down what was said: {str(error)[-200:]}", flush=True)
+            return answer(error="Could not hear that. Say it again, or type it.")
+        answer(text=words[:custom.TEXT_LIMIT]) if words else answer(error="Heard nothing. Say it again, a little louder.")
+
     def handle(self, ws):
+        if ws.request.path.split("?")[0] == "/say":
+            return self.write_down(ws)
         try:
             hello = json.loads(ws.recv(timeout=10))
             scenario = scenarios.BY_ID.get(hello["scenario"]) or self.custom[hello["scenario"]]      # a call from the list, or one a player made up

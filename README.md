@@ -68,7 +68,7 @@ The model plays the character and reports what happened in each turn. The game s
 ## Added on 25 December 2026
 
 - **Warm-up call.** Raju the chaiwala charges Rs 15 for a Rs 10 chai. It is the first thing a new player sees and is meant to be won.
-- **Make your own call.** Describe a situation, pick a food for the caller, and Sarvam 105B writes the call.
+- **Make your own call.** Type a situation or press "Say it" and say it out loud (Saaras writes it down), pick a food for the caller, and Sarvam 105B writes the call.
 - **The moment it turned.** The result screen shows the line that moved the meter most, and what to say instead.
 - **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
 - **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
@@ -133,6 +133,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
 | `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) per run |
+| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}` |
 | `GET /health` | `ok` |
 | `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 

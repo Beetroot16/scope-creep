@@ -31,6 +31,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] Nobody has played the Office pack through the public link, so memory between levels is only checked by one scripted opening line.
 - [ ] **Everything added on the afternoon of 25 December 2026 has only been checked with a fake server in headless Chrome:** the food characters, the warm-up call (Raju), the turning-point card, the challenge link, the call of the day and the skill bars. Play each once.
 - [ ] "Make your own call" was tried twice against the real model before its instructions were last reworded. Make three or four calls and read what comes back: the first try once put the player's line in the caller's mouth.
+- [ ] The "Say it" button on "Make your own call" has not been pressed by a person: the server route was tested with a recorded sentence, the browser's microphone part was not.
 - [ ] Safari and mobile browsers.
 - [ ] More than one call at the same time.
 

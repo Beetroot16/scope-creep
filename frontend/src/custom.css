@@ -24,3 +24,18 @@
   .own-foods { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 4px 0 6px; }
 }
 @media (hover: hover) { .own-foods button:hover { opacity: 1; } .own-go:not(:disabled):hover { scale: 1.02; } }
+
+/* Say it instead of typing it: a microphone button on the corner of the text box. */
+.own-say { position: relative; margin-top: 14px; }
+.own-say textarea { margin-top: 0; padding-bottom: 54px; min-height: 124px; }
+.own-mic { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px 0 12px; border-radius: 20px; background: var(--ink); color: var(--cream); font-size: 15px; font-weight: 750; transition: scale .25s var(--spring), background .2s; }
+.own-mic:active { scale: .94; }
+.own-mic[aria-pressed=true] { background: var(--rani); color: #fff; animation: own-ring 1.4s infinite; }
+.own-mic:disabled { opacity: .6; }
+.own-say[data-ear=on] textarea { outline: 3px solid var(--rani); outline-offset: 2px; }
+.own-bars { display: flex; align-items: center; gap: 3px; height: 20px; --loud: 0; }
+.own-bars i { display: block; width: 4px; border-radius: 2px; background: currentColor; height: calc(5px + 15px * var(--loud)); transition: height .08s; }
+.own-bars i:nth-child(2) { height: calc(8px + 12px * var(--loud)); } .own-bars i:nth-child(3) { height: calc(4px + 10px * var(--loud)); }
+@keyframes own-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rani) 60%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
+@media (prefers-reduced-motion: reduce) { .own-mic[aria-pressed=true] { animation: none; } }
+@media (hover: hover) { .own-mic:not(:disabled):hover { scale: 1.05; } }
