@@ -8,8 +8,12 @@ const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard:
 /**
  * One voice call with the game server.
  *
- * The server sends a "lines" message, then one WAV per line. We play them in order,
- * tell the server when we are done ("played"), and only then send microphone audio again.
+ * The server sends a "lines" message, then one audio file per line. We play them in order,
+ * tell the server when we are done ("played", and how many ms the player had waited for the reply),
+ * and only then send microphone audio again.
+ *
+ * Phones pause a page's sound for a message or a switched app, and the microphone can stop without a word. Either one
+ * used to leave the call hanging, so playing has a time limit and a microphone that goes quiet is opened again.
  *
  * How loud the caller and the player are changes every frame, so it does not go through React:
  * attach `stage` to an element and it gets --v (the caller's voice) and --l (the player's), both 0 to 1.
@@ -30,6 +34,8 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     c.live = false;
     clearInterval(c.ticker);
     cancelAnimationFrame(c.frame);
+    clearInterval(c.watch);
+    document.removeEventListener("visibilitychange", c.wake);
     c.socket?.close();
     c.stream?.getTracks().forEach(track => track.stop());
     c.context?.close();
@@ -41,7 +47,8 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     stop();
     const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
                 turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
-                kind: scenario.kind, leaving: false, source: null };      // leaving: the player cut a scam call and is waiting for the result
+                kind: scenario.kind, leaving: false, source: null,
+                spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
     setView({ ...QUIET, phase: "connecting", status: "Connecting", speaker: scenario.cast[0].name, who: scenario.cast[0].id,
@@ -94,13 +101,40 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         source.buffer = await c.context.decodeAudioData(bytes);
         source.connect(voice);
         c.source = source;
-        await new Promise(done => { source.onended = done; source.start(); });
+        if (c.context.state !== "running") await Promise.race([c.context.resume(), new Promise(done => setTimeout(done, 1500))]);
+        if (c.spokeAt) { c.waited = Math.round(performance.now() - c.spokeAt); c.spokeAt = 0; }
+        await new Promise(done => { source.onended = done; source.start(); setTimeout(done, source.buffer.duration * 1000 + 1500); });
         c.source = null;
       } catch (error) { console.error(error); }
     };
 
     const mic = new AudioWorkletNode(c.context, "mic");
-    c.context.createMediaStreamSource(c.stream).connect(mic);
+    c.input = c.context.createMediaStreamSource(c.stream);
+    c.input.connect(mic);
+    c.wake = () => { if (!document.hidden) c.context.resume().catch(() => {}); };
+    document.addEventListener("visibilitychange", c.wake);
+    // The player's turn, and the microphone is gone. A dead one goes on sending perfect silence, so ask it, and do not only
+    // wait for the sound to stop.
+    c.watch = setInterval(async () => {
+      const track = c.stream.getAudioTracks()[0], now = performance.now();
+      if (!track?.muted) c.mutedAt = now;
+      const gone = track?.readyState !== "live" || now - c.mutedAt > 2500 || now - c.frameAt > 2500;
+      if (!c.live || c.speaking || c.reopening || document.hidden || !gone || now < c.retryAt) return;
+      c.retryAt = now + 5000;
+      c.reopening = true;
+      try {
+        c.context.resume().catch(() => {});
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        if (!c.live) return stream.getTracks().forEach(track => track.stop());
+        c.input.disconnect();
+        c.stream.getTracks().forEach(track => track.stop());
+        c.stream = stream;
+        c.input = c.context.createMediaStreamSource(stream);
+        c.input.connect(mic);
+      } catch (error) { console.error(error); }
+      c.frameAt = performance.now();
+      c.reopening = false;
+    }, 1000);
     const socket = c.socket = openCallSocket();
     let why = "The call dropped. Pick up again.";
     socket.onopen = async () => {
@@ -113,8 +147,10 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         c.chain = c.chain.then(() => playLine(line, data)).then(() => {
           if (last && c.live && !c.finished && !c.leaving) {
             c.speaking = false;
+            c.frameAt = performance.now();
             patch({ phase: "listening", status: "Your turn. Speak." });
-            socket.send("played");
+            if (socket.readyState === 1) socket.send(c.waited === null ? "played" : "played " + c.waited);
+            c.waited = null;
           }
         });
         return;
@@ -143,11 +179,13 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     };
     socket.onclose = () => c.chain.then(() => drop(why));
     mic.port.onmessage = ({ data }) => {
+      c.frameAt = performance.now();
       if (c.speaking || !c.live || socket.readyState !== 1) return;
       socket.send(data);
       let peak = 0;
       for (const sample of new Int16Array(data)) peak = Math.max(peak, Math.abs(sample));
       c.loud = Math.min(1, peak / 12000);
+      if (peak > 2500) c.spokeAt = performance.now();
     };
   }, [stop]);
 

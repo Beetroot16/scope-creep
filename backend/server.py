@@ -48,6 +48,7 @@ from pathlib import Path
 
 import numpy as np
 import sherpa_onnx
+import soundfile
 from dotenv import load_dotenv
 from sarvamai import SarvamAI
 from websockets.datastructures import Headers
@@ -107,6 +108,13 @@ def wav_bytes(pcm, rate):
     return buffer.getvalue()
 
 
+def for_page(pcm):
+    """A line for the browser, as MP3: about a tenth of the size, so it does not wait on a slow connection."""
+    buffer = io.BytesIO()
+    soundfile.write(buffer, np.frombuffer(pcm, np.int16), VOICE_RATE, format="MP3")
+    return buffer.getvalue()
+
+
 def speech_detector():
     """Return a function giving 1 for frames with speech and 0 for noise."""
     config = sherpa_onnx.VadModelConfig()
@@ -149,7 +157,7 @@ class Recording:
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
-                 **{k: turn[k] for k in ("player_asked", "player_accepts", "judge", "took", "moved", "reported") if k in turn}}
+                 **{k: turn[k] for k in ("tone", "push", "player_asked", "player_accepts", "judge", "took", "moved", "reported") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
@@ -160,6 +168,11 @@ class Recording:
         self.data["turns"].append(entry)
         self.data["usage"] = game.usage.saved()
         self.write()
+
+    def felt(self, seconds):
+        """How long the player waited, by their own clock: from their last word to the first sound of the reply."""
+        if SAVE and seconds is not None and self.data["turns"]:
+            self.data["turns"][-1]["felt_delay_s"] = seconds      # written with the next turn, or at the end
 
     def finish(self, game, ended, seconds):
         """Also reached when the player hangs up, so unfinished calls keep their length and cost."""
@@ -193,11 +206,12 @@ class Recording:
 
 class WebMic:
     """Audio frames arriving from the browser. The text `hangup` means the player cut the call and waits for the
-    result; any other text means "I finished playing"."""
+    result; any other text means "I finished playing", and may say how many milliseconds the player had waited for it."""
 
     def __init__(self, ws):
         self.ws, self.frames, self.played = ws, queue.Queue(), threading.Event()
         self.closed = self.left = False
+        self.waited = None
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
@@ -208,6 +222,8 @@ class WebMic:
                     self.frames.put(None)
                     self.played.set()
                 elif isinstance(message, str):
+                    ms = message.removeprefix("played ")
+                    self.waited = round(int(ms) / 1000, 2) if ms.isdecimal() and len(ms) < 7 else None
                     self.played.set()
                 elif len(message) == FRAME_BYTES and self.frames.qsize() < 2000:
                     self.frames.put(message)
@@ -241,7 +257,7 @@ class Call:
     def transcribe(self, pcm):
         language = {} if self.language == "hi-IN" else {"language_code": self.language}      # Hinglish is heard as before
         return self.client.speech_to_text.transcribe(
-            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", **language
+            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", request_options={"timeout_in_seconds": 8, "max_retries": 0}, **language
         ).transcript.strip()
 
     def feeling(self, turn):
@@ -261,7 +277,7 @@ class Call:
 
     def _speak(self, text, speaker, model):
         audio = b"".join(self.client.text_to_speech.convert_stream(
-            text=text, speaker=speaker, model=model,
+            text=text, speaker=speaker, model=model, request_options={"timeout_in_seconds": 8, "max_retries": 0},
             language_code=self.language if re.search(r"[^\x00-\x7f]", text) else "en-IN",      # a line all in English letters is English
             output_audio_codec="linear16", speech_sample_rate=VOICE_RATE,
         ))
@@ -293,16 +309,25 @@ class Call:
         """Voice every line of a turn at the same time."""
         return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line, turn)), turn["lines"]))
 
-    def play(self, turn, audio):
-        """Send lines to the browser and wait until it has played them."""
+    def play(self, turn, audio, save):
+        """Send lines to the browser, save the turn, and wait until the page has played them. Saving comes after sending:
+        it writes the whole recording again, which takes longer the longer the call has been."""
+        try:
+            self._send_lines(turn, audio)
+        finally:
+            save()
+        self.mic.played.wait(sum(len(part) for part in audio) / 2 / VOICE_RATE + 6)
+        self.recording.felt(self.mic.waited)
+        self.mic.drop_backlog()
+
+    def _send_lines(self, turn, audio):
         cast = self.game.cast
         self.mic.played.clear()
+        self.mic.waited = None
         self.send(t="lines", game=self.game.state(),
                   lines=[{"who": l["who"], "name": cast[l["who"]]["name"], "text": l["say"]} for l in turn["lines"]])
         for part in audio:
-            self.ws.send(wav_bytes(part, VOICE_RATE))
-        self.mic.played.wait(sum(len(part) for part in audio) / 2 / VOICE_RATE + 6)
-        self.mic.drop_backlog()
+            self.ws.send(for_page(part))
 
     def on_reply(self, pcm, reply, stopped_at):
         if self.mic.left:      # they cut the call while this was being prepared: it was never heard, so it does not count
@@ -317,8 +342,7 @@ class Call:
         m = reply.marks
         stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
                   "voice": round(m["voiced"] - m["thought"], 2)}
-        self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages)
-        self.play(turn, audio)
+        self.play(turn, audio, lambda: self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages))
         words = f"{reply.heard!r} -> {turn['lines'][0]['say']!r} " if SAVE else ""
         print(f"    {words}["
               f"{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
@@ -336,8 +360,7 @@ class Call:
             audio = self.say(opening)
             game.usage.keep(opening, 0)
             self.send(t="start", game=game.state())
-            self.recording.add(game, opening, audio)
-            self.play(opening, audio)
+            self.play(opening, audio, lambda: self.recording.add(game, opening, audio))
             began = time.monotonic()
             timer.start()
             self.send(t="listening")

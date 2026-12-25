@@ -5,6 +5,8 @@ prepared in the background, and it is dropped if the speaker carries on.
 """
 import json
 import os
+import queue
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +19,15 @@ PREPARE_MS = 300     # start preparing a reply after this much silence
 BYTES_PER_S = 32000  # 16 kHz, 16 bit
 RESUME_FRAMES = 4    # this much new speech in a row cancels a prepared reply
 COMMIT_MS = 850      # treat the turn as finished after this much
+TRAILING_MS = 1500   # or after this much, when they stopped in the middle of a sentence
+TRAILING = set("and but so because or if the a to with that then और लेकिन मगर पर क्योंकि कि अगर या मतलब तो".split())
+RETRY_S = 6          # a failed request is tried again only this long after the first try
+
+
+def trailing(text):
+    """Whether what was heard so far stops in the middle of a sentence: "I need thirty days because"."""
+    words = re.findall(r"[\w\u0900-\u097f']+", (text or "").lower())
+    return bool(words) and not re.search(r"[?!\u0964]\s*$", text) and words[-1] in TRAILING
 
 
 class LiveTranscriber:
@@ -25,6 +36,7 @@ class LiveTranscriber:
     def __init__(self, fallback, on_audio=None, language="hi-IN"):
         """on_audio(seconds, live) is told how much speech was sent, for the cost. language: the call's, as Sarvam writes it."""
         self.fallback, self.ws, self.on_audio, self.streamed = fallback, None, on_audio, 0
+        self.fed = 0       # bytes sent on this connection: the service counts its times from the start of it
         self.url = URL.format(language=language)
 
     def _count(self):
@@ -36,7 +48,8 @@ class LiveTranscriber:
     def _connect(self):
         self.close()
         self.ws = ws_client.connect(
-            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=4)
+            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=3)
+        self.fed = 0
 
     def begin(self, frames):
         self.sent = list(frames)
@@ -53,9 +66,11 @@ class LiveTranscriber:
 
     def _start(self):
         self.ws.send(json.dumps({"event": "speech_start"}))
+        self.start_s = self.fed / BYTES_PER_S
         for frame in self.sent:
             self.ws.send(frame)
             self.streamed += len(frame)
+            self.fed += len(frame)
 
     def feed(self, frame):
         self.sent.append(frame)
@@ -63,12 +78,20 @@ class LiveTranscriber:
             try:
                 self.ws.send(frame)
                 self.streamed += len(frame)
+                self.fed += len(frame)
             except Exception:
                 self.close()
 
     def finish(self):
-        """Return a function that waits for the text of everything fed so far."""
+        """Return a function that waits for the text of everything fed so far.
+
+        Speech longer than about 18 seconds comes back in pieces, the first while the player is still talking. Taking
+        the first piece for the whole answer cut the answer short, and left the rest to be read as the next turn, so
+        from then on the caller answered what had been said one turn before (25 December 2026). Each piece says where
+        it ends: the last one ends where the audio does, and one that ends before this speech began is a leftover.
+        """
         audio, ws = b"".join(self.sent), self.ws
+        start_s, end_s = getattr(self, "start_s", 0), self.fed / BYTES_PER_S
         self._count()
         if ws:
             try:
@@ -80,11 +103,16 @@ class LiveTranscriber:
         def text():
             if ws:
                 try:
-                    deadline = time.monotonic() + 2.5
+                    deadline, pieces = time.monotonic() + 2.5, []
                     while (left := deadline - time.monotonic()) > 0:
                         message = json.loads(ws.recv(timeout=left))
                         if message.get("event") == "transcript.final":
-                            return message.get("text", "").strip()
+                            ends = message.get("speech_end_s")
+                            if ends is not None and ends <= start_s + 0.02:
+                                continue
+                            pieces.append(message.get("text", "").strip())
+                            if ends is None or ends >= end_s - 0.02:
+                                return " ".join(p for p in pieces if p)
                         if message.get("event") == "error":
                             break
                 except Exception:
@@ -105,12 +133,16 @@ class LiveTranscriber:
 
 
 def twice(job):
-    """Run job, and once more if the connection blips."""
-    try:
-        return job()
-    except Exception:
-        time.sleep(0.3)
-        return job()
+    """Run job, and up to twice more if the connection blips, unless the first tries already took long."""
+    until = time.monotonic() + RETRY_S
+    for wait in (0.3, 0.8):
+        try:
+            return job()
+        except Exception:
+            if time.monotonic() > until:
+                raise
+            time.sleep(wait)
+    return job()
 
 
 class Reply:
@@ -153,9 +185,17 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
     while True:
         frames, voiced, quiet, started, resumed, full = [], 0, 0, False, 0, False
         pieces, reply, stopped_at = [], None, 0.0
-        waiting = time.monotonic()
+        waiting = fresh = time.monotonic()
         while True:
-            frame = mic.frames.get()
+            try:
+                frame = mic.frames.get(timeout=1)
+            except queue.Empty:                # the microphone or the network stopped: do not wait for it for ever
+                if reply and reply.ready.is_set():
+                    break
+                if time.monotonic() - fresh > idle_s:
+                    return
+                continue
+            fresh = time.monotonic()
             if frame is None:
                 if reply is None or not reply.job:
                     return
@@ -210,7 +250,7 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
                     get_text, earlier = transcriber.finish(), " ".join(p for p in pieces if p)
                     reply = Reply(lambda: f"{earlier} {get_text()}".strip(), think, say)
                     pieces = []
-            elif quiet * frame_ms >= COMMIT_MS and reply.ready.is_set():
+            elif reply.ready.is_set() and quiet * frame_ms >= (TRAILING_MS if trailing(reply.heard) and not full else COMMIT_MS):
                 break
         if reply.error:
             print(f"  That turn failed, try again: {str(reply.error)[-200:]}", flush=True)
@@ -218,5 +258,8 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
             if on_error:
                 on_error()
             continue
-        if reply.heard and not on_reply(b"".join(frames), reply, stopped_at):
+        if not reply.heard:                    # they spoke and no words came back: say so, or they wait for an answer that is not coming
+            if on_error and voiced * frame_ms >= 2 * min_speech_ms:
+                on_error()
+        elif not on_reply(b"".join(frames), reply, stopped_at):
             return

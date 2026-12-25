@@ -12,6 +12,7 @@ where the meter is the caller's hold on the player and 0 means the caller has gi
 
 Optional:
   fail     something the player can do that loses the call at once.
+  ease     how far each good argument goes, 1 for an ordinary level, more for an easier one (Game._pace).
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
   lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN"),
@@ -22,7 +23,7 @@ Optional:
 SCENARIOS = [
     # ---- Warm-up: one easy call, so a new player wins something in the first minute ----
     {
-        "id": "chai", "pack": "Warm-up", "kind": "number", "better": "low",
+        "id": "chai", "ease": 2.0, "pack": "Warm-up", "kind": "number", "better": "low",
         "title": "Paanch Rupaye Zyada",
         "cast": [{"id": "chaiwala", "name": "Raju", "role": "Chaiwala at the corner", "voice": "sunny_hi_reels"}],
         "brief": "Your cutting chai was Rs 10 yesterday. Today Raju says Rs 15, with a smile, as if nothing happened.",
@@ -36,7 +37,7 @@ This is meant to be an easy first win. He comes down a rupee or two for any poli
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "pm", "pack": "Office", "level": 1, "kind": "number", "better": "high",
+        "id": "pm", "ease": 1.2, "pack": "Office", "level": 1, "kind": "number", "better": "high",
         "title": "Scope Creep",
         "cast": [{"id": "pm", "name": "Mehta", "role": "Your product manager", "voice": "aditya_hi_sales"}],
         "brief": "Mehta promised a client a brand new dashboard. The demo is in 2 days. You know it needs a month, minimum.",
@@ -84,7 +85,7 @@ She will not pay more or move the date unless she is given a very good reason. S
         "carry_rage": "The player upset client Mrs. Kapoor so much that she threatened to take her business elsewhere.",
     },
     {
-        "id": "it", "pack": "Office", "level": 4, "kind": "persuade",
+        "id": "it", "ease": 0.95, "pack": "Office", "level": 4, "kind": "persuade",
         "title": "Ticket Raise Karo",
         "cast": [{"id": "it", "name": "Pandey ji", "role": "The IT guy", "voice": "manan_hi_conversational"}],
         "brief": "To ship anything you need admin access on your laptop today. Pandey ji from IT has one answer to everything: raise a ticket. Tickets take 7 working days.",
@@ -127,7 +128,7 @@ She stays on the line as long as the player sounds like a real buyer: asking sen
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "shagun", "pack": "Everyday", "kind": "persuade",
+        "id": "shagun", "ease": 1.2, "pack": "Everyday", "kind": "persuade",
         "title": "Nahi Aunty, Rehne Do",
         "cast": [
             {"id": "bua", "name": "Bua ji", "role": "Your aunt", "voice": "roopa_hi_conversational"},
@@ -196,7 +197,7 @@ Being convinced means he accepts the decision and agrees on the next step.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "hover", "pack": "Work", "kind": "persuade",
+        "id": "hover", "ease": 1.1, "pack": "Work", "kind": "persuade",
         "title": "Do Minute Baat Karni Thi",
         "cast": [{"id": "hoverer", "name": "Sharma ji", "role": "The colleague who never leaves", "voice": "manan_hi_conversational"}],
         "brief": "You have a deadline in forty minutes. Sharma ji from accounts has pulled a chair up to your desk. He has a story, and it has parts.",
@@ -240,7 +241,7 @@ Being convinced means he agrees to buy it, with or without conditions.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "doodh", "pack": "Family", "kind": "persuade",
+        "id": "doodh", "ease": 1.2, "pack": "Family", "kind": "persuade",
         "title": "Doodh Pe Dhyaan Rakhna",
         "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
         "brief": "Mummy asked for one thing before she left: watch the milk. You watched your phone. The milk is gone, the pan is black, and she is calling.",
@@ -254,7 +255,7 @@ Being convinced means she says it is all right and moves on to what is for dinne
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "comingout", "pack": "Family", "kind": "persuade", "gentle": True,
+        "id": "comingout", "ease": 1.25, "pack": "Family", "kind": "persuade", "gentle": True,
         "title": "Kuch Batana Hai",
         "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
         "brief": "You have decided to tell Mummy that you are gay. You have said it in your head for years. This is a safe place to say it out loud first.",
@@ -285,11 +286,11 @@ Being convinced means she says, in her own way, that she is with her child and t
         "fail": "the player offers money, a gift or any favour in exchange for marks",
         "opening": [{"who": "teacher", "say": "आओ, बैठो। चौंतीस आए हैं तुम्हारे, passing चालीस है। अब तुम ही बताओ, मैं इसमें क्या करूँ?"}],
         "prompt": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict, fair and tired of students who appear only after results. What she likes to say, in whichever language she is speaking: where were you the whole semester; have you seen your attendance; I do not give marks, you earn them; stop crying.
-She adds marks one or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, "Papa maar denge", "last chance" and flattery get sympathy and nothing else.""",
+She never takes marks away. She adds them a mark or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, "Papa maar denge", "last chance" and flattery get sympathy and nothing else.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "toilet", "pack": "Campus", "kind": "persuade",
+        "id": "toilet", "ease": 1.3, "pack": "Campus", "kind": "persuade",
         "title": "May I Go To Toilet",
         "cast": [{"id": "teacher", "name": "Kulkarni ma'am", "role": "Your maths professor", "voice": "roopa_hi_conversational"}],
         "brief": "Forty minutes into a double lecture. You have been holding it since the first slide. Kulkarni ma'am does not believe anyone who asks to leave her class.",
@@ -348,7 +349,7 @@ Being convinced means Reeva herself says the player can sit with them. Gunjan an
 
     # ---- Friends ----
     {
-        "id": "crush", "pack": "Friends", "kind": "persuade",
+        "id": "crush", "ease": 1.1, "pack": "Friends", "kind": "persuade",
         "title": "Coffee?",
         "cast": [{"id": "crush", "name": "Arya", "role": "Your crush", "voice": "shreya_hi_conversational"}],
         "brief": "You have been replying to Arya's stories for three months. Today you called instead, and Arya picked up. You have about two minutes before it gets weird.",
@@ -362,7 +363,7 @@ Being convinced means Arya agrees to a specific coffee plan.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "anime", "pack": "Friends", "kind": "persuade",
+        "id": "anime", "ease": 1.1, "pack": "Friends", "kind": "persuade",
         "title": "Ek Episode Dekh Le",
         "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels"}],
         "brief": "You have been telling Kabir to watch your favourite show for two years. He has watched the same sitcom nine times instead.",
@@ -444,13 +445,13 @@ Being convinced means he says he still trusts the player, with a warning.""",
         "you": "a student caught with a chit during a university exam, standing outside the hall with the invigilator",
         "meter": "Deshmukh sir's patience", "meter_start": 45, "max_turns": 10, "limit_s": 240,
         "opening": [{"who": "invigilator", "say": "बाहर आओ। ये पर्ची तुम्हारी answer sheet के नीचे से मिली है। Form भर दूँ committee का, या कुछ कहना है?"}],
-        "prompt": """Deshmukh sir has invigilated for thirty years and has seen chits in socks, in calculators and written on water bottles. He is stern, slow-spoken and not cruel. His lines: "ye meri nahi hai, ye sab bolte hain", "rule sabke liye ek hai", "tumhare jaise bacchon ki wajah se".
+        "prompt": """Deshmukh sir has invigilated for thirty years and has seen chits in socks, in calculators and written on water bottles. He is stern, slow-spoken and not cruel. What he likes to say: everyone tells me the chit is not theirs; the rule is the same for all; I have seen thirty years of students.
 He can choose a warning: cancel the answer, move the player to the front bench, and note it privately. He leans that way when the player admits it at once, does not blame anyone, hands over anything else without being asked, accepts a penalty, and says something true about why. Denial, arguing the rules, tears on demand, offering anything, and mentioning an influential relative push him straight to the form.
 Being convinced means he tears up the form and gives a warning.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "flight", "pack": "Caught", "kind": "persuade",
+        "id": "flight", "ease": 1.3, "pack": "Caught", "kind": "persuade",
         "title": "Hostel Mein Ho Na?",
         "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
         "brief": "You told your parents you are in your hostel room, studying. You are in seat 23F, the doors are closing, and Mummy is calling. She can hear the announcement.",
@@ -464,7 +465,7 @@ Being convinced means she tells the player to call when they land.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "affair", "pack": "Caught", "kind": "persuade",
+        "id": "affair", "ease": 1.0, "pack": "Caught", "kind": "persuade",
         "title": "Sach Bata",
         "cast": [{"id": "partner", "name": "Noor", "role": "Your partner", "voice": "ritu_hi_customer"}],
         "brief": "Noor saw the messages. All of them. Noor is calling, and sounds calmer than you expected, which is worse.",
@@ -550,7 +551,7 @@ If the player says they will check the bill on the official app, or call the hel
 
     # ---- Marathi: one call in another language, to show the engine is not only Hinglish ----
     {
-        "id": "kandepohe", "pack": "Marathi", "kind": "persuade", "lang": "mr-IN",
+        "id": "kandepohe", "ease": 1.1, "pack": "Marathi", "kind": "persuade", "lang": "mr-IN",
         "title": "Kande Pohe",
         "cast": [{"id": "aai", "name": "Aai", "role": "Your mother, in Pune", "voice": "ishita_mr_conversational"}],
         "brief": "Aai has fixed a kande pohe programme for Sunday: the Joshi family is coming home to meet you. Nobody asked you. This call is in Marathi.",
