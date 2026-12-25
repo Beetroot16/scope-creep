@@ -24,6 +24,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] **Coaching note sometimes comes back in Hinglish, sometimes in English.** Pick one.
 
 ## Not tested yet
+- [ ] **English letters on screen** (`backend/roman.py`, 25 December 2026). Checked on the 700 different words in the saved calls, one scripted call through the real server, and the dashboard's call list. Not looked at in a browser. Odd spellings are fixed by adding the word to `WORDS`. Sarvam's transliteration API was tried first and dropped: 0.7 to 0.9 s a line, and it changed words ("पंद्रह रुपये हुए" became "Pandey Rs.").
 - [ ] **Nothing added in the evening of 25 December 2026 has been heard by a person.** The scam calls, the salary call, the Marathi call, the judge and the acting voice were played by a script that speaks the player's lines with text to speech into the real server code and the real models (13 scripted calls). The screens were checked in headless Chrome against a fake server. Play each one by voice.
 - [ ] **`bulbul:v4-pro` is a beta voice model.** Its price is not in `usage.py`, so the cost shown for voice is the v4-flash price. Listen to whether `<angry>` and `<shout>` sound right on each of the voices, and whether the sigh is too much.
 - [ ] **The Marathi call needs a Marathi speaker** to read Aai's lines and to play it. The coach's line to say back is in Marathi; the rest of the note is in English.

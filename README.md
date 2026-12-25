@@ -84,6 +84,7 @@ The model plays the character and reports what happened in each turn. The game s
 - **Gets to the point.** The result says how many words the player spent before naming a number. Two new skill bars: "Gets to the point" and "Spots a scam".
 - **Salary call** with two people on the line (HR and the hiring manager), in the Work pack.
 - **One call in Marathi** (Kande Pohe), in its own pack at the end. Everything else is Hinglish.
+- **Everything on screen is in English letters.** The caller's lines and what the player was heard to say are shown as people type Hinglish ("Theek hai sir, pachchees hazaar mein done"), on the call screen, the result screen and the developer dashboard. `backend/roman.py` does it with fixed rules and a list of common words, no model. The voice, the game and the saved calls keep Devanagari.
 
 ## Layout
 
@@ -208,6 +209,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `frontend/src/styles.css` | Every colour, size and animation. Phone first; the wide layout for laptops is the block at the end |
 | `frontend/src/progress.js` | Scores, level memory and the skill bars, kept in the browser |
 | `backend/custom.py` | Writes a call from the player's own description ("Make your own call") |
+| `backend/roman.py` | Writes Devanagari in English letters for everything shown on the page and in the dashboard |
 | `frontend/src/screens/Custom.jsx` | The "Make your own call" card: describe it, pick a food |
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.

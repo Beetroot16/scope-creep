@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 
 import insights
+from roman import roman, roman_all
 from team import Team, TeamError
 from search import PRIVATE, Search
 from usage import key_id
@@ -148,10 +149,12 @@ class Handler(BaseHTTPRequestHandler):
             calls = self.library.calls()
             same = asked.get("have") == str(self.library.version)
             self.json({"credits": insights.credits_left(self.library.balance, calls), "version": self.library.version, "broken": self.library.broken, "notice": self.library.notice, "me": self.library.me, "issues": insights.ISSUES,
-                       "calls": None if same else calls})
+                       "calls": None if same else [roman_all(c, insights.language(c["scenario"])) for c in calls]})      # shown in English letters; the files keep the original script
         elif url.path == "/api/search":
             self.library.calls()
-            self.json(self.library.search.find(asked.get("q", "")[:500], asked.get("mode", "both"), asked.get("who", "")))
+            found = self.library.search.find(asked.get("q", "")[:500], asked.get("mode", "both"), asked.get("who", ""))
+            found["results"] = [{**r, "text": roman(r["text"]), "marks": [roman(w).lower() for w in r["marks"]]} for r in found["results"]]
+            self.json(found)
         elif url.path in ("/signin", "/signed-in"):
             try:
                 to = self.library.sign_in() if url.path == "/signin" else self.library.signed_in(asked) or "/"

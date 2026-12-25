@@ -55,6 +55,7 @@ from websockets.sync.server import serve
 
 import custom
 import scenarios
+from roman import roman_all
 import turns
 import version
 from game import LANGUAGES, Game
@@ -217,7 +218,8 @@ class Call:
         self.sighed = -9      # the turn of the caller's last sigh
 
     def send(self, **message):
-        self.ws.send(json.dumps(message, ensure_ascii=False))
+        """To the page. What it shows is written in English letters; the game and the saved call keep the original."""
+        self.ws.send(json.dumps(roman_all(message, self.language), ensure_ascii=False))
 
     def transcribe(self, pcm):
         language = {} if self.language == "hi-IN" else {"language_code": self.language}      # Hinglish is heard as before
@@ -422,7 +424,7 @@ class Server:
                 del self.custom[next(iter(self.custom))]
             self.custom[scenario["id"]] = scenario
         print(f"Made-up call {scenario['id']}: {scenario['title']}", flush=True)
-        return custom.public(scenario), HTTPStatus.OK
+        return roman_all(custom.public(scenario)), HTTPStatus.OK
 
     def frontend_file(self, path):
         """A file from the built frontend, for guests."""
@@ -448,7 +450,7 @@ class Server:
         """
         def answer(**message):
             try:
-                ws.send(json.dumps(message, ensure_ascii=False))
+                ws.send(json.dumps(roman_all(message, language.get("language_code", "hi-IN")), ensure_ascii=False))      # the words come back in English letters
             except ConnectionClosed:
                 pass
 

@@ -117,6 +117,11 @@ def find_issues(turns, scenario, usage, ending, scored=False):
     return found
 
 
+def language(scenario):
+    """The language a call is in, for writing its words in English letters."""
+    return scenarios.BY_ID.get(scenario, {}).get("lang", "hi-IN")
+
+
 def credits_left(balance, calls):
     """Estimated Sarvam credits: the balance somebody entered, less every call made since on the same key.
 
