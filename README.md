@@ -82,11 +82,9 @@ The check runs on your own machine, so it stops mistakes, not somebody determine
 insert into testers (email, name, github) values ('person@example.com', 'Name', 'github-name');
 ```
 
-## Run it locally
+## Run it
 
-You need Python 3.12, Node 20 or newer, and a Sarvam API key.
-
-Backend:
+The page is on Vercel. The game server runs on your own computer. You need Python 3.12, `uv` and a Sarvam API key.
 
 ```
 cd backend
@@ -96,23 +94,17 @@ cp .env.example .env        # then fill it in; ask a teammate for the two Supaba
 .venv/bin/python server.py
 ```
 
-Frontend, in a second terminal:
+Then open https://scope-creep-three.vercel.app in Chrome. The first time, Chrome asks whether the site may reach other apps and services on your device: click Allow, because that is how the page finds your game server. Sign in, allow the microphone, and use headphones, or the character will hear itself.
 
-```
-cd frontend
-npm install
-npm run dev
-```
+If your branch changes `frontend/`, use that branch's Vercel preview link instead. The main site is refused, because its page is not your code.
 
-Open the address Vite prints (http://localhost:5173) in Chrome and allow the microphone. Use headphones, or the character will hear itself. In development the frontend talks to http://127.0.0.1:8765.
-
-One link for friends: run `npm run build` in `frontend/`, then `.venv/bin/python server.py --public` in `backend/`. The backend serves the built frontend too and prints a temporary public link (needs `cloudflared`).
+One link for guests: run `npm install` and `npm run build` in `frontend/`, then `.venv/bin/python server.py --public` in `backend/`. The game server then serves its own copy of the page and prints a temporary public link (needs `cloudflared`).
 
 ## Hosting
 
 **Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
 
-**Backend somewhere that keeps a process running.** It cannot go on Vercel: a call is one long WebSocket connection with audio streaming both ways, and Vercel functions do not hold connections open like that. Use a host that runs a long-lived server (Render, Railway, Fly.io or a small VM). Set `SARVAM_API_KEY`, and set `ALLOWED_ORIGINS` to the Vercel address so only your frontend can use it. The host must serve it over https so the browser can open `wss://`.
+**Backend somewhere that keeps a process running.** Today it runs on each tester's computer. A call is one long WebSocket connection with audio streaming both ways; Vercel's free plan closes connections after 300 seconds, which is shorter than some calls. If you host it, use a host that runs a long-lived server (Render, Railway, Fly.io or a small VM). Set `SARVAM_API_KEY`, and set `ALLOWED_ORIGINS` to the Vercel address so only your frontend can use it. The host must serve it over https so the browser can open `wss://`.
 
 ## Backend API
 

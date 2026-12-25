@@ -6,10 +6,10 @@ Serves the game API at http://127.0.0.1:8765:
   GET /health          "ok"
   WS  /call            one voice call
 
-The React frontend lives in ../frontend and is hosted separately. If it has
-been built (../frontend/dist exists), this server also serves it, so one link
-is enough for local play and for --public, which prints a temporary public
-link (needs cloudflared) that works while this is running.
+The page is on Vercel and talks to this server on the player's own computer.
+Opening this server's address sends the browser there. Only --public serves a
+built copy of the page (../frontend/dist), for guests: it prints a temporary
+public link (needs cloudflared) that works while this is running.
 
 ALLOWED_ORIGINS is a comma-separated list of sites allowed to use this server
 from a browser, for example https://scope-creep.vercel.app. Default: any.
@@ -58,6 +58,7 @@ from team import Team, TeamError
 from usage import cost
 
 ROOT = Path(__file__).resolve().parent
+SITE = "https://scope-creep-three.vercel.app"
 DIST = ROOT.parent / "frontend" / "dist"
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
@@ -297,21 +298,25 @@ class Server:
             kind, status = "application/json", HTTPStatus.OK
         elif path == "/health":
             body, kind, status = b"ok", "text/plain", HTTPStatus.OK
-        else:
+        elif PUBLIC:
             body, kind, status = self.frontend_file(path)
+        elif path == "/":
+            body, kind, status = f"Play at {SITE}".encode(), "text/plain", HTTPStatus.FOUND
+        else:
+            body, kind, status = b"Not found", "text/plain", HTTPStatus.NOT_FOUND
         headers = Headers([("Content-Type", kind), ("Content-Length", str(len(body))),
                            ("Cache-Control", "no-store"), ("Connection", "close")])
+        if status == HTTPStatus.FOUND:
+            headers["Location"] = SITE
         if origin and self.allowed(origin):
             headers["Access-Control-Allow-Origin"] = origin if ALLOWED_ORIGINS else "*"
             headers["Vary"] = "Origin"
         return Response(status.value, status.phrase, headers, body)
 
     def frontend_file(self, path):
-        """A file from the built frontend, when there is one."""
+        """A file from the built frontend, for guests."""
         if not DIST.is_dir():
-            if path == "/":
-                return b"Scope Creep game server. The frontend is hosted separately.", "text/plain", HTTPStatus.OK
-            return b"Not found", "text/plain", HTTPStatus.NOT_FOUND
+            return b"The page is not built. Run npm run build in frontend/.", "text/plain", HTTPStatus.NOT_FOUND
         file = (DIST / path.lstrip("/")).resolve()
         if path == "/" or not file.is_file() or DIST.resolve() not in file.parents:
             file = DIST / "index.html"
@@ -405,7 +410,7 @@ def main():
     with serve(server.handle, "127.0.0.1", PORT, process_request=server.page, ping_timeout=60, max_size=100_000) as web:
         threading.Thread(target=web.serve_forever, daemon=True).start()
         try:
-            print(f"Scope Creep is running: http://127.0.0.1:{PORT}", flush=True)
+            print("The game server is running." if PUBLIC else f"The game server is running. Play at {SITE}", flush=True)
             print("Calls are saved here and in Supabase." if SAVE else "Public link: only numbers are kept, no words or audio. Add --save to keep them.", flush=True)
             if "--public" in sys.argv:
                 tunnel, address = open_tunnel()
