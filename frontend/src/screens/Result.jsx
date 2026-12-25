@@ -2,18 +2,31 @@ import { useState } from "react";
 import { Character, sceneOf, tones } from "../cast.jsx";
 import { names } from "../format.js";
 import { Again, Arrow, Check, Count, Cross, Go, Quote, Share } from "../ui.jsx";
+import "../result-extras.css";
+
+/** The thing the player said that moved the meter most: down if they lost, up if they won. Null if nothing moved it that way. */
+function turningPoint(turns, won) {
+  let best = null;
+  for (const turn of turns || []) {
+    const by = turn.after - turn.before;
+    if ((won ? by > 0 : by < 0) && (!best || Math.abs(by) > Math.abs(best.by))) best = { ...turn, by };
+  }
+  return best;
+}
 
 const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1f"];
 
-export default function Result({ scenario, result, coach, next, onNext, onAgain, onBack }) {
+export default function Result({ scenario, result, coach, next, turns = [], beat = 0, onNext, onAgain, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1;
   const gentle = scenario.gentle;       // a sincere call: nobody gloats and nobody fumes
   const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" ? "furious" : "smug";
   const record = result.won && result.score > result.before;
+  const turned = turningPoint(turns, result.won);
 
   async function share() {
-    const text = `${result.verdict} on Scope Creep (${scenario.cast[0].name}, ${result.score} points). Beat that: ${window.location.origin}`;
+    const link = `${window.location.origin}/?call=${encodeURIComponent(scenario.id)}&beat=${result.score}`;      // opens this call, with this score to beat
+    const text = `I got ${result.score} points against ${names(scenario).join(" & ")} on Scope Creep. Beat that: ${link}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); setShared(true); }
@@ -44,6 +57,24 @@ export default function Result({ scenario, result, coach, next, onNext, onAgain,
         <b className="display"><Count to={result.score} /></b>
         <span>points{record && <em>New best</em>}{!record && result.before > 0 && <small>Your best: {result.before}</small>}</span>
       </p>
+
+      {beat > 0 && (
+        <p className="dared" data-won={result.score > beat || undefined}>
+          {result.score > beat ? `You beat the challenge of ${beat}.` : result.score === beat ? `You matched the challenge of ${beat}. One more point.` : `The challenge was ${beat}. You were ${beat - result.score} short.`}
+        </p>
+      )}
+
+      {turned && (
+        <section className="turned" aria-label="The moment it turned">
+          <h2>The moment it turned</h2>
+          <div className="turned-said">
+            <p><small>You</small>{turned.said}</p>
+            <b className={turned.by < 0 ? "down" : "up"}>{turned.by > 0 ? "+" : "−"}{Math.abs(turned.by)}</b>
+          </div>
+          {turned.reply && <p className="turned-reply"><small>{scenario.cast[0].name}</small>{turned.reply}</p>}
+          {!result.won && coach?.try_saying && <p className="turned-try"><small>Try instead</small>{coach.try_saying}</p>}
+        </section>
+      )}
 
       {coach !== null && (
         <section className="coach" aria-live="polite">

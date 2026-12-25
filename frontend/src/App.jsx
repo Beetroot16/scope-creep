@@ -15,6 +15,22 @@ import CastSheet from "./screens/CastSheet.jsx";
 const PAGES = { "#about": "about", "#cast": "cast" };      // screens with their own address
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/**
+ * A challenge link is /?call=<id>&beat=<score>. It is read once, taken out of the address, and kept for this tab,
+ * so it survives the trip to Google and back when the player has to sign in first.
+ */
+function challenge() {
+  const asked = new URLSearchParams(window.location.search);
+  if (asked.get("call")) {
+    try { sessionStorage.setItem("scopecreep.challenge", JSON.stringify({ id: asked.get("call"), beat: Math.max(0, Math.round(Number(asked.get("beat")) || 0)) })); } catch { /* private mode */ }
+    asked.delete("call");
+    asked.delete("beat");
+    const rest = asked.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+  }
+  try { return JSON.parse(sessionStorage.getItem("scopecreep.challenge")); } catch { return null; }
+}
+
 /** Change screen. The new one opens as a circle from wherever the player last touched. */
 function move(update) {
   if (!document.startViewTransition || still()) return update();
@@ -31,6 +47,8 @@ export default function App() {
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
   const [notice, setNotice] = useState("");
   const [account, setAccount] = useState({ needed: false, me: null });      // guests on a public link need none
+  const [turns, setTurns] = useState([]);               // the finished call, turn by turn
+  const [dare, setDare] = useState(challenge);          // { id, beat } from a friend's link, or null
   const phone = useRef(null);
 
   useEffect(() => {
@@ -62,7 +80,8 @@ export default function App() {
   }
 
   const call = useCall({
-    onResult(r) {
+    onResult(r, moves) {
+      setTurns(moves || []);
       const before = progress[scenario.id]?.best || 0;
       if (r.won) sfx.win();
       else if (!scenario.gentle) sfx.lose();
@@ -104,6 +123,19 @@ export default function App() {
     move(() => setScreen("home"));
   }
 
+  // A friend's link opens their call, once the calls are here and the player may play.
+  const dared = useRef(false);
+  useEffect(() => {
+    if (dared.current || !dare || !scenarios.length || screen !== "home") return;
+    if (account.needed && !account.me?.name) return;       // not signed in yet: the home screen says so, and the link waits
+    dared.current = true;
+    try { sessionStorage.removeItem("scopecreep.challenge"); } catch { /* private mode */ }
+    const wanted = scenarios.find(s => s.id === dare.id);
+    if (wanted) open(wanted);
+    else setDare(null);
+  }, [dare, scenarios, account, screen]);
+  const beat = dare && scenario && dare.id === scenario.id ? dare.beat : 0;
+
   // The about page has its own address (#about), so it can be shared directly.
   useEffect(() => {
     const wanted = Object.keys(PAGES).find(hash => PAGES[hash] === screen) || "";
@@ -136,11 +168,11 @@ export default function App() {
   let page;
   if (screen === "about") page = <About scenarios={scenarios} onBack={home} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
-  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} onPickUp={pickUp} onBack={home} />;
+  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} beat={beat} onPickUp={pickUp} onBack={home} />;
   else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} />;
   else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
-    page = <Result scenario={scenario} result={result} coach={coach} next={next}
+    page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
   } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onSignOut={leave} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
 
