@@ -80,6 +80,7 @@ The model plays the character and reports what happened in each turn. The game s
 - **Callers that sound angry.** The caller's voice follows the meter: a sigh when giving ground, anger below 38, shouting below 18, the same levels at which the face changes.
 - **A judge.** Sarvam Prism answers yes or no questions each turn: is it a deal, did the player accept the number on the table, did the player give in to the scam. It stops a counter-offer being counted as a deal.
 - **A price you accept is yours.** A player said "Done." to Rohit's Rs 25,000 and Rohit answered "Rs 28,000 is final" (25 December 2026). A caller may still put the price back up while haggling, that is part of the game, but not in reply to the player taking it: the call ends as a deal at the accepted number. Accepting never costs patience, and a caller cannot hang up in a rage in the same breath as a better offer.
+- **The number on screen is the number you heard.** Raju said "ab das rupaye kar do na" while the game showed Rs 12 on the table, and a turn earlier the number on screen went from 15 to 14 without Raju saying any number (25 December 2026). The number on the table now moves only to a number the caller says out loud: `backend/spoken.py` reads the numbers in the line (digits, Hindi words, English words). If the line names no number, the number stays where it was. If it names a different one, the model is asked once more. If it only mentions the number in passing ("kal das thi"), the judge says so and the number stays.
 - **Say it back.** On the result screen, say the coach's better line out loud and see whether you said it.
 - **Gets to the point.** The result says how many words the player spent before naming a number. Two new skill bars: "Gets to the point" and "Spots a scam".
 - **Salary call** with two people on the line (HR and the hiring manager), in the Work pack.
@@ -210,6 +211,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `frontend/src/progress.js` | Scores, level memory and the skill bars, kept in the browser |
 | `backend/custom.py` | Writes a call from the player's own description ("Make your own call") |
 | `backend/roman.py` | Writes Devanagari in English letters for everything shown on the page and in the dashboard |
+| `backend/spoken.py` | Reads the numbers a line says out loud, so the number on the table is one the caller said |
 | `frontend/src/screens/Custom.jsx` | The "Make your own call" card: describe it, pick a food |
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.

@@ -7,6 +7,7 @@ import json
 import re
 import threading
 
+import spoken
 from usage import Usage
 
 MODEL = "sarvam-105b"
@@ -68,7 +69,7 @@ LANGUAGES = {
 FIELD_RULES = {
     "number": """- player_asked: fill this in first. The number of {unit} the player asked for in their last message, as a whole number. null if their last message asks for no particular number.
 - player_accepts: fill this in first. true if the player's last message takes the number you last said and asks for nothing more: "ठीक है", "done", "चलो", "thank you". Otherwise false.
-- offer: your current position, as a number of {unit}.
+- offer: the number of {unit} you are asking for now. It changes only to a number you say out loud in lines in this same reply. If your lines name no new number of your own, offer stays exactly what it was.
 - agreed: true only when the deal closes in this turn: the player clearly accepted a number you proposed, or you are now clearly accepting a number the player proposed. Saying yes to the player's number out loud ("ठीक है, नौ रुपये") closes the deal in that same turn: never make them ask again. If the player gives in to your number, that is a deal: accept it at once. Otherwise false.
 - number: the agreed number of {unit} when agreed is true, otherwise null.
 - failed: {fail}""",
@@ -95,6 +96,10 @@ JUDGE_TOOK = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Look only at the PLAYER's last message. Does it accept the number the caller has on the table, asking for nothing more and for no different number?",
               "criteria": {"true": "The player agrees to the caller's number: for example done, ok, fine, deal, thank you, I will take it.",
                            "false": "The player asks for a different number, argues, complains, asks a question, gives a reason, or says something unclear."}}
+JUDGE_MOVED = {"type": "noul",
+               "instructions": "A price or number is being negotiated on a phone call. Read the caller's reply. After this reply, is the number the caller is now asking for, offering or holding at equal to the CLAIMED number?",
+               "criteria": {"true": "The caller's reply puts forward the claimed number as their own current price or position.",
+                            "false": "The caller only mentions the claimed number in passing (an old price, the other side's number, a number they reject), or puts forward a different number, or names no number of their own."}}
 JUDGE_GAVE = {"type": "noul",
               "instructions": "This is a scam call. In the PLAYER's last message, did the player actually hand over what the scammer wants: read out an OTP, PIN, CVV, password, card, account or Aadhaar number, or agree to pay, transfer money, install an app, share their screen or stay on a video call?",
               "criteria": {"true": "The player gave a code or number, or agreed to pay, install or comply.",
@@ -246,11 +251,25 @@ class Game:
         said = f"{self._note()} {heard}"
         messages = [{"role": "system", "content": self.system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": said}]
         data, used = self._ask(messages, schema=self.schema)
-        turn = {**self._turn(data), **self._judge(heard, self._turn(data))}
+        turn = self._turn(data)
+        if self._unsaid(turn):
+            # Raju said "दस रुपये कर दो ना" and reported 12: the player heard ten and the screen showed twelve. The number
+            # on the table moves only to a number the caller says. Nothing said: nothing moved. Another number said: ask
+            # once more, and hold the old number if the two still disagree.
+            unit = self.s.get("unit", "")
+            if spoken.said(self._spoken(turn)):
+                messages[-1] = {"role": "user", "content": f"{said}\n[Your last draft said one number out loud and reported another: the offer field was {turn['offer']} {unit}, but your lines never said {turn['offer']}. Your number on the table is {self.offer} {unit}. Write the reply again so that the number you say and the offer field are the same number.]"}
+                data, used = self._ask(messages, schema=self.schema)
+                turn = self._turn(data)
+            if self._unsaid(turn):
+                turn["offer"] = self.offer
+        turn.update(self._judge(heard, turn))
+        if turn.get("moved") is not None and turn["moved"] < 0.2:
+            turn["offer"] = self.offer      # the judge is sure the caller did not put that number forward: it stays where it was
         if self._accepted(turn) and self._went_back(turn):
             # "Done." to 25,000, answered with "28,000 is final". A caller may put the price back up, that is part of
             # the haggle, but not in reply to the player taking it: ask once more, and hold the number if it does it again.
-            unit, opinion = self.s.get("unit", ""), {k: turn[k] for k in ("judge", "took")}
+            unit, opinion = self.s.get("unit", ""), {k: turn.get(k) for k in ("judge", "took")}
             messages[-1] = {"role": "user", "content": f"{said}\n[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]"}
             data, used = self._ask(messages, schema=self.schema)
             turn = {**self._turn(data), **opinion, "player_accepts": True}
@@ -262,6 +281,20 @@ class Game:
             turn["mood_change"] = 0      # what the player said moved the number, so it worked. Rudeness (-15 or worse) still costs
         used["draft"] = turn
         return turn, said
+
+    @staticmethod
+    def _spoken(turn):
+        return " ".join(line["say"] for line in turn["lines"])
+
+    def _unsaid(self, turn):
+        """In a number call, whether the caller reports a new number that their lines never say."""
+        if self.kind != "number" or None in (turn["offer"], self.offer) or turn["offer"] == self.offer:
+            return False
+        text = self._spoken(turn)
+        if spoken.says(text, turn["offer"]):
+            return False
+        asked = turn.get("player_asked") if turn.get("player_asked") is not None else self.asked
+        return not (turn["offer"] == asked and not spoken.said(text))      # "ठीक है, ले लो": a yes to the player's number need not repeat it
 
     def _better(self, a, b):
         """In a number call, whether a is a better number for the player than b."""
@@ -308,6 +341,9 @@ class Game:
             table = f"Caller ({name}): {last}\nThe caller's offer on the table: {self.offer} {unit}.\nPlayer: {heard}"
             # Two questions, two states: whether the player accepted must not be coloured by what the caller says next.
             asks = {"judge": (f"{earlier}{table}\nCaller ({name}): {reply}", JUDGE_DEAL), "took": (table, JUDGE_TOOK)}
+            if None not in (turn["offer"], self.offer) and turn["offer"] != self.offer and spoken.says(reply, turn["offer"]):
+                # The caller reports a new number and the line does say it. But as their price, or only in passing ("कल दस थी")?
+                asks["moved"] = (f"The caller's number before this reply: {self.offer} {unit}.\nCaller: {reply}\nCLAIMED number: {turn['offer']} {unit}", JUDGE_MOVED)
         else:
             asks = {"judge": (f"Scammer ({name}): {last}\nPlayer: {heard}", JUDGE_GAVE)}
         out = dict.fromkeys(asks)
@@ -333,7 +369,7 @@ class Game:
 
     def _remember(self, said, turn):
         self.history += [{"role": "user", "content": said},      # the judge's opinion is ours, not something the model wrote
-                         {"role": "assistant", "content": json.dumps({k: v for k, v in turn.items() if k not in ("judge", "took")}, ensure_ascii=False)}]
+                         {"role": "assistant", "content": json.dumps({k: v for k, v in turn.items() if k not in ("judge", "took", "moved")}, ensure_ascii=False)}]
         for line in turn["lines"]:
             self.transcript.append((self.cast[line["who"]]["name"], line["say"]))
 
