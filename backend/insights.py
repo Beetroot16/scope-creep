@@ -2,6 +2,7 @@
 import json
 import re
 import wave
+from datetime import datetime
 from statistics import mean
 
 import scenarios
@@ -113,6 +114,23 @@ def find_issues(turns, scenario, usage, ending):
     return found
 
 
+def credits_left(balance, calls):
+    """Estimated Sarvam credits: the balance somebody entered, less every call made since on the same key.
+
+    Spending that is not a logged call (scripts, other apps on the account) is not seen.
+    """
+    if not balance:
+        return None
+    since = datetime.fromisoformat(balance["entered_at"])
+    spent = [c["usage"]["total_cost"] for c in calls
+             if c["logged"] and datetime.fromisoformat(c["logged"]) > since and c["key_id"] in (None, balance["key_id"])]
+    # A typical call: recent ones that got going, not calls dropped in the first seconds.
+    usual = [c["usage"]["total_cost"] for c in calls if len(c["turns"]) > 2][:20]
+    left = float(balance["credits_rs"]) - sum(spent)
+    return {"left": left, "entered": float(balance["credits_rs"]), "entered_at": balance["entered_at"], "entered_by": balance["entered_by"],
+            "calls_since": len(spent), "spent": sum(spent), "calls_left": max(0, int(left / mean(usual))) if usual and mean(usual) else None}
+
+
 def audio_length(path):
     try:
         with wave.open(str(path)) as w:
@@ -145,7 +163,7 @@ def load(id, data, audio=None, has_audio=False, row=None):
     delays = [t["delay"] for t in turns if t["delay"]]
     return {
         "id": id, "tester": row["tester_name"] if row else data.get("tester"), "code": code, "logged": row and row["started_at"],
-        "public": data.get("public_link", False), "words_kept": data.get("words_kept", True),
+        "key_id": data.get("key_id"), "public": data.get("public_link", False), "words_kept": data.get("words_kept", True),
         "scenario": data["scenario"], "title": scenario.get("title", data["scenario"]),
         "caller": " and ".join(names.values()), "kind": scenario.get("kind"), "unit": scenario.get("unit"),
         "goal": scenario.get("goal"), "meter_name": scenario.get("meter", "Patience"), "started": data["started"],

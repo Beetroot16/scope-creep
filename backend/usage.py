@@ -3,6 +3,8 @@
 Every request is counted, including replies that were prepared and then dropped
 because the player carried on talking. Those cost money too.
 """
+import hashlib
+import os
 import threading
 
 # Rupees, pay as you go, before GST. Read on 25 December 2026 from
@@ -15,6 +17,12 @@ PRICES = {
     "stt_minute": 0.49,
     "tts_1000_chars": 2.0,
 }
+
+
+def key_id():
+    """Which Sarvam key this machine uses: a fingerprint that cannot be turned back into the key."""
+    key = os.environ.get("SARVAM_API_KEY", "").strip()
+    return hashlib.sha256(key.encode()).hexdigest()[:12] if key else None
 
 
 def cost(event, prices=PRICES):

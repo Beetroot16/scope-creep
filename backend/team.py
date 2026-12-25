@@ -174,6 +174,14 @@ class Team:
         """Calls that started and never reported back, or are being played now."""
         return self.ask("GET", "/rest/v1/calls", params={"select": "*", "data": "is.null"}).json()
 
+    def balance(self, key):
+        """The latest balance somebody entered for this Sarvam key, or None."""
+        rows = self.ask("GET", "/rest/v1/balances", params={"select": "*", "key_id": "eq." + key, "order": "entered_at.desc", "limit": 1}).json()
+        return rows[0] if rows else None
+
+    def enter_balance(self, key, credits):
+        self.ask("POST", "/rest/v1/balances", json={"key_id": key, "credits_rs": credits})
+
     def audio(self, user, id):
         return self.ask("GET", f"/storage/v1/object/authenticated/calls/{user}/{id}.ogg", timeout=120).content
 

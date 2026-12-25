@@ -157,6 +157,8 @@ uv pip install -r requirements-dashboard.txt     # once; adds search by meaning
 
 It shows cost, tokens, length, score and patience per call and per scenario, the player lines that won or lost patience, how long replies took, money spent on replies nobody heard, and calls that look broken. Open a call for its transcript, patience chart and audio.
 
+It also estimates the Sarvam credits left. Sarvam offers no way to read the balance, so somebody types in Credits Left from Sarvam's billing page, and the cost of every logged call on the same key is subtracted from then on. Re-enter it now and then: spending outside logged calls is not seen.
+
 Search works on words in either script ("paise" finds the Devanagari spelling) and on meaning ("player asks for a discount"). It uses no LLM: a small embedding model runs on your machine, downloaded the first time (about 220 MB).
 
 It shows the whole team's calls from Supabase, plus older ones on your machine, and can filter by tester and code version. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.

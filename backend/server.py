@@ -55,7 +55,7 @@ import turns
 import version
 from game import Game
 from team import Team, TeamError
-from usage import cost
+from usage import cost, key_id
 
 ROOT = Path(__file__).resolve().parent
 SITE = "https://scope-creep-three.vercel.app"
@@ -115,7 +115,7 @@ class Recording:
         self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{secrets.token_hex(4)}.json"
         self.audio = bytearray()
         self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "tester": tester, "tester_id": tester_id, "code": code,
-                     "public_link": PUBLIC, "words_kept": SAVE, "carry": list(carry) if SAVE else [],
+                     "key_id": key_id(), "public_link": PUBLIC, "words_kept": SAVE, "carry": list(carry) if SAVE else [],
                      "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None,
                      "complete": False}
 

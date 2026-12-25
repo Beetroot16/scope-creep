@@ -22,6 +22,7 @@ import httpx
 import insights
 from team import Team, TeamError
 from search import PRIVATE, Search
+from usage import key_id
 
 PORT = int(os.environ.get("DASHBOARD_PORT", 8766))
 CALLS = PRIVATE / "calls"
@@ -34,7 +35,7 @@ class Library:
 
     def __init__(self):
         self.team, self.folder, self.open, self.synced, self.notice, self.me = None, None, {}, 0, "", None
-        self.proof = None
+        self.proof, self.balance = None, None
         self.lock, self.seen, self.search, self.broken, self.version = threading.Lock(), {}, Search(), [], 0
 
     def sync(self):
@@ -54,6 +55,7 @@ class Library:
                 if re.fullmatch(r"[\w-]+", row["id"]) and not path.exists():
                     path.write_text(json.dumps(row, ensure_ascii=False))
             self.open = {row["id"]: row for row in self.team.open_calls()}
+            self.balance = self.team.balance(key_id()) if key_id() else None
             self.notice = ""
         except (TeamError, httpx.HTTPError) as error:
             self.me, self.notice = None, f"Showing only calls already on this machine. {error}"
@@ -145,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/calls":
             calls = self.library.calls()
             same = asked.get("have") == str(self.library.version)
-            self.json({"version": self.library.version, "broken": self.library.broken, "notice": self.library.notice, "me": self.library.me, "issues": insights.ISSUES,
+            self.json({"credits": insights.credits_left(self.library.balance, calls), "version": self.library.version, "broken": self.library.broken, "notice": self.library.notice, "me": self.library.me, "issues": insights.ISSUES,
                        "calls": None if same else calls})
         elif url.path == "/api/search":
             self.library.calls()
@@ -160,6 +162,30 @@ class Handler(BaseHTTPRequestHandler):
             self.audio(asked.get("id", ""))
         else:
             self.reply(b"Not found", "text/plain", 404)
+
+    def do_POST(self):
+        # Only the dashboard's own page may do this, not another site open in the same browser.
+        host = self.headers.get("Host", "")
+        if host.rsplit(":", 1)[0] not in ("127.0.0.1", "localhost") or self.headers.get("Origin") != f"http://{host}":
+            return self.reply(b"Open this at 127.0.0.1", "text/plain", 403)
+        if self.path != "/api/balance":
+            return self.reply(b"Not found", "text/plain", 404)
+        try:
+            credits = float(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 100)))
+            if not 0 <= credits < 1e8:
+                raise ValueError
+        except ValueError:
+            return self.reply(b"Enter the balance as a number.", "text/plain", 400)
+        try:
+            if not key_id():
+                raise TeamError("Put SARVAM_API_KEY in backend/.env first.")
+            if not self.library.team:
+                raise TeamError(self.library.notice or "Sign in first.")
+            self.library.team.enter_balance(key_id(), credits)
+            self.library.synced = 0
+            self.reply(b"ok", "text/plain")
+        except (TeamError, httpx.HTTPError) as error:
+            self.reply(str(error).encode(), "text/plain; charset=utf-8", 502)
 
     def audio(self, name):
         if not re.fullmatch(r"[\w-]+", name):
