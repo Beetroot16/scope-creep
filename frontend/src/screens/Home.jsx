@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Character, sceneOf, spot, tones, u } from "../cast.jsx";
-import { languageNote, together } from "../format.js";
+import { findCalls, languageNote, together } from "../format.js";
 import { skills, unlocked } from "../progress.js";
 import "../home-extras.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
-import { Arrow, Check, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
+import { Arrow, Check, Cross, Find, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
 import Custom from "./Custom.jsx";
 
 const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Scams", "Caught", "Marathi"];     // packs not named here come last
@@ -48,6 +48,23 @@ function Heads({ scenario, size, tall, eyes, asleep }) {
   ));
 }
 
+/** One call on the home screen: a card to tap, locked until the level before it is won. */
+function Tile({ scenario: s, i, scenarios, progress, onPick }) {
+  const best = progress[s.id], open = unlocked(s, scenarios, progress);
+  const before = !open && scenarios.find(b => b.pack === s.pack && b.level === s.level - 1);
+  return (
+    <button className="tile" style={{ ...sceneOf(s), "--i": i }} disabled={!open} onClick={() => onPick(s)}>
+      <span className="badge" data-won={best?.won || undefined}>
+        {!open ? <><Lock />{before ? `After ${before.cast[0].name}` : null}</> : best ? <>{best.won && <Check size={15} />}{best.best}</> : s.level ? `Level ${s.level}` : <Arrow size={18} />}
+      </span>
+      {languageNote(s) && <span className="badge language">{languageNote(s)}</span>}
+      <span className="what" data-three={s.cast.length > 2 || undefined}>{together(s)}</span>
+      <b>{s.title}</b>
+      <span className="tile-cast"><Heads scenario={s} size={120} tall={130} asleep={!open} /></span>
+    </button>
+  );
+}
+
 export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onSignOut, onPick, onAbout }) {
   const [sound, setSoundOn] = useState(soundOn);
   const packs = [...new Set(scenarios.map(s => s.pack))].sort((a, b) => rank(a) - rank(b));
@@ -56,6 +73,11 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
   const fresh = !Object.keys(progress).length;
   const today = Object.values(progress).some(p => p.won) ? callOfTheDay(scenarios, progress) : null;      // a new player sees only where to start
   const skill = skills();
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "", found = searching ? findCalls(scenarios, query) : [];
+  const box = useRef(null);
+  const tile = (s, i) => <Tile key={s.id} scenario={s} i={i} scenarios={scenarios} progress={progress} onPick={onPick} />;
+  const lift = () => { if (window.innerWidth < 900) box.current.scrollIntoView({ behavior: "smooth", block: "start" }); };      // on a phone the keyboard covers the lower half
   const toggle = () => { setSound(!sound); setSoundOn(!sound); if (!sound) sfx.tap(); };
 
   return (
@@ -116,7 +138,21 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       </div>
 
       <div className="home-list">
-      {today && (
+      {scenarios.length > 0 && (
+        <form className="find" role="search" ref={box} onSubmit={e => { e.preventDefault(); document.activeElement?.blur(); }}>
+          <Find />
+          <input type="search" aria-label="Search the calls" placeholder="Search calls: Mummy, Goa, loan…" value={query} maxLength={60} autoComplete="off" enterKeyHint="search"
+                 onFocus={lift} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setQuery(""); }} />
+          {query && <button type="button" aria-label="Clear the search" onClick={() => { setQuery(""); box.current.querySelector("input").focus(); }}><Cross /></button>}
+        </form>
+      )}
+      {searching && (
+        <section className="pack found">
+          <p role="status">{found.length ? `${found.length} ${found.length === 1 ? "call" : "calls"} found` : `No call matches “${query.trim()}”. Try a name or a place, or make your own call below.`}</p>
+          <div className="tiles">{found.map(tile)}</div>
+        </section>
+      )}
+      {!searching && today && (
         <button className="daily" style={sceneOf(today)} onClick={() => onPick(today)}>
           <span className="ringing"><i />Call of the day</span>
           <b>{today.title}</b>
@@ -125,7 +161,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
           <span className="daily-cast"><Heads scenario={today} size={120} tall={130} /></span>
         </button>
       )}
-      {packs.length > 2 && (
+      {!searching && packs.length > 2 && (
         <nav className="packs" aria-label="Packs">
           {packs.map(pack => {
             const calls = scenarios.filter(s => s.pack === pack), won = calls.filter(s => progress[s.id]?.won).length;
@@ -134,26 +170,12 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         </nav>
       )}
 
-      {packs.map(pack => (
+      {!searching && packs.map(pack => (
         <section className="pack" key={pack} id={"pack-" + pack}>
           <h2 className="display">{pack}</h2>
           <p>{NOTES[pack] || ""}</p>
           <div className="tiles">
-            {scenarios.filter(s => s.pack === pack).map((s, i) => {
-              const best = progress[s.id], open = unlocked(s, scenarios, progress);
-              const before = !open && scenarios.find(b => b.pack === s.pack && b.level === s.level - 1);
-              return (
-                <button className="tile" key={s.id} style={{ ...sceneOf(s), "--i": i }} disabled={!open} onClick={() => onPick(s)}>
-                  <span className="badge" data-won={best?.won || undefined}>
-                    {!open ? <><Lock />{before ? `After ${before.cast[0].name}` : null}</> : best ? <>{best.won && <Check size={15} />}{best.best}</> : s.level ? `Level ${s.level}` : <Arrow size={18} />}
-                  </span>
-                  {languageNote(s) && <span className="badge language">{languageNote(s)}</span>}
-                  <span className="what" data-three={s.cast.length > 2 || undefined}>{together(s)}</span>
-                  <b>{s.title}</b>
-                  <span className="tile-cast"><Heads scenario={s} size={120} tall={130} asleep={!open} /></span>
-                </button>
-              );
-            })}
+            {scenarios.filter(s => s.pack === pack).map(tile)}
           </div>
         </section>
       ))}

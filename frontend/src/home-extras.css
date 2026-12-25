@@ -9,6 +9,18 @@
 .daily-cast .char.second { top: calc(var(--u) * 12); }
 .daily:hover .lean { transform: translateY(-5%); }
 
+/* Search */
+.find { display: flex; align-items: center; gap: 10px; height: 54px; margin-top: 22px; padding: 0 8px 0 18px; border-radius: 99px; background: #fff; box-shadow: inset 0 0 0 3px var(--ink); scroll-margin-top: 14px; animation: in .5s .6s var(--out) both; }
+.find:focus-within { box-shadow: inset 0 0 0 3px var(--blue), 0 0 0 4px color-mix(in srgb, var(--blue) 24%, transparent); }
+.find svg { flex: none; }
+.find input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; appearance: none; }
+.find input::placeholder { color: var(--ink); opacity: .62; }
+.find input::-webkit-search-cancel-button { display: none; }
+.find button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--cream); }
+.found { margin-top: 16px; min-height: 60svh; }      /* so the box does not jump as the list gets shorter */
+.found:not(:has(.tile)) { min-height: 0; }
+.found > p { overflow-wrap: anywhere; }
+
 .skills { margin-top: 14px; padding: 16px 18px 14px; border-radius: 28px; background: var(--ink); color: var(--cream); animation: in .5s .7s var(--out) both; }
 .skills h2 { font-size: 13px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
 .skills h2 small { margin-left: 6px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--cream); opacity: .65; }
@@ -23,6 +35,8 @@
 @keyframes skill-grow { from { transform: scaleX(0); } }
 
 @media (min-width: 900px) and (min-height: 600px) {
+  .find { max-width: 520px; margin-top: 34px; }
+  .packs { padding-top: 20px; }
   .daily { max-width: 520px; margin-top: 30px; margin-bottom: -10px; }
   .skills { margin-top: 14px; padding: 13px 18px 12px; }
   .skills ul { gap: 6px; margin-top: 8px; }

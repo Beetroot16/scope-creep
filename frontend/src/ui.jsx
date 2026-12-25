@@ -10,6 +10,7 @@ export const Phone = ({ size }) => <Icon size={size} fill="currentColor" w={0}><
 export const PhoneDown = ({ size }) => <Icon size={size} fill="currentColor" w={0}><path d={HANDSET} transform="rotate(135 12 12)" /></Icon>;
 export const Arrow = ({ size }) => <Icon size={size}><path d="M5 12h14M13 6l6 6-6 6" /></Icon>;
 export const Back = () => <Icon><path d="M19 12H5M11 6l-6 6 6 6" /></Icon>;
+export const Find = ({ size = 22 }) => <Icon size={size} w={2.8}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.500 15.500L21 21" /></Icon>;
 export const Lock = ({ size = 18 }) => <Icon size={size} w={2.6}><rect x="5" y="11" width="14" height="10" rx="3" fill="currentColor" stroke="none" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></Icon>;
 export const Check = ({ size = 18 }) => <Icon size={size} w={3.4}><path d="M5 12.5l5 5L19 7" /></Icon>;
 export const Cross = ({ size = 18 }) => <Icon size={size} w={3.2}><path d="M6 6l12 12M18 6L6 18" /></Icon>;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { sayBack } from "../api.js";
 import { Character, sceneOf, spot, tones } from "../cast.jsx";
 import { together } from "../format.js";
-import { Again, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
+import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import "../result-extras.css";
 
 /** The thing the player said that moved the meter most: down if they lost, up if they won. Null if nothing moved it that way. */
@@ -103,6 +103,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
         <i key={i} style={{ "--i": i, "--x": `${(i * 37) % 100}%`, "--c": CONFETTI[i % CONFETTI.length], "--spin": `${(i % 2 ? 1 : -1) * (300 + (i * 53) % 400)}deg`, "--t": `${2.2 + (i % 5) * 0.35}s` }} />
       ))}</div>}
 
+      <button className="round result-back" aria-label="Back to all calls" onClick={onBack}><Back /></button>
       <div className="result-top">
         <div className="porthole" style={sceneOf(scenario)}>
           {scenario.cast.map((c, i) => (
