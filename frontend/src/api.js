@@ -73,6 +73,77 @@ export async function listen(onLevel = () => {}) {
   return { stop, words };
 }
 
+/**
+ * Say a line out loud and hear whether you said it: the drill on the result screen. Works like listen(), with two
+ * differences. The first message on the socket is {"target": the line}, sent before any audio. And `words` resolves
+ * to { text, match }: what was heard, and how likely it is that it says the same thing as the target, from 0 to 1
+ * (null when the server could not judge).
+ */
+export async function sayBack(target, onLevel = () => {}) {
+  const context = new AudioContext();
+  let stream;
+  try {
+    context.resume();
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    await context.audioWorklet.addModule("/mic-worklet.js");
+  } catch {
+    stream?.getTracks().forEach(track => track.stop());
+    context.close();
+    throw new Error("Allow the microphone for this page, then try again.");
+  }
+  const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/say");
+  const mic = new AudioWorkletNode(context, "mic");
+  const waiting = [];
+  let greeted = false, ending = false, finished = false, timer;
+  const flush = () => { while (waiting.length) socket.send(waiting.shift()); };
+  socket.onopen = () => {                       // the target goes first, then whatever was said while connecting
+    socket.send(JSON.stringify({ target }));
+    greeted = true;
+    flush();
+    if (ending) socket.send("done");
+  };
+  mic.port.onmessage = ({ data }) => {
+    let peak = 0;
+    for (const sample of new Int16Array(data)) peak = Math.max(peak, Math.abs(sample));
+    onLevel(Math.min(1, peak / 12000));
+    if (greeted) { if (socket.readyState === WebSocket.OPEN) socket.send(data); }
+    else if (socket.readyState === WebSocket.CONNECTING) waiting.push(data);
+  };
+  context.createMediaStreamSource(stream).connect(mic);
+
+  const quiet = () => {
+    clearTimeout(timer);
+    mic.port.onmessage = null;
+    stream.getTracks().forEach(track => track.stop());
+    context.close().catch(() => {});
+  };
+  const words = new Promise((resolve, reject) => {
+    socket.onmessage = ({ data }) => {
+      finished = true;
+      let answer = null;
+      try { answer = JSON.parse(data); } catch { /* not an answer */ }
+      if (answer?.text) resolve({ text: answer.text, match: typeof answer.match === "number" ? Math.max(0, Math.min(1, answer.match)) : null });
+      else reject(new Error(answer?.error || "Could not hear that. Say it again."));
+      socket.close();
+    };
+    socket.onerror = socket.onclose = () => {
+      quiet();
+      if (!finished) reject(new Error("The game server is not answering. Try again in a moment."));
+    };
+  });
+  words.catch(() => {});
+  const stop = () => {
+    quiet();
+    if (!ending) {
+      ending = true;
+      if (greeted && socket.readyState === WebSocket.OPEN) socket.send("done");      // otherwise onopen sends it
+    }
+    return words;
+  };
+  timer = setTimeout(stop, 28000);
+  return { stop, words };
+}
+
 /** A call the player described: the server writes the caller and returns the call, ready to play. */
 export async function makeCall(text, food) {
   const response = await fetch(`${BACKEND}/api/custom?text=${encodeURIComponent(text)}&food=${encodeURIComponent(food)}`);

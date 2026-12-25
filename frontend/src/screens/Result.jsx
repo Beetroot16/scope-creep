@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { sayBack } from "../api.js";
 import { Character, sceneOf, tones } from "../cast.jsx";
 import { names } from "../format.js";
-import { Again, Arrow, Check, Count, Cross, Go, Quote, Share } from "../ui.jsx";
+import { Again, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import "../result-extras.css";
 
 /** The thing the player said that moved the meter most: down if they lost, up if they won. Null if nothing moved it that way. */
@@ -12,6 +13,69 @@ function turningPoint(turns, won) {
     if ((won ? by > 0 : by < 0) && (!best || Math.abs(by) > Math.abs(best.by))) best = { ...turn, by };
   }
   return best;
+}
+
+const VERDICTS = {
+  hit: "That's it. Now you have said it once.",
+  near: "Close. Say it once more.",
+  miss: "That was a different line. Try again.",
+};
+
+/** Say the coach's line out loud: one press starts the microphone, the next stops it, and the game says whether that was the line. */
+function SayIt({ line }) {
+  const [ear, setEar] = useState("off");            // off, on (listening), checking (the server is writing it down)
+  const [heard, setHeard] = useState(null);         // { text, match } from the last try
+  const [problem, setProblem] = useState("");
+  const hearing = useRef(null), bars = useRef(null), alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; hearing.current?.stop(); };
+  }, []);
+
+  async function say() {
+    if (ear === "on" && hearing.current) { setEar("checking"); hearing.current.stop(); }
+    if (ear !== "off") return;
+    setProblem("");
+    setHeard(null);
+    setEar("on");
+    try {
+      const mic = await sayBack(line, level => bars.current?.style.setProperty("--loud", level.toFixed(2)));
+      if (!alive.current) return void mic.stop();          // the player left while the browser was asking for the microphone
+      hearing.current = mic;
+      const answer = await mic.words;
+      if (alive.current) setHeard(answer);
+    } catch (error) {
+      if (alive.current) setProblem(error.message);
+    } finally {
+      hearing.current = null;
+      if (alive.current) setEar("off");
+    }
+  }
+
+  const grade = !heard || heard.match === null ? null : heard.match >= 0.75 ? "hit" : heard.match >= 0.4 ? "near" : "miss";
+  const label = ear === "on" ? "Done" : ear === "checking" ? "Checking…" : !heard ? "Say it out loud" : grade === "hit" ? "Once more" : "Say it again";
+
+  return (
+    <div className="sayit" data-ear={ear}>
+      <div className="sayit-row">
+        <button type="button" className="sayit-go" onClick={say} disabled={ear === "checking"} aria-pressed={ear === "on"}>
+          {ear === "on" ? <span className="sayit-bars" ref={bars} aria-hidden="true"><i /><i /><i /></span> : <Mic size={19} />}
+          <span>{label}</span>
+        </button>
+        {ear === "on" && <p className="sayit-hint">Say the line above</p>}
+      </div>
+      <div className="sayit-out" role="status" aria-live="polite">
+        {ear === "off" && heard && (
+          <>
+            <p className="sayit-heard"><small>You said</small>{heard.text}</p>
+            {grade && <p className="sayit-verdict" data-grade={grade}>{grade === "hit" && <span><Check size={14} /></span>}{VERDICTS[grade]}</p>}
+          </>
+        )}
+        {ear === "off" && problem && <p className="sayit-problem">{problem}</p>}
+      </div>
+    </div>
+  );
 }
 
 const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1f"];
@@ -86,6 +150,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
                 <div className="missed"><dt><span><Cross size={15} /></span>What you missed</dt><dd>{coach.missed}</dd></div>
                 <div className="say"><dt><span><Quote size={15} /></span>Next time, try saying</dt><dd>{coach.try_saying}</dd></div>
               </dl>
+              {coach.try_saying && <SayIt line={coach.try_saying} />}
             </>
           )}
         </section>
