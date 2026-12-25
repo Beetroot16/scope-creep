@@ -90,3 +90,10 @@
 .tour-link small { display: block; font-size: 13px; font-weight: 600; opacity: .7; }
 .about-link.second { margin-top: 10px; }
 .about-tour { margin-top: 14px; width: 100%; max-width: 440px; background: var(--blue); color: var(--cream); }
+
+/* Keep the featured title and the action visible beneath the guide. */
+.tour .feature-copy > * { animation:none; }
+.tour-finger i { background:var(--cream); border-radius:4px 55% 55%; rotate:10deg; width:25px; height:28px; left:-2px; top:-3px; }
+.tour-finger i::after { inset:-14px; }
+.tour-card .tour-go { background:var(--gold); color:var(--ink); }
+.tour[data-step=yours] .tour-light { opacity:.8; }

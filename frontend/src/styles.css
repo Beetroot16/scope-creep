@@ -1,5 +1,5 @@
 :root {
-  --ink: #170a3d; --cream: #fff4d9; --blue: #2a22e8; --gold: #ffb400; --rani: #e8115b; --mint: #19c58b; --tang: #ff6a1f; --sky: #8fd0ff;
+  --night: #100d20; --ink: #170a3d; --cream: #fff4d9; --blue: #2a22e8; --gold: #ffb400; --rani: #e8115b; --mint: #19c58b; --tang: #ff6a1f; --sky: #8fd0ff;
   --bg: var(--cream); --fg: var(--ink); --card: var(--ink); --card-fg: var(--cream); --pop: var(--gold);
   --W: 100vw; --H: 100svh;
   /* One unit. Pictures and headlines are sized in it, so a short phone and a tall one show the same composition. */
@@ -433,4 +433,10 @@ ol, ul { list-style: none; }
   .hero:hover { scale: 1.015; }
   .go:hover, .soft:hover, .round:hover, .pickup:hover, .hangup:hover, .packs button:hover, .about-link:hover { scale: 1.04; }
   .about-link { transition: scale .25s var(--spring); }
+}
+
+/* Keep the same full-bleed layout when moving between screens on tablets. */
+@media (min-width:700px) and (max-width:899px) {
+  .phone { inset:0; width:auto; height:auto; translate:none; border-radius:0; box-shadow:none; }
+  .wall { display:none; }
 }

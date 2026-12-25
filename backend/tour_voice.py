@@ -1,6 +1,6 @@
 """The voices in the guided tour: recorded once, with the same voice model the callers use, and kept with the page.
 
-The tour (frontend/src/screens/Tutorial.jsx) plays one call with Raju without the game server, so its lines cannot
+The tour (frontend/src/screens/Tutorial.jsx) plays one call with Papa without the game server, so its lines cannot
 be made as they are needed. Run this after changing a line or a voice:
 
     python tour_voice.py                              every line
@@ -8,7 +8,7 @@ be made as they are needed. Run this after changing a line or a voice:
     python tour_voice.py --guide simran_en_edtech     every line of the guide, in another voice
 
 It writes frontend/public/tour/<name>.mp3 and the length of each in frontend/src/tour-clips.json. What each line
-says on screen is in Tutorial.jsx; keep the two in step.
+says on screen is in tourScript.js; keep the two in step.
 """
 import io
 import json
@@ -32,8 +32,8 @@ MODELS = ("bulbul:v4-pro", "bulbul:v4-flash")      # the second reads a feeling 
 # (Sarvam's pick for a tutor), and the two in the call speak Hindi, so they are Hindi voices.
 GUIDE = "aparna_en_edtech"              # explains each step
 PLAYER = "manan_hi_conversational"      # the made-up player, in the two examples
-RAJU = "sunny_hi_reels"                 # the voice Raju has in his call (scenarios.py)
-PACE = {GUIDE: 0.95}                    # a little slower than talk, as for teaching
+PAPA = "ratan_hi_customer_expressive"   # the voice Papa has in his call (scenarios.py)
+PACE = {GUIDE: 1.19, PLAYER: 1.25, PAPA: 1.18}
 LEVEL = 0.11                            # how loud every line is made (RMS of the speech, of full scale), so no voice jumps out
 
 LINES = {
@@ -42,18 +42,18 @@ LINES = {
     "goal": (GUIDE, "You see your goal before it starts."),
     "caller": (GUIDE, "The caller speaks first."),
     "turn": (GUIDE, "When it turns green, it's your turn. Talk out loud."),
-    "dont": (GUIDE, "Don't just complain."),
-    "drops": (GUIDE, "His mood drops, and the price stays."),
-    "do": (GUIDE, "Give him a reason."),
-    "falls": (GUIDE, "The price comes down. You win!"),
+    "dont": (GUIDE, "Don’t make excuses."),
+    "drops": (GUIDE, "An excuse costs you his patience."),
+    "do": (GUIDE, "Own it. Tell him the truth."),
+    "falls": (GUIDE, "He’s still upset, but he trusts you."),
     "coach": (GUIDE, "After the call, a coach gives you a better line."),
-    "yours": (GUIDE, "Now it's your turn. Raju is calling!"),
+    "yours": (GUIDE, "Now it's your turn. Papa is calling!"),
     # The call.
-    "open": (RAJU, "अरे भैया, आ गए! ये लो आपकी cutting chai। पंद्रह रुपये हुए।"),
-    "bad": (PLAYER, "पंद्रह? ये तो लूट है यार!"),
-    "hold": (RAJU, "<angry> लूट? दूध महंगा हो गया भैया। पंद्रह ही लगेंगे।"),
-    "good": (PLAYER, "रोज़ आता हूँ भैया। Exact change है, दस में दे दो।"),
-    "deal": (RAJU, "चलो ठीक है, 10 रुपये। कल फिर आना।"),
+    "open": (PAPA, "तुम्हारी jacket में सिगरेट मिली है। कुछ बोलना है?"),
+    "bad": (PLAYER, "पापा, दोस्त का है। सच में।"),
+    "hold": (PAPA, "<angry> दोस्त का है? तो तुम्हारी jacket में क्या कर रहा है?"),
+    "good": (PLAYER, "पापा, मेरा है। दो महीने से पी रहा हूँ। छोड़ना चाहता हूँ। मदद करोगे?"),
+    "deal": (PAPA, "नाराज़ हूँ बेटा। पर तुम पे भरोसा है। मैं मदद करूँगा।"),
 }
 
 
@@ -65,7 +65,7 @@ def speak(client, speaker, text, pace=1.0):
         try:
             audio = b"".join(client.text_to_speech.convert_stream(
                 text=said, speaker=speaker, model=model, pace=pace, request_options={"timeout_in_seconds": 30, "max_retries": 1},
-                language_code="hi-IN" if re.search(r"[^\x00-\x7f]", said) else "en-IN",
+                language_code="hi-IN" if re.search(r"[\u0900-\u097f]", said) else "en-IN",
                 output_audio_codec="linear16", speech_sample_rate=RATE))
             return np.frombuffer(audio[:len(audio) // 2 * 2], np.int16), model
         except Exception as problem:

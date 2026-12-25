@@ -1,5 +1,6 @@
+import CallBackdrop from "./CallBackdrop.jsx";
 import { useEffect, useRef, useState } from "react";
-import { Character, heatFor, moodFor, sceneOf, spot } from "../cast.jsx";
+import { Character, heatFor, moodFor, spot } from "../cast.jsx";
 import { amount, clock, moodColour } from "../format.js";
 import { Flag, Mic, PhoneDown, Words } from "../ui.jsx";
 import Intro, { waiting } from "./Intro.jsx";
@@ -19,7 +20,7 @@ function goalOf(scenario, game, seconds) {
 }
 
 /**
- * The call. `intro`, if given, is how it begins: { mode: "auto" | "manual", ms, recording, tokens, beat, onStart, onCancel }.
+ * The call. `intro`, if given, is how it begins: { recording, tokens, beat, onStart, onCancel }.
  * Until the call has begun the situation floats over this screen (see Intro.jsx).
  */
 export default function Call({ scenario, call, onHangUp, intro = null }) {
@@ -44,7 +45,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const worse = jolt && (scam ? jolt.by > 0 : jolt.by < 0);
   const kick = jolt ? (worse ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
 
-  const status = before ? { asking: "Allow your microphone", blocked: "No microphone" }[call.phase] || "Incoming call" : {
+  const status = {
     connecting: "Connecting…",
     talking: `${who.name} is talking`,
     listening: "Your turn. Speak.",
@@ -56,8 +57,9 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const length = call.caption.length;
 
   return (
-    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
-      <header className="call-top"><span>{scenario.title}</span><span className="clock">{clock(call.seconds)}</span></header>
+    <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
+      <div className="call-place"><CallBackdrop scenario={scenario} /></div>
+      <header className="call-top"><span>{scenario.title}</span>{!before && <span className="clock">{clock(call.seconds)}</span>}</header>
 
       <div className="meter" data-jolt={kick}>
         <div className="meter-label">
@@ -96,12 +98,12 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 
-      <div className="dock" data-mine={mine || undefined}>
+      {!before && <div className="dock" data-mine={mine || undefined}>
         <span className="dock-mic"><Mic /></span>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
-        <button className="hangup" aria-label={before ? "Not now. Back to all calls" : "Hang up"} onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && !before && <b>Hang up</b>}</button>
-      </div>
+        <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
+      </div>}
     </main>
   );
 }

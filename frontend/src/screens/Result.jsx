@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { sayBack } from "../api.js";
-import { Character, sceneOf, spot, tones } from "../cast.jsx";
+import { Character, sceneOf, spot } from "../cast.jsx";
 import { together } from "../format.js";
 import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import "../result-extras.css";
@@ -110,7 +110,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
   }
 
   return (
-    <main className="screen scroll result" data-won={result.won || undefined} style={tones(result.won ? "gold" : "ink")}>
+    <main className="screen scroll result" data-won={result.won || undefined}>
       {result.won && <div className="confetti" aria-hidden="true">{Array.from({ length: 26 }, (_, i) => (
         <i key={i} style={{ "--i": i, "--x": `${(i * 37) % 100}%`, "--c": CONFETTI[i % CONFETTI.length], "--spin": `${(i % 2 ? 1 : -1) * (300 + (i * 53) % 400)}deg`, "--t": `${2.2 + (i % 5) * 0.35}s` }} />
       ))}</div>}

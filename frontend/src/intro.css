@@ -1,7 +1,7 @@
 /* The situation, floated over a call before it begins. It covers the meter and the number, which mean nothing yet,
-   and leaves the caller and the bar at the bottom in view. When the call begins it lifts away. */
+   and leaves the caller in view. When the call begins it lifts away. */
 .intro { --from: calc(max(12px, env(safe-area-inset-top)) + var(--u) * 34 + 6px);
-  position: absolute; z-index: 6; left: 10px; right: 10px; top: var(--from); max-height: calc(100% - var(--from) - max(14px, env(safe-area-inset-bottom)) - 82px);
+  position: absolute; z-index: 6; left: 10px; right: 10px; top: var(--from); max-height: calc(100% - var(--from) - max(14px, env(safe-area-inset-bottom)) - 48px);
   overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding: 16px 18px 13px; border-radius: 32px; background: var(--card); color: var(--card-fg);
   box-shadow: 0 22px 40px -22px #000a; animation: intro-in .6s .08s var(--out) both; transition: translate .45s var(--out), opacity .3s, visibility 0s .45s; }
 .intro::-webkit-scrollbar { display: none; }
@@ -21,9 +21,6 @@
 .intro .pickup { min-width: 0; height: 56px; gap: 10px; overflow: hidden; font-size: 20px; isolation: isolate; }
 .intro .pickup:disabled { opacity: .6; animation: none; }
 .intro .pickup > * { position: relative; }
-/* The reading time, filling the button from the left. */
-.intro .pickup .intro-fill { position: absolute; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ink) 22%, transparent); transform-origin: 0 50%; transition: transform .1s linear; }
-.intro .pickup em { display: grid; place-items: center; min-width: 28px; height: 28px; padding-top: 1px; border-radius: 50%; background: var(--ink); color: var(--mint); font: 400 17px var(--display); font-variant-numeric: tabular-nums; }
 .intro-wait { margin-top: 9px; font-size: 14.5px; font-weight: 650; text-align: center; color: var(--pop); }
 .intro .fine { margin-top: 9px; font-size: 12.5px; line-height: 1.28; }
 
@@ -47,7 +44,7 @@
 }
 
 @media (min-width: 900px) and (min-height: 600px) {
-  .intro { --from: calc(22px + var(--u) * 34 + 8px); left: var(--side); right: auto; width: var(--rail); max-height: calc(100% - var(--from) - 122px); padding: 22px 24px 16px; border-radius: 38px; }
+  .intro { --from: calc(22px + var(--u) * 34 + 8px); left: var(--side); right: auto; width: var(--rail); max-height: calc(100% - var(--from) - 26px); padding: 22px 24px 16px; border-radius: 38px; }
   .intro .fine { text-align: left; }
   .intro-wait { text-align: left; }
   .call[data-intro] .stage { translate: none; }      /* the card is beside the caller here, not over it */
@@ -55,4 +52,18 @@
 
 @media (hover: hover) {
   .intro-later:hover { scale: 1.04; }
+}
+
+.intro-go[data-signin] .pickup { font-size:17px; line-height:1.12; text-align:center; padding:0 12px; gap:6px; }
+.intro-go[data-signin] .pickup span { text-wrap:balance; }
+@media(max-width:380px) {
+  .intro-go[data-signin] .pickup { font-size:16px; padding:0 8px; }
+}
+
+@media (max-width:899px), (max-height:599px) {
+  .call[data-intro] .stage { --u:min(.21vw,.097svh,1px); }
+  .call[data-intro] .stage .char.first { left:36%; }
+  .call[data-intro] .stage .char.second { left:64%; }
+  .call[data-intro] .stage .char.lead { margin:0; }
+  .intro { max-width:550px; margin-inline:auto; }
 }

@@ -4,8 +4,8 @@ import { Back, Go, Letters } from "../ui.jsx";
 
 const LINEUP = [["client", 150, 26], ["pm", 122, 58], ["papa", 132, 0], ["founder", 100, 42], ["mummy", 150, 70]];     // who, width, how far down
 const STEPS = [
-  ["Pick a call", "The home screen shows who is calling and what they want."],
-  ["Read the brief", "Two sentences on the situation, and the baseline you must beat. You always know it before you pick up."],
+  ["Pick a call", "Browse the categories or search for a caller. Pick a card to see the situation."],
+  ["Read the brief", "Read what happened and what you need to achieve. Sign in when you’re ready to pick up."],
   ["Pick up and talk", "The caller speaks first. You reply out loud. They push back, guilt-trip, stall and bargain like the real person would."],
   ["Get your result", "Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time."],
 ];
@@ -47,13 +47,13 @@ export default function About({ scenarios = [], onTour, onBack }) {
     : CALLS.map(([id, who, what]) => [id, id, who, what, tones(castOf(id).screen)]);
 
   return (
-    <main className="screen scroll about" style={tones("cream")}>
+    <main className="screen scroll about">
       <section className="about-hero" style={tones("blue")}>
         <div className="top"><button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button><span className="tag">How it works</span></div>
         <h1 className="display"><Letters text="The calls" /><br /><Letters text="you dread." from={9} /></h1>
         <p className="lead">
-          A voice game for practising them. An AI character phones you, you answer out loud in Hinglish,
-          and you try to get your way without wrecking the relationship.
+          Practise with an AI caller. Answer out loud in Hinglish,
+          then try to get your way without wrecking the relationship.
         </p>
         <div className="lineup">
           {LINEUP.map(([id, size, down], i) => (

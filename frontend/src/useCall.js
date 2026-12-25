@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openCallSocket } from "./api.js";
 import { token } from "./auth.js";
 
-// phase, before the call: "" (not asked for yet), asking (the browser is asking for the microphone), briefing (ready, and
-// held until begin()), blocked (no microphone: `problem` says why). Then: connecting, talking (the caller),
-// listening (your turn), thinking, missed (your turn again).
+// Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), thinking, missed (your turn again).
 const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", problem: "", game: null, seconds: 0 };
 /** A call that has not begun: who is calling, and the meter and the number it opens with. */
 const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scenario.cast[0].id, game: { meter: scenario.meter_start, offer: scenario.open ?? null } });
@@ -18,10 +16,6 @@ const noMicrophone = error => (["NotFoundError", "OverconstrainedError"].include
  * The server sends a "lines" message, then one audio file per line. We play them in order,
  * tell the server when we are done ("played", and how many ms the player had waited for the reply),
  * and only then send microphone audio again.
- *
- * A call can be started in two steps, so that one tap is enough: start(scenario, carry, { hold: true }) asks for the
- * microphone and the sound at once, inside the tap, and then waits. Nothing is sent and no connection is opened, so
- * the server has not started a call and no token is used, until begin(). Leaving before that costs nothing.
  *
  * Phones pause a page's sound for a message or a switched app, and the microphone can stop without a word. Either one
  * used to leave the call hanging, so playing has a time limit and a microphone that goes quiet is opened again.
@@ -43,7 +37,6 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     if (!c) return;
     call.current = null;
     c.live = false;
-    c.open?.();      // held before it began: let it see that it is over
     clearInterval(c.ticker);
     cancelAnimationFrame(c.frame);
     clearInterval(c.watch);
@@ -58,20 +51,11 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
   /** Show a call that is not being started yet: the screen is ready, and start() waits for the player. */
   const ready = useCallback(scenario => { stop(); setView(quiet(scenario)); }, [stop]);
 
-  /** Let a held call begin. False if no call is waiting, so the caller of this can start one instead. */
-  const begin = useCallback(() => {
-    const c = call.current;
-    if (!c || c.socket) return false;
-    c.go = true;          // still asking for the microphone: it begins as soon as that is done
-    c.open?.();
-    return true;
-  }, []);
-
-  const start = useCallback(async (scenario, carry, { hold = false } = {}) => {
+  const start = useCallback(async (scenario, carry) => {
     stop();
     const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
                 turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
-                kind: scenario.kind, leaving: false, source: null, go: !hold, open: null,
+                kind: scenario.kind, leaving: false, source: null,
                 spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
@@ -104,11 +88,6 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       c.stream.getTracks().forEach(track => track.stop());
       if (c.context.state !== "closed") c.context.close().catch(() => {});
       return;
-    }
-    if (!c.go) {
-      patch({ phase: "briefing", status: "Incoming call" });
-      await new Promise(open => { c.open = open; });
-      if (!c.live) return;      // they left before it began: no connection was opened, and stop() let the microphone go
     }
     patch({ phase: "connecting", status: "Connecting" });
 
@@ -248,5 +227,5 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     return false;
   }, [stop]);
 
-  return { ...view, stage, start, begin, ready, hangUp };
+  return { ...view, stage, start, ready, hangUp };
 }

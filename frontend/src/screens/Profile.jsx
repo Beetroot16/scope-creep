@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { myCall, myCalls, myRecording } from "../auth.js";
-import { tones } from "../cast.jsx";
+import { Character, sceneOf } from "../cast.jsx";
 import { clock, together } from "../format.js";
-import { Back, Check, Go, Tokens } from "../ui.jsx";
+import { Arrow, Check, Tokens } from "../ui.jsx";
 import { Note } from "./Result.jsx";
-import "../profile.css";
+import { AccountGate, AccountNav } from "./AccountLayout.jsx";
 
 const when = time => new Date(time).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const paid = tokens => (tokens ? `${tokens} ${tokens === 1 ? "token" : "tokens"} used` : "No tokens used");
@@ -51,9 +51,9 @@ function PastCall({ me, call, scenarios, onBack }) {
   const listen = () => { setSound("loading"); myRecording(me, call.id).then(setSound).catch(() => setSound("none")); };
 
   return (
-    <main className="screen scroll profile" style={tones("cream")}>
+    <main className="screen scroll profile">
+      <AccountNav page="detail" onBack={onBack}/>
       <div className="profile-in">
-        <div className="top"><button className="round" aria-label="Back to my profile" onClick={onBack}><Back /></button></div>
         <h1 className="display">{titleOf(call, scenarios)}</h1>
         <p className="soft-line">{[callerOf(call, scenarios), when(call.started_at), call.duration_s != null && clock(call.duration_s), paid(call.play_tokens)].filter(Boolean).join(" / ")}</p>
 
@@ -71,7 +71,7 @@ function PastCall({ me, call, scenarios, onBack }) {
             {losses.length > 0 && (
               <section>
                 <h2>{shown.kind === "refuse" ? "Where the caller lost their grip" : "Where you lost them"}</h2>
-                <ul className="losses">{losses.map(t => <li key={t.i}><b>{t.by}</b><p>{t.heard}{t.lines[0] && <small>{t.lines[0].name}: {t.lines[0].text}</small>}</p></li>)}</ul>
+                <ul className="losses">{losses.map(t => <li key={t.i}><b>{t.by}</b><p>{t.heard}{t.lines?.[0] && <small>{t.lines[0].name}: {t.lines[0].text}</small>}</p></li>)}</ul>
               </section>
             )}
 
@@ -87,7 +87,7 @@ function PastCall({ me, call, scenarios, onBack }) {
                   {turns.map((t, i) => (
                     <li key={i}>
                       {t.heard && <p className="you"><small>You</small>{t.heard}</p>}
-                      {t.lines.map((l, n) => <p key={n}><small>{l.name}</small>{l.text}</p>)}
+                      {t.lines?.map((l, n) => <p key={n}><small>{l.name}</small>{l.text}</p>)}
                       <em>{shown.meter}: {t.meter}</em>
                     </li>
                   ))}
@@ -105,21 +105,24 @@ function PastCall({ me, call, scenarios, onBack }) {
 export default function Profile({ account, scenarios, notice, onSignIn, onSignOut, onBack }) {
   const me = account.me;
   const [calls, setCalls] = useState(null);
+  const [retry, setRetry] = useState(0);
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(null);
 
   useEffect(() => {
     if (!me) return;
+    setProblem("");
     let timer, tries = 0, gone = false;
     const load = () => myCalls().then(all => {
       if (gone) return;
       setCalls(all);
       if (all[0] && !all[0].saved && tries++ < 6) timer = setTimeout(load, 5000);      // the last call is still being saved
-    }).catch(() => { if (!gone) setProblem("Could not load your calls. Go back and try again."); });
+    }).catch(() => { if (!gone) setProblem("Could not load your calls."); });
     load();
     return () => { gone = true; clearTimeout(timer); };
-  }, [me?.id]);
+  }, [me?.id, retry]);
 
+  if (!me) return <AccountGate page="profile" {...{account, notice, onSignIn, onBack}}/>;
   if (open) return <PastCall me={me} call={open} scenarios={scenarios} onBack={() => setOpen(null)} />;
 
   const best = new Map();
@@ -131,46 +134,47 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
     .map(p => ({ ...p, played: p.all.filter(s => best.has(s.id)), won: p.all.filter(s => best.get(s.id)?.won).length })).filter(p => p.played.length);
 
   return (
-    <main className="screen scroll profile" style={tones("cream")}>
-      <div className="profile-in">
-        <div className="top"><button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button>{me && <button className="soft" onClick={onSignOut}>Sign out</button>}</div>
-        <h1 className="display">{me ? me.name : "My profile"}</h1>
-        {!me && (account.needed && account.checked ? <Go className="signin" onClick={onSignIn}>Sign in with Google</Go> : <p className="soft-line">{notice || "Loading..."}</p>)}
-        {me && (
-          <>
-            <section className="wallet"><Tokens left={me.tokens} /><p>{me.tokens === null ? "You are an admin, so calls are free." : me.tokens === 0 ? "You have used all your tokens, so you cannot start another call. Your past calls stay here." : "Each call uses 1 token."}</p></section>
-            {problem && <p className="notice" role="alert">{problem}</p>}
-            {!calls && !problem && <p className="soft-line">Loading your calls...</p>}
-            {packs.length > 0 && (
-              <section>
-                <h2>Levels</h2>
-                {packs.map(p => (
-                  <div className="levels" key={p.pack}>
-                    <h3>{p.pack}<small>{p.won} of {p.all.length} won</small></h3>
-                    <ul>{p.played.map(s => <li key={s.id} data-won={best.get(s.id).won || undefined}>{best.get(s.id).won && <Check size={15} />}<span>{s.title}</span><b>{best.get(s.id).score}</b></li>)}</ul>
-                  </div>
-                ))}
-              </section>
-            )}
-            {calls && (
-              <section>
-                <h2>Past calls</h2>
-                {calls.length === 0 && <p className="empty">No calls yet. Pick one and it will be saved here.</p>}
-                <ul className="past">
-                  {calls.map(c => (
-                    <li key={c.id}>
-                      <button disabled={!c.saved} onClick={() => setOpen(c)}>
-                        <span><b>{titleOf(c, scenarios)}</b><small>{[callerOf(c, scenarios), when(c.started_at), paid(c.play_tokens)].filter(Boolean).join(" / ")}</small>
-                          <small>{c.saved ? c.verdict || "You hung up" : "Not saved yet"}</small></span>
-                        {c.score != null && <em data-won={c.won || undefined}>{c.won ? "Won" : "Lost"} {c.score}</em>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
+    <main className="screen scroll profile">
+      <AccountNav page="profile" onBack={onBack} onSignOut={onSignOut}/>
+      <div className="account-grid">
+        <div>
+          <small className="account-label">My profile</small>
+          <h1 className="display">{me.name}</h1>
+          <section className="wallet"><Tokens left={me.tokens} /><p>{me.tokens === null ? "You are an admin, so calls are free." : me.tokens === 0 ? "You have used all your tokens, so you cannot start another call. Your past calls stay here." : "Each call uses 1 token."}</p></section>
+          <button className="account-action" onClick={onBack}>Pick your call <Arrow/></button>
+          {packs.length > 0 && (
+            <section>
+              <h2>Levels</h2>
+              {packs.map(p => (
+                <div className="levels" key={p.pack}>
+                  <h3>{p.pack}<small>{p.won} of {p.all.length} won</small></h3>
+                  <ul>{p.played.map(s => <li key={s.id} data-won={best.get(s.id).won || undefined}>{best.get(s.id).won && <Check size={15} />}<span>{s.title}</span><b>{best.get(s.id).score}</b></li>)}</ul>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+        <section className="history">
+          <h2>Past calls</h2>
+          {problem && <p role="alert">{problem} <button className="soft" onClick={() => setRetry(n => n+1)}>Try again</button></p>}
+          {!calls && !problem && <p role="status">Loading your calls…</p>}
+          {calls && <>
+            {calls.length === 0 && <p className="empty">No calls yet. Pick one and it will be saved here.</p>}
+            <ul className="past">
+              {calls.map(c => {
+                const scenario = scenarios.find(s => s.id === c.scenario);
+                return <li key={c.id}>
+                  <button disabled={!c.saved} onClick={() => setOpen(c)}>
+                    {scenario && <div className="past-face" style={sceneOf(scenario)}><Character id={scenario.cast[0].id} size={62} tall={92} eyes={42}/></div>}
+                    <span><b>{titleOf(c, scenarios)}</b><small>{[callerOf(c, scenarios), when(c.started_at), paid(c.play_tokens)].filter(Boolean).join(" / ")}</small>
+                      <small>{c.saved ? c.verdict || "You hung up" : "Not saved yet"}</small></span>
+                    {c.score != null && <em data-won={c.won || undefined}>{c.won ? "Won" : "Lost"} {c.score}</em>}
+                  </button>
+                </li>;
+              })}
+            </ul>
+          </>}
+        </section>
       </div>
     </main>
   );

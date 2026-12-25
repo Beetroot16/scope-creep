@@ -8,7 +8,7 @@ const NEW = (new URLSearchParams(window.location.search).get("try") || "landlord
 /** Every caller in every mood, for whoever is drawing them. Open the page at #cast. */
 export default function CastSheet({ onBack }) {
   return (
-    <main className="screen scroll sheet-page" style={tones("cream")}>
+    <main className="screen scroll sheet-page" style={tones("ink")}>
       <div className="top"><button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button><span className="tag">The cast</span></div>
       {[...Object.keys(CAST), ...NEW].map(id => (
         <section key={id}>

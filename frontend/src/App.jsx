@@ -12,16 +12,12 @@ import About from "./screens/About.jsx";
 import CastSheet from "./screens/CastSheet.jsx";
 import Profile from "./screens/Profile.jsx";
 import Leaderboard from "./screens/Leaderboard.jsx";
-import Tutorial, { tourSeen } from "./screens/Tutorial.jsx";
+import Landing from "./screens/Landing.jsx";
+import Tutorial from "./screens/Tutorial.jsx";
 
-const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
+const PAGES = { "#calls": "home", "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
+const RETURN_PAGE = "scopecreep.returnPage";
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-/**
- * How long the situation stays up before a call begins by itself: 5 to 8 seconds, by how much there is to read,
- * and 4 for a call played before. The situations in the game run from 30 to 55 words, which is what the scale is set to.
- */
-const readingTime = (s, progress) => (progress[s.id] ? 4000 : Math.max(5000, Math.min(8000, 1400 + 120 * `${s.brief} ${s.goal}`.trim().split(/\s+/).length)));
-
 /**
  * A challenge link is /?call=<id>&beat=<score>. It is read once, taken out of the address, and kept for this tab,
  * so it survives the trip to Google and back when the player has to sign in first.
@@ -38,15 +34,20 @@ function challenge() {
   try { return JSON.parse(sessionStorage.getItem("scopecreep.challenge")); } catch { return null; }
 }
 
-/**
- * Someone who has never been here gets the guided tour before the home screen. Not when a friend's challenge brought
- * them, and not on the way back from Google sign-in.
- */
-function firstVisit() {
-  if (tourSeen() || Object.keys(readProgress()).length) return false;
-  const asked = new URLSearchParams(window.location.search);
-  if (["call", "code", "error", "error_description"].some(key => asked.has(key)) || window.location.hash.includes("access_token")) return false;
-  try { return !sessionStorage.getItem("scopecreep.challenge"); } catch { return true; }
+// Keep shared calls and the return from Google on the play path.
+function entryScreen() {
+  if (PAGES[location.hash]) return PAGES[location.hash];
+  const asked = new URLSearchParams(location.search);
+  if (asked.has("call")) return "home";
+  if (["code", "error", "error_description"].some(key => asked.has(key)) || location.hash.includes("access_token")) {
+    try {
+      const page = sessionStorage.getItem(RETURN_PAGE);
+      if (page === "profile" || page === "leaderboard") return page;
+    } catch { /* Storage can be disabled. */ }
+    return "home";
+  }
+  try { if (sessionStorage.getItem("scopecreep.challenge")) return "home"; } catch { /* private window */ }
+  return "landing";
 }
 
 /** Change screen. The new one opens as a circle from wherever the player last touched. */
@@ -59,11 +60,10 @@ export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || (firstVisit() ? "tour" : "home"));   // home, tour, about, call, result, cast, profile, leaderboard
+  const [screen, setScreen] = useState(entryScreen);
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
-  const [intro, setIntro] = useState(null);             // { mode, ms }: how the call on screen begins. See open().
   const [notice, setNotice] = useState("");
   const [account, setAccount] = useState({ needed: false, me: null, checked: false });      // guests on a public link need none
   const [turns, setTurns] = useState([]);               // the finished call, turn by turn
@@ -71,11 +71,12 @@ export default function App() {
   const phone = useRef(null);
 
   useEffect(() => {
+    try { sessionStorage.removeItem(RETURN_PAGE); } catch { /* Private mode. */ }
     loadCalls()
       .then(data => {
         setScenarios(data.scenarios);
         setRecording(data.recording);
-        if (!data.signin) return;
+        if (!data.signin) return setAccount({ needed: false, me: null, checked: true });
         const failed = new URLSearchParams(window.location.search).get("error_description");
         if (failed) setNotice("Google sign-in did not work: " + failed);
         connect(data.signin);
@@ -131,35 +132,35 @@ export default function App() {
     },
   });
 
-  const startSignIn = () => signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
+  function startSignIn() {
+    try {
+      if (screen === "profile" || screen === "leaderboard") sessionStorage.setItem(RETURN_PAGE, screen);
+      else sessionStorage.removeItem(RETURN_PAGE);
+    } catch { /* Sign-in still works without a saved destination. */ }
+    return signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
+  }
   const leave = () => signOut().then(() => setAccount({ needed: true, me: null, checked: true }));
 
-  /**
-   * One tap opens a call. The situation floats over the call screen for as long as it takes to read, and then the call
-   * begins by itself. The microphone and the sound are asked for here, inside the tap, because a browser gives them
-   * only to a tap. Nothing reaches the game server until the call begins, so leaving before that uses no token.
-   * A call that no tap opened (a friend's link, a call that took a while to be made) waits for "Pick up" instead,
-   * and so does every call for someone who asked their device for less motion.
-   */
+  const needsSignIn = account.needed && !account.me;
   function open(s, tapped = true) {
-    if (account.needed && !account.me) {
-      // Remember which call was picked, the way a friend's link is remembered, so it opens after Google sends them back.
-      try { sessionStorage.setItem("scopecreep.challenge", JSON.stringify({ id: s.id, beat: 0 })); } catch { /* private mode: they pick it again */ }
-      return startSignIn();
-    }
     if (account.me?.tokens === 0) return move(() => setScreen("profile"));      // it says there are none left
     sfx.tap();
-    const byHand = tapped && (navigator.userActivation ? navigator.userActivation.isActive : true);
-    const mode = byHand && !still() ? "auto" : "manual";
-    move(() => { setScenario(s); setNotice(""); setIntro({ mode, ms: readingTime(s, progress) }); setScreen("call"); });
-    if (mode === "auto") call.start(s, carryFor(s, scenarios, progress), { hold: true });
-    else call.ready(s);
+    call.ready(s);
+    move(() => { setScenario(s); if (tapped) setNotice(""); setScreen("call"); });
   }
 
-  /** The situation has been read, or the player would not wait: the call begins. */
+  // Only an explicit pickup can request the microphone or begin a call.
   function pickUp() {
+    if (needsSignIn) {
+      if (!account.checked) return;
+      // Store the choice only when leaving for Google. Declining a preview
+      // must never put the caller back on screen on the next visit.
+      try { sessionStorage.setItem("scopecreep.challenge", JSON.stringify({ id: scenario.id, beat })); } catch { /* private window */ }
+      return startSignIn();
+    }
+    if (account.me?.tokens === 0) return move(() => setScreen("profile"));
     sfx.pickup();
-    if (!call.begin()) call.start(scenario, carryFor(scenario, scenarios, progress));      // none is held: this press is the tap ("Pick up", or "Try again" after the microphone was refused)
+    call.start(scenario, carryFor(scenario, scenarios, progress));
   }
 
   function home() {
@@ -169,22 +170,32 @@ export default function App() {
     move(() => setScreen("home"));
   }
 
-  // A friend's link opens their call, once the calls are here and the player may play.
+  // Shared calls and Google returns always open the brief and wait for pickup.
   const dared = useRef(false);
   useEffect(() => {
     if (dared.current || !dare || !scenarios.length || screen !== "home") return;
-    if (account.needed && !account.me) return;       // not signed in yet: the home screen says so, and the link waits
+    if (account.needed && !account.checked) return;
     dared.current = true;
     try { sessionStorage.removeItem("scopecreep.challenge"); } catch { /* private mode */ }
     const wanted = scenarios.find(s => s.id === dare.id);
     if (wanted) open(wanted, false);
-    else setDare(null);
+    else { setDare(null); setNotice("That call is unavailable. Pick another one below."); }
   }, [dare, scenarios, account, screen]);
   const beat = dare && scenario && dare.id === scenario.id ? dare.beat : 0;
 
-  // The about page has its own address (#about), so it can be shared directly.
+  // Native links between the story and the picker also work with browser Back.
   useEffect(() => {
-    const wanted = Object.keys(PAGES).find(hash => PAGES[hash] === screen) || "";
+    function navigate() {
+      if (screen === "call" && !needsSignIn) return;
+      const target = PAGES[location.hash] || "landing";
+      move(() => setScreen(target));
+    }
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [screen, needsSignIn]);
+
+  useEffect(() => {
+    const wanted = screen === "call" || screen === "result" ? "#calls" : Object.keys(PAGES).find(hash => PAGES[hash] === screen) || "";
     if (window.location.hash !== wanted) window.history.replaceState(null, "", window.location.pathname + window.location.search + wanted);
   }, [screen]);
 
@@ -213,12 +224,13 @@ export default function App() {
 
   let page;
   const tour = () => { sfx.tap(); move(() => setScreen("tour")); };      // the tap also lets the tour's voice start at once
-  if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
+  if (screen === "landing") page = <Landing onTour={tour} />;
+  else if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
   else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
   else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
-  else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} intro={intro && { ...intro, recording, tokens: account.me?.tokens, beat, onStart: pickUp, onCancel: home }} />;
+  else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} intro={{ recording, tokens: account.me?.tokens, beat, needsSignIn, checking: needsSignIn && !account.checked, notice, onStart: pickUp, onCancel: home }} />;
   else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
     page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
