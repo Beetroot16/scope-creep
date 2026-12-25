@@ -1,0 +1,26 @@
+/* Make your own call: a card at the end of the list of calls. */
+.own { margin-top: 34px; padding: 22px 20px 20px; border-radius: 34px; background: var(--ink); color: var(--cream); max-width: 760px; }
+.own h2 { font-size: 30px; color: var(--gold); line-height: .95; }
+.own-note { margin-top: 8px; font-size: 15.5px; font-weight: 550; line-height: 1.28; opacity: .85; }
+.own textarea { display: block; width: 100%; margin-top: 14px; padding: 14px 16px; border: 0; border-radius: 20px; resize: none; background: var(--cream); color: var(--ink); font: 600 17px/1.3 var(--text); }
+.own textarea::placeholder { color: color-mix(in srgb, var(--ink) 48%, transparent); }
+.own textarea:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.own-pick { margin-top: 16px; font-size: 12.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+.own-foods { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 8px -20px 0; padding: 4px 20px 6px; }
+.own-foods::-webkit-scrollbar { display: none; }
+.own-foods button { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0; opacity: .62; transition: opacity .2s, scale .25s var(--spring); }
+.own-foods button[aria-checked=true] { opacity: 1; scale: 1.06; }
+.own-mug { position: relative; display: block; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: var(--bg); box-shadow: 0 0 0 3px transparent; transition: box-shadow .2s; }
+.own-foods [aria-checked=true] .own-mug { box-shadow: 0 0 0 3px var(--gold); }
+.own-foods small { font-size: 12.5px; font-weight: 700; line-height: 1.05; text-align: center; }
+.own-problem { margin-top: 12px; padding: 10px 14px; border-radius: 16px; background: var(--rani); color: #fff; font-size: 15px; font-weight: 600; line-height: 1.25; }
+.own-go { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 60px; margin-top: 16px; border-radius: 32px; background: var(--mint); color: var(--ink); font-size: 19px; font-weight: 750; transition: scale .25s var(--spring); }
+.own-go:active { scale: .96; }
+.own-go:disabled { background: color-mix(in srgb, var(--cream) 22%, transparent); color: var(--cream); }
+.own-go i { font-style: normal; display: inline-block; animation: dot 1s infinite; }
+.own-go i:nth-child(2) { animation-delay: .15s; } .own-go i:nth-child(3) { animation-delay: .3s; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .own { margin-top: 48px; padding: 28px; border-radius: 40px; }
+  .own-foods { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 4px 0 6px; }
+}
+@media (hover: hover) { .own-foods button:hover { opacity: 1; } .own-go:not(:disabled):hover { scale: 1.02; } }

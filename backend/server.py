@@ -40,6 +40,7 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import sherpa_onnx
@@ -50,6 +51,7 @@ from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 from websockets.sync.server import serve
 
+import custom
 import scenarios
 import turns
 import version
@@ -66,6 +68,8 @@ FILE_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".c
 PORT = int(os.environ.get("PORT", 8765))
 MAX_LIVE = int(os.environ.get("MAX_LIVE_CALLS", 3))      # calls at the same time
 MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # per run, so a shared link cannot use up the credits
+MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may make up, per run
+KEEP_MADE = 200                                           # made-up calls remembered at once
 VOICE_MODEL = "bulbul:v4-flash"
 MIC_RATE, VOICE_RATE = 16000, 24000
 FRAME_MS = 30
@@ -281,6 +285,7 @@ class Server:
     def __init__(self, client, code, team):
         self.client, self.code, self.team = client, code, team
         self.live, self.calls = threading.Semaphore(MAX_LIVE), 0
+        self.custom, self.made, self.making = {}, 0, threading.Lock()      # calls players made up, by id
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -296,6 +301,9 @@ class Server:
             signin = None if PUBLIC else {"url": self.team.url, "key": self.team.key}      # both are public values
             body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin}).encode()
             kind, status = "application/json", HTTPStatus.OK
+        elif path == "/api/custom":
+            answer, status = self.make_call(request.path) if self.allowed(origin) else ({"error": "This site may not use the game server."}, HTTPStatus.FORBIDDEN)
+            body, kind = json.dumps(answer).encode(), "application/json"
         elif path == "/health":
             body, kind, status = b"ok", "text/plain", HTTPStatus.OK
         elif PUBLIC:
@@ -312,6 +320,28 @@ class Server:
             headers["Access-Control-Allow-Origin"] = origin if ALLOWED_ORIGINS else "*"
             headers["Vary"] = "Origin"
         return Response(status.value, status.phrase, headers, body)
+
+    def make_call(self, address):
+        """A call the player described. Runs in this request's own thread, so the wait for the model holds nobody else up."""
+        asked = parse_qs(urlsplit(address).query)
+        text, food = asked.get("text", [""])[0].strip()[:custom.TEXT_LIMIT], asked.get("food", [""])[0]
+        if len(text) < 4:
+            return {"error": "Describe the situation in a few words first."}, HTTPStatus.BAD_REQUEST
+        with self.making:
+            if self.made >= MAX_MADE:
+                return {"error": "No more made-up calls today. Play one from the list."}, HTTPStatus.TOO_MANY_REQUESTS
+            self.made += 1
+        try:
+            scenario = custom.make(self.client, text, food)
+        except Exception as error:
+            print(f"Made-up call failed: {str(error)[-200:]}", flush=True)
+            return {"error": str(error) if isinstance(error, custom.Unusable) else "Could not write that call. Try again."}, HTTPStatus.BAD_GATEWAY
+        with self.making:
+            while len(self.custom) >= KEEP_MADE:
+                del self.custom[next(iter(self.custom))]
+            self.custom[scenario["id"]] = scenario
+        print(f"Made-up call {scenario['id']}: {scenario['title']}", flush=True)
+        return custom.public(scenario), HTTPStatus.OK
 
     def frontend_file(self, path):
         """A file from the built frontend, for guests."""
@@ -331,7 +361,7 @@ class Server:
     def handle(self, ws):
         try:
             hello = json.loads(ws.recv(timeout=10))
-            scenario = scenarios.BY_ID[hello["scenario"]]
+            scenario = scenarios.BY_ID.get(hello["scenario"]) or self.custom[hello["scenario"]]      # a call from the list, or one a player made up
             carry = [c for c in hello.get("carry", []) if isinstance(c, str)]
         except ConnectionClosed:
             return

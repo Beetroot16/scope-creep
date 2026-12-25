@@ -14,3 +14,11 @@ export function openCallSocket() {
   socket.binaryType = "arraybuffer";
   return socket;
 }
+
+/** A call the player described: the server writes the caller and returns the call, ready to play. */
+export async function makeCall(text, food) {
+  const response = await fetch(`${BACKEND}/api/custom?text=${encodeURIComponent(text)}&food=${encodeURIComponent(food)}`);
+  const answer = await response.json().catch(() => null);
+  if (!response.ok || !answer?.id) throw new Error(answer?.error || "The server answered " + response.status);
+  return answer;
+}

@@ -5,6 +5,7 @@ import { skills, unlocked } from "../progress.js";
 import "../home-extras.css";
 import { setSound, sfx, soundOn } from "../sounds.js";
 import { Arrow, Check, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
+import Custom from "./Custom.jsx";
 
 const ORDER = ["Warm-up", "Office", "Work", "Family", "Campus", "Friends", "Everyday", "Caught"];     // packs not named here come last
 const NOTES = {
@@ -154,6 +155,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         </section>
       ))}
 
+      <Custom onMade={onPick} />
       <button className="about-link" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
       <p className="credit">Voices, ears and brains by Sarvam AI.</p>
       </div>
