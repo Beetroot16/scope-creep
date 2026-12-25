@@ -233,7 +233,7 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are three kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes) and `stall` (keep them on the line). Copy the closest existing call and change it.
 
-Three optional fields: `fail` (something the player can do that loses at once), `endings` (the call's own words for a result) and `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
+Four optional fields: `fail` (something the player can do that loses at once), `second` (for two characters: when the second one speaks, instead of the usual one short reaction), `endings` (the call's own words for a result) and `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
 
 **The character comes for free.** Every caller is something to eat: Mehta is a samosa, Papa is a coconut, Mummy is a raw mango. A cast id the frontend has not seen gets something from the pantry (a laddu, a momo, a mirchi), a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: the food's name, a shape, three colours, where the eyes and mouth sit, and any extras (a leaf, a bindi, a headset). Do not make the body red: callers turn red as they lose patience.
 
