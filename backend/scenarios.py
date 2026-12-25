@@ -15,6 +15,21 @@ Optional:
 """
 
 SCENARIOS = [
+    # ---- Warm-up: one easy call, so a new player wins something in the first minute ----
+    {
+        "id": "chai", "pack": "Warm-up", "kind": "number", "better": "low",
+        "title": "Paanch Rupaye Zyada",
+        "cast": [{"id": "chaiwala", "name": "Raju", "role": "Chaiwala at the corner", "voice": "sunny_hi_reels"}],
+        "brief": "Your cutting chai was Rs 10 yesterday. Today Raju says Rs 15, with a smile, as if nothing happened.",
+        "goal": "Pay Rs 10 or less. Give him one good reason and he will listen.",
+        "you": "a regular customer at Raju's chai stall",
+        "unit": "rupees", "open": 15, "target": 10, "limit": 8,
+        "meter": "Raju's mood", "meter_start": 70, "max_turns": 6, "limit_s": 120,
+        "opening": [{"who": "chaiwala", "say": "अरे भैया, आ गए! ये लो आपकी cutting chai। पंद्रह रुपये हुए।"}],
+        "prompt": """Raju runs a small chai stall and knows the player by face. He is cheerful, chatty and not a hard bargainer. He raised the price today because milk and sugar cost more, and he says so once: "doodh mehenga ho gaya bhaiya".
+This is meant to be an easy first win. He comes down a rupee or two for any polite reason at all: the player is a regular, it was ten rupees yesterday, they will buy two, they bring friends here, they have exact change. Two decent reasons are enough for him to say ten. He only holds at fifteen if the player gives no reason, just says no, or is rude.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
     {
         "id": "pm", "pack": "Office", "level": 1, "kind": "number", "better": "high",
         "title": "Scope Creep",
