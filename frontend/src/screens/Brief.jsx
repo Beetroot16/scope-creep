@@ -3,9 +3,10 @@ import { Character, sceneOf, u } from "../cast.jsx";
 import { names } from "../format.js";
 import { sfx } from "../sounds.js";
 import { Back, Letters, Phone, PhoneDown, nameSize } from "../ui.jsx";
+import "../result-extras.css";
 
 /** The situation and the baseline to beat, shown as an incoming call. */
-export default function Brief({ scenario, recording, onPickUp, onBack }) {
+export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack }) {
   const two = scenario.cast.length > 1;
   const title = names(scenario).join(" & ");
 
@@ -30,6 +31,7 @@ export default function Brief({ scenario, recording, onPickUp, onBack }) {
 
       <div className="brief-head">
         <p className="ringing"><i />{two ? "Incoming situation" : "Incoming call"}</p>
+        {beat > 0 && <p className="dare"><b>Challenge</b>Beat {beat} points</p>}
         <h1 className="display" style={{ fontSize: u(nameSize(title)) }}><Letters text={title} /></h1>
         <p className="role dots">{scenario.cast.map(c => <span key={c.id}>{c.role}</span>)}</p>
       </div>

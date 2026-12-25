@@ -13,6 +13,8 @@ const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard:
  *
  * How loud the caller and the player are changes every frame, so it does not go through React:
  * attach `stage` to an element and it gets --v (the caller's voice) and --l (the player's), both 0 to 1.
+ *
+ * onResult also gets the call's turns: [{ said, before, after, reply }], the meter before and after each thing the player said.
  */
 export function useCall({ onResult, onCoach, onDropped }) {
   const [view, setView] = useState(QUIET);
@@ -37,7 +39,8 @@ export function useCall({ onResult, onCoach, onDropped }) {
 
   const start = useCallback(async (scenario, carry) => {
     stop();
-    const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0 };
+    const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
+                turns: [], said: null, meter: scenario.meter_start };     // turns: what the player said and what it did to the meter
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
     setView({ ...QUIET, phase: "connecting", status: "Connecting", speaker: scenario.cast[0].name, who: scenario.cast[0].id,
@@ -116,13 +119,19 @@ export function useCall({ onResult, onCoach, onDropped }) {
         c.began = Date.now();
         c.ticker = setInterval(() => patch({ seconds: (Date.now() - c.began) / 1000 }), 250);
       }
-      if (m.t === "lines") { c.speaking = true; c.pending.push(...m.lines); c.chain = c.chain.then(() => patch({ game: m.game })); }
-      if (m.t === "heard") patch({ phase: "thinking", heard: m.text, status: "Thinking" });
+      if (m.t === "lines") {
+        const meter = m.game?.meter;
+        if (c.said !== null && typeof meter === "number") c.turns.push({ said: c.said, before: c.meter, after: meter, reply: m.lines[0]?.text || "" });
+        if (typeof meter === "number") c.meter = meter;
+        c.said = null;
+        c.speaking = true; c.pending.push(...m.lines); c.chain = c.chain.then(() => patch({ game: m.game }));
+      }
+      if (m.t === "heard") { c.said = m.text; patch({ phase: "thinking", heard: m.text, status: "Thinking" }); }
       if (m.t === "again") patch({ phase: "missed", status: "Missed that. Say it again." });
       if (m.t === "result") {
         c.speaking = true;
         clearInterval(c.ticker);
-        c.chain = c.chain.then(() => { c.finished = true; handlers.current.onResult(m.result); });
+        c.chain = c.chain.then(() => { c.finished = true; handlers.current.onResult(m.result, c.turns); });
       }
       if (m.t === "debrief") c.chain = c.chain.then(() => handlers.current.onCoach(m.debrief));
       if (m.t === "end" && m.why) why = m.why;
