@@ -53,7 +53,7 @@ You lose your hold when the player refuses plainly, says they will hang up, says
 
 # What moves the meter. A scam call is the other way round: the player wins by making the caller lose their hold.
 MOOD_RULES = {
-    None: "Rudeness: -15 to -30. Vague excuses, repeating themselves, wasting time: -5 to -12. Simply disagreeing with a reason: 0 to -5. A concrete reason, respect, or a smart trade-off: +3 to +12.",
+    None: "Rudeness: -15 to -30. Vague excuses, repeating themselves, wasting time: -5 to -12. Simply disagreeing with a reason: 0 to -5. A concrete reason, respect, or a smart trade-off: +3 to +12. Judge how the player spoke and whether they gave a reason, not how far their number is from yours: a low offer made politely is not rudeness. If what the player said makes you improve your number, it worked, so mood_change is 0 or above.",
     "refuse": "A plain refusal, saying they will hang up, saying they will call the bank or 1930 themselves, asking for it in writing, or calling it a scam: -15 to -30. Asking who you are or for your ID, or simply not answering your question: -5 to -12. Sounding scared, apologising, asking what they should do, explaining themselves: +5 to +12. Giving any personal detail (full name, address, bank, date of birth): +10 to +15.",
 }
 
@@ -257,6 +257,8 @@ class Game:
                 turn["offer"] = self.offer
         if self._accepted(turn) and turn["mood_change"] < 0:
             turn["mood_change"] = 0      # taking the number on the table cannot cost patience
+        if self.kind == "number" and -15 < turn["mood_change"] < 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
+            turn["mood_change"] = 0      # what the player said moved the number, so it worked. Rudeness (-15 or worse) still costs
         used["draft"] = turn
         return turn, said
 
