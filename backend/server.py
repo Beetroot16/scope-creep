@@ -5,6 +5,8 @@ Serves the game API at http://127.0.0.1:8765:
   GET /api/scenarios   the list of calls, and whether calls are recorded
   GET /health          "ok"
   WS  /call            one voice call
+  WS  /say             write down what a player says
+  WS  /make            a call the player described
 
 The page is on Vercel. This server runs on a host behind an https proxy (see
 Hosting in the README), or on a tester's own computer. SIGTERM, which a deploy
@@ -18,6 +20,7 @@ from a browser, for example https://scope-creep.vercel.app. Default: any.
 It only starts when the code is committed and pushed (version.py). Players sign
 in with Google on the page. Each call is logged in Supabase as it begins, with
 the player's name and the commit; a call that cannot be logged is not played.
+Logging it also takes one of the player's tokens (supabase/migrations).
 With --public, guests need no account and calls are logged under whoever is
 signed in on this machine's dashboard.
 
@@ -42,7 +45,6 @@ import wave
 from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import sherpa_onnx
@@ -78,6 +80,8 @@ MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may mak
 LAST_CALLS_S = 480                                        # on SIGTERM, how long calls in progress may take to finish
 KEEP_MADE = 200                                           # made-up calls remembered at once
 MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, a day
+EACH_MADE = int(os.environ.get("EACH_MADE_CALLS", 5))      # of those, for one player
+EACH_SAID = int(os.environ.get("EACH_SAID", 25))
 SAID_S = 30                                               # the longest one, in seconds
 VOICE_MODEL = os.environ.get("VOICE_MODEL", "bulbul:v4-pro")      # acts out a feeling given as a tag: <angry>, <shout>, [SIGH]
 PLAIN_VOICE_MODEL = "bulbul:v4-flash"                              # the fallback. It reads tags aloud, so it is never sent one
@@ -128,6 +132,7 @@ class Recording:
     def __init__(self, scenario, carry, code, tester, tester_id):
         folder = ROOT / "private" / "calls"
         folder.mkdir(parents=True, exist_ok=True)
+        self.scenario = scenario
         self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{secrets.token_hex(4)}.json"
         self.audio = bytearray()
         self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "tester": tester, "tester_id": tester_id, "code": code,
@@ -161,8 +166,20 @@ class Recording:
         self.data.update(ended=ended, duration_s=round(seconds, 1), usage=game.usage.saved())
         self.write()
 
+    def shown(self):
+        """What the page showed the player, in English letters: all they can open again under My profile."""
+        s, names = self.scenario, {c["id"]: c["name"] for c in self.scenario["cast"]}
+        said = [{"heard": t["heard"], "meter": t["meter"], "offer": t["offer"],
+                 "lines": [] if t["reply_delay_s"] == 0 else [{"name": names[l["who"]], "text": l["say"]} for l in t["lines"]]}      # 0: they cut the call before the reply
+                for t in self.data["turns"]]
+        return roman_all({"title": s["title"], "caller": " & ".join(names.values()), "cast": list(names), "goal": s["goal"], "kind": s["kind"],
+                          "unit": s.get("unit"), "meter": s["meter"], "turns": said, "result": self.data["result"], "debrief": self.data["debrief"]},
+                         s.get("lang", "hi-IN"))
+
     def close(self):
         """Nothing more will change, so it may be uploaded."""
+        if SAVE:
+            self.data["shown"] = self.shown()
         events = (self.data["usage"] or {"events": []})["events"]
         self.data.update(complete=True, totals={"cost_rs": round(sum(cost(e) for e in events), 4),
                                                 "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in events)})
@@ -365,12 +382,25 @@ class Daily:
         return True
 
 
+class Each:
+    """A daily limit for each player."""
+
+    def __init__(self, most):
+        self.most, self.players, self.lock = most, {}, threading.Lock()
+
+    def take(self, player):
+        with self.lock:
+            limit = self.players.setdefault(player, Daily(self.most))
+        return limit.take()
+
+
 class Server:
     def __init__(self, client, code, team):
         self.client, self.code, self.team = client, code, team
         self.live, self.calls = threading.Semaphore(MAX_LIVE), Daily(MAX_CALLS)
         self.custom, self.made, self.making = {}, Daily(MAX_MADE), threading.Lock()      # calls players made up, by id
         self.said = Daily(MAX_SAID)
+        self.each_made, self.each_said = Each(EACH_MADE), Each(EACH_SAID)
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -378,17 +408,14 @@ class Server:
     def page(self, connection, request):
         """Answer ordinary web requests. Returning None lets the WebSocket call through."""
         path, origin = request.path.split("?")[0], request.headers.get("Origin")
-        if path in ("/call", "/say"):
-            if self.allowed(origin) and (path == "/call" or origin or not ALLOWED_ORIGINS):      # /call checks the player's sign-in instead
+        if path in ("/call", "/say", "/make"):      # each checks the player's sign-in
+            if self.allowed(origin):
                 return None
             body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
         elif path == "/api/scenarios":
             signin = None if PUBLIC else {"url": self.team.url, "key": self.team.key}      # both are public values
             body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin}).encode()
             kind, status = "application/json", HTTPStatus.OK
-        elif path == "/api/custom":
-            answer, status = self.make_call(request.path) if self.allowed(origin) and (origin or not ALLOWED_ORIGINS) else ({"error": "This site may not use the game server."}, HTTPStatus.FORBIDDEN)
-            body, kind = json.dumps(answer).encode(), "application/json"
         elif path == "/health":
             body, kind, status = f"ok {self.code['commit']}".encode(), "text/plain", HTTPStatus.OK      # a deploy can check it took
         elif PUBLIC:
@@ -406,25 +433,49 @@ class Server:
             headers["Vary"] = "Origin"
         return Response(status.value, status.phrase, headers, body)
 
-    def make_call(self, address):
-        """A call the player described. Runs in this request's own thread, so the wait for the model holds nobody else up."""
-        asked = parse_qs(urlsplit(address).query)
-        text, food = asked.get("text", [""])[0].strip()[:custom.TEXT_LIMIT], asked.get("food", [""])[0]
+    def account(self, token):
+        """Who is asking. On a public link, guests count as the host."""
+        return (self.team if PUBLIC else self.team.player(token)).account()
+
+    def make_call(self, ws):
+        """A call the player described: {"text", "food", "token"} in, {"call"} or {"error"} out."""
+        try:
+            asked = json.loads(ws.recv(timeout=10))
+            text, food = str(asked.get("text", "")).strip()[:custom.TEXT_LIMIT], str(asked.get("food", ""))
+            who = self.account(asked.get("token"))
+            answer = self.written(text, food, who)
+        except (ConnectionClosed, TimeoutError):
+            return
+        except TeamError as error:
+            answer = {"error": str(error)}
+        except (ValueError, AttributeError):
+            answer = {"error": "Describe the situation in a few words first."}
+        try:
+            ws.send(json.dumps(answer))
+        except ConnectionClosed:
+            pass
+
+    def written(self, text, food, who):
         if len(text) < 4:
-            return {"error": "Describe the situation in a few words first."}, HTTPStatus.BAD_REQUEST
-        if not self.made.take():
-            return {"error": "No more made-up calls today. Play one from the list."}, HTTPStatus.TOO_MANY_REQUESTS
+            return {"error": "Describe the situation in a few words first."}
+        if who["tokens"] == 0:
+            return {"error": "You have no tokens left, so a new call could not be played."}
+        if self.made.full():
+            return {"error": "No more made-up calls today. Play one from the list."}
+        if not who["admin"] and not self.each_made.take(who["id"]):
+            return {"error": f"You have made {EACH_MADE} calls today, which is the limit. Play one from the list."}
+        self.made.take()
         try:
             scenario = custom.make(self.client, text, food)
         except Exception as error:
             print(f"Made-up call failed: {str(error)[-200:]}", flush=True)
-            return {"error": str(error) if isinstance(error, custom.Unusable) else "Could not write that call. Try again."}, HTTPStatus.BAD_GATEWAY
+            return {"error": str(error) if isinstance(error, custom.Unusable) else "Could not write that call. Try again."}
         with self.making:
             while len(self.custom) >= KEEP_MADE:
                 del self.custom[next(iter(self.custom))]
             self.custom[scenario["id"]] = scenario
         print(f"Made-up call {scenario['id']}: {scenario['title']}", flush=True)
-        return roman_all(custom.public(scenario)), HTTPStatus.OK
+        return {"call": roman_all(custom.public(scenario))}
 
     def frontend_file(self, path):
         """A file from the built frontend, for guests."""
@@ -442,9 +493,10 @@ class Server:
             pass
 
     def write_down(self, ws):
-        """A player says something instead of typing it: microphone frames, then the text `done`. Answers with the words.
+        """A player says something instead of typing it: the text {"token": sign-in}, microphone frames, then the text `done`.
+        Answers with the words.
 
-        Sent first, the text {"target": "a line"} makes it a drill: the answer also carries `match`, from 0 to 1, how
+        {"target": "a line"} beside the token makes it a drill: the answer also carries `match`, from 0 to 1, how
         likely it is that they said that line (null when the judge did not answer). {"lang": "mr-IN"} beside it names
         the language of the line when it is not Hinglish.
         """
@@ -454,14 +506,15 @@ class Server:
             except ConnectionClosed:
                 pass
 
-        pcm, target, language = bytearray(), None, {}
+        pcm, target, language, token = bytearray(), None, {}, None
         try:
             while len(pcm) < MIC_RATE * 2 * SAID_S:
                 message = ws.recv(timeout=10)
-                if isinstance(message, str) and message.startswith("{") and target is None and not pcm:
+                if isinstance(message, str) and message.startswith("{") and token is None and not pcm:
                     try:
                         drill = json.loads(message)
-                        target = str(drill["target"]).strip()[:custom.TEXT_LIMIT] or None
+                        token = drill.get("token")
+                        target = str(drill.get("target") or "").strip()[:custom.TEXT_LIMIT] or None
                         if drill.get("lang") in LANGUAGES and drill["lang"] != "hi-IN":
                             language = {"language_code": drill["lang"]}
                     except (ValueError, KeyError, TypeError, AttributeError):
@@ -476,8 +529,13 @@ class Server:
             pass
         if len(pcm) < MIC_RATE:      # under half a second
             return answer(error="That was too short. Hold on a little longer and say it again.")
-        if not self.said.take():
-            return answer(error="No more listening today. Type it instead.")
+        try:
+            who = self.account(token)
+        except TeamError as error:
+            return answer(error=str(error))
+        if self.said.full() or not (who["admin"] or self.each_said.take(who["id"])):
+            return answer(error="No more listening today.")
+        self.said.take()
         try:
             words = self.client.speech_to_text.transcribe(
                 file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", **language).transcript.strip()
@@ -500,6 +558,8 @@ class Server:
     def handle(self, ws):
         if ws.request.path.split("?")[0] == "/say":
             return self.write_down(ws)
+        if ws.request.path.split("?")[0] == "/make":
+            return self.make_call(ws)
         try:
             hello = json.loads(ws.recv(timeout=10))
             scenario = scenarios.BY_ID.get(hello["scenario"]) or self.custom[hello["scenario"]]      # a call from the list, or one a player made up
@@ -518,7 +578,7 @@ class Server:
             version.still(self.code)
             code = {**self.code, "page": version.page(self.code, hello.get("page"), ws.request.headers.get("Origin"))}
             player = self.team if PUBLIC else self.team.player(hello.get("token"))
-            new = Recording(scenario, carry, code, player.me(), player.session()["user"])
+            new = Recording(scenario, carry, code, player.account()["name"], player.session()["user"])
             player.start(new.path.stem, scenario["id"], code, PUBLIC)
             recording = new
             self.calls.take()              # only calls that really start count, not visitors who were turned away

@@ -118,12 +118,16 @@ class Team:
             raise TeamError(self._why(answer))
         return answer
 
+    def account(self):
+        """Who is signed in: id, name, admin, and tokens left (None for an admin: no limit). Opens the account the first time."""
+        return self.ask("POST", "/rest/v1/rpc/my_account", json={}).json()
+
     def me(self):
-        """The signed-in tester's name. Fails if they are not on the team's list."""
-        rows = self.ask("GET", "/rest/v1/testers", params={"select": "name", "email": "eq." + self.session()["email"].lower()}).json()
-        if not rows:
-            raise TeamError(f"{self.session()['email']} is not in the testers table. Ask the project owner to add it.")
-        return rows[0]["name"]
+        """The signed-in admin's name. Fails for anyone else."""
+        account = self.account()
+        if not account["admin"]:
+            raise TeamError(f"{self.session()['email']} is not in the admins table. Ask the project owner to add it.")
+        return account["name"]
 
     # ---- calls ----
 
@@ -140,13 +144,8 @@ class Team:
             except TeamError as error:
                 if "already exists" not in str(error):      # sent by an earlier try
                     raise
-        rows = self.ask("PATCH", "/rest/v1/calls", params={"id": "eq." + path.stem, "data": "is.null", "select": "id"},
-                        json={"data": data}, headers={"Prefer": "return=representation"}).json()
-        if not rows:            # already sent, or this file belongs to another account
-            sent = self.ask("GET", "/rest/v1/calls", params={"id": "eq." + path.stem, "tester": "eq." + self.session()["user"],
-                                                             "data": "not.is.null", "select": "id"}).json()
-            if not sent:
-                raise TeamError(f"{path.stem} was not started by {self.session()['email']}")
+        if not self.ask("POST", "/rest/v1/rpc/finish_call", json={"call_id": path.stem, "call_data": data}).json():
+            raise TeamError(f"{path.stem} was not started by {self.session()['email']}")
         path.with_suffix(".sent").touch()
 
     def upload_waiting(self):

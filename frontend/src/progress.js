@@ -9,6 +9,17 @@ export function writeProgress(progress) {
   localStorage.setItem(KEY, JSON.stringify(progress));
 }
 
+/** Add what the account remembers to what this browser does, so levels won on another device are open here too. */
+export function mergeCalls(progress, calls) {
+  const merged = { ...progress };
+  for (const c of calls) {                         // newest first, so the latest call is the one the next level hears about
+    if (!c.saved || c.score == null) continue;
+    const old = merged[c.scenario] || { best: 0, won: false, carry: "" };
+    merged[c.scenario] = { best: Math.max(old.best, c.score), won: old.won || Boolean(c.won), carry: old.carry || c.carry };
+  }
+  return merged;
+}
+
 /** A level opens once the level before it in the same pack is won. */
 export function unlocked(scenario, scenarios, progress) {
   if (!scenario.level || scenario.level === 1) return true;

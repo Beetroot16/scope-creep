@@ -6,7 +6,7 @@ import { Back, Letters, Phone, PhoneDown, nameSize } from "../ui.jsx";
 import "../result-extras.css";
 
 /** The situation and the baseline to beat, shown as an incoming call. */
-export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack }) {
+export default function Brief({ scenario, recording, beat = 0, tokens, onPickUp, onBack }) {
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const title = together(scenario);
 
@@ -53,6 +53,7 @@ export default function Brief({ scenario, recording, beat = 0, onPickUp, onBack 
         </div>
         <p className="fine">
           {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : scenario.lang === "en-IN" ? "Talk out loud, in English." : "Talk out loud, Hinglish is fine."} Headphones help.
+          {typeof tokens === "number" && ` This call uses 1 of your ${tokens} ${tokens === 1 ? "token" : "tokens"}.`}
           {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}
           {recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
         </p>

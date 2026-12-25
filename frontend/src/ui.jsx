@@ -69,6 +69,9 @@ export function Count({ to, ms = 1100 }) {
   return n;
 }
 
+/** How many calls the player can still make. null means no limit. */
+export const Tokens = ({ left }) => <span className="tokens"><b>{left ?? "No limit"}</b>{left === null ? "" : left === 1 ? " token" : " tokens"}</span>;
+
 /** The main action on a screen: a wide pill with an icon at the end. */
 export function Go({ children, icon = <Arrow />, className = "", ...rest }) {
   return <button className={`go ${className}`} {...rest}><span>{children}</span>{icon}</button>;

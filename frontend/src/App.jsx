@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { loadCalls } from "./api.js";
-import { connect, problem, signIn, signOut, whoAmI } from "./auth.js";
-import { carryFor, nextLevel, noteCall, readProgress, writeProgress } from "./progress.js";
+import { connect, myCalls, problem, signIn, signOut, whoAmI } from "./auth.js";
+import { carryFor, mergeCalls, nextLevel, noteCall, readProgress, writeProgress } from "./progress.js";
 import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
 import Home from "./screens/Home.jsx";
@@ -11,8 +11,9 @@ import Call from "./screens/Call.jsx";
 import Result from "./screens/Result.jsx";
 import About from "./screens/About.jsx";
 import CastSheet from "./screens/CastSheet.jsx";
+import Profile from "./screens/Profile.jsx";
 
-const PAGES = { "#about": "about", "#cast": "cast" };      // screens with their own address
+const PAGES = { "#about": "about", "#cast": "cast", "#profile": "profile" };      // screens with their own address
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -41,12 +42,12 @@ export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast
+  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast, profile
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
   const [notice, setNotice] = useState("");
-  const [account, setAccount] = useState({ needed: false, me: null });      // guests on a public link need none
+  const [account, setAccount] = useState({ needed: false, me: null, checked: false });      // guests on a public link need none
   const [turns, setTurns] = useState([]);               // the finished call, turn by turn
   const [dare, setDare] = useState(challenge);          // { id, beat } from a friend's link, or null
   const phone = useRef(null);
@@ -60,15 +61,19 @@ export default function App() {
         const failed = new URLSearchParams(window.location.search).get("error_description");
         if (failed) setNotice("Google sign-in did not work: " + failed);
         connect(data.signin);
-        setAccount({ needed: true, me: null });
+        setAccount({ needed: true, me: null, checked: false });
         whoAmI().then(async me => {
-          setAccount({ needed: true, me });
+          setAccount({ needed: true, me, checked: true });
+          if (me) myCalls().then(calls => setProgress(old => { const all = mergeCalls(old, calls); writeProgress(all); return all; })).catch(() => {});      // this browser's own progress still works
           const why = me ? null : await problem();      // came back from Google, and it still did not work: say why
           if (why) setNotice("Google sign-in did not finish: " + why);
-        }).catch(() => setNotice("Could not check who is signed in. Reload the page to try again."));
+        }).catch(() => { setAccount({ needed: true, me: null, checked: true }); setNotice("Could not check who is signed in. Reload the page to try again."); });
       })
       .catch(() => setNotice("The game server is not online right now, so calls cannot be played from this page. You can still read what the game is."));
   }, []);
+
+  /** Read the tokens again: a call has just used one. */
+  const recount = () => { if (account.me) whoAmI().then(me => setAccount(old => ({ ...old, me }))).catch(() => {}); };
 
   function save(id, change) {
     setProgress(old => {
@@ -81,6 +86,7 @@ export default function App() {
 
   const call = useCall({
     onResult(r, moves) {
+      recount();
       setTurns(moves || []);
       const before = progress[scenario.id]?.best || 0;
       noteCall(scenario, r);
@@ -98,19 +104,21 @@ export default function App() {
       if (note?.carry) save(scenario.id, p => ({ ...p, carry: [p.carry, note.carry].filter(Boolean).join(" ") }));
     },
     onDropped(message) {
+      recount();
       move(() => { setNotice(message); setScreen("home"); });
     },
     onLeft() {
+      recount();
       move(() => setScreen("home"));
     },
   });
 
   const startSignIn = () => signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
-  const leave = () => signOut().then(() => setAccount({ needed: true, me: null }));
+  const leave = () => signOut().then(() => setAccount({ needed: true, me: null, checked: true }));
 
   function open(s) {
     if (account.needed && !account.me) return startSignIn();
-    if (account.needed && !account.me.name) return void document.querySelector(".home")?.scrollTo({ top: 0, behavior: "smooth" });   // the top of the page says why
+    if (account.me?.tokens === 0) return move(() => setScreen("profile"));      // it says there are none left
     sfx.tap();
     move(() => { setScenario(s); setNotice(""); setScreen("brief"); });
   }
@@ -124,6 +132,7 @@ export default function App() {
   function home() {
     if (screen === "call") sfx.hangup();
     if (call.hangUp()) return;      // a scam call: hanging up is scored, so wait for the result
+    if (screen === "call") recount();
     move(() => setScreen("home"));
   }
 
@@ -131,7 +140,7 @@ export default function App() {
   const dared = useRef(false);
   useEffect(() => {
     if (dared.current || !dare || !scenarios.length || screen !== "home") return;
-    if (account.needed && !account.me?.name) return;       // not signed in yet: the home screen says so, and the link waits
+    if (account.needed && !account.me) return;       // not signed in yet: the home screen says so, and the link waits
     dared.current = true;
     try { sessionStorage.removeItem("scopecreep.challenge"); } catch { /* private mode */ }
     const wanted = scenarios.find(s => s.id === dare.id);
@@ -172,13 +181,14 @@ export default function App() {
   let page;
   if (screen === "about") page = <About scenarios={scenarios} onBack={home} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
-  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} beat={beat} onPickUp={pickUp} onBack={home} />;
+  else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
+  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} beat={beat} tokens={account.me?.tokens} onPickUp={pickUp} onBack={home} />;
   else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} />;
   else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
-    page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat}
+    page = <Result scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
-  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onSignOut={leave} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
+  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onProfile={() => move(() => setScreen("profile"))} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
 
   return <div className="phone" ref={phone}>{page}</div>;
 }

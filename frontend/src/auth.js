@@ -10,15 +10,35 @@ export function connect(signin) {
                             flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true });
 }
 
-/** Who is signed in: null, or their email and their name on the team's list (null if they are not on it). */
+/** Ask the database something as the signed-in player (supabase/migrations says what each question returns). */
+async function ask(question, values = {}) {
+  const { data: { session } } = await client.getSession();
+  if (!session) throw new Error("Sign in first.");
+  const response = await fetch(`${project.url}/rest/v1/rpc/${question}`, { method: "POST", body: JSON.stringify(values),
+    headers: { apikey: project.key, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" } });
+  if (!response.ok) throw new Error("The database answered " + response.status);
+  return response.json();
+}
+
+/** Who is signed in: null, or { id, name, admin, tokens }. tokens is null for an admin, who has no limit. */
 export async function whoAmI() {
   const { data: { session } } = await client.getSession();
-  if (!session) return null;
-  const email = session.user.email;
-  const response = await fetch(`${project.url}/rest/v1/testers?select=name&email=eq.${encodeURIComponent(email.toLowerCase())}`,
-    { headers: { apikey: project.key, Authorization: "Bearer " + session.access_token } });
-  if (!response.ok) throw new Error("The testers list answered " + response.status);
-  return { email, name: (await response.json())[0]?.name ?? null };
+  return session ? ask("my_account") : null;
+}
+
+/** The player's own calls, newest first. */
+export const myCalls = () => ask("my_calls");
+
+/** Everything the game showed them about one call, or null if it was not kept. */
+export const myCall = id => ask("my_call", { call_id: id });
+
+/** The recording of one of their calls, as an address an audio player can use. */
+export async function myRecording(me, id) {
+  const { data: { session } } = await client.getSession();
+  const response = await fetch(`${project.url}/storage/v1/object/authenticated/calls/${me.id}/${id}.ogg`,
+    { headers: { apikey: project.key, Authorization: "Bearer " + session?.access_token } });
+  if (!response.ok) throw new Error("There is no recording of this call.");
+  return URL.createObjectURL(await response.blob());
 }
 
 /** Why the sign-in that Google just sent back did not become a session, in the library's words. Null when nothing went wrong. */

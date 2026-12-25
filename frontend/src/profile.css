@@ -1,0 +1,58 @@
+/* My profile, and one past call. */
+.profile-in { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 var(--edge) 48px; }
+.profile .top { display: flex; justify-content: space-between; align-items: center; margin: 18px 0; padding: 0; }
+.profile h1 { font-size: 40px; overflow-wrap: anywhere; }
+.profile section { margin-top: 26px; }
+.profile section > h2 { margin-bottom: 10px; font-size: 21px; font-weight: 750; letter-spacing: -.015em; }
+.soft-line { margin-top: 8px; font-size: 15px; font-weight: 550; opacity: .8; }
+.empty { margin-top: 14px; padding: 16px 18px; border-radius: 22px; background: #fff; }
+
+.wallet { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 26px; background: var(--ink); color: var(--cream); font-size: 15.5px; line-height: 1.3; }
+.wallet .tokens { padding: 8px 16px 6px; font-size: 18px; }
+
+.levels + .levels { margin-top: 16px; }
+.levels h3 { display: flex; justify-content: space-between; font-size: 16px; font-weight: 750; }
+.levels h3 small { font-size: 14px; font-weight: 600; opacity: .8; }
+.levels ul { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.levels li { display: flex; align-items: center; gap: 7px; padding: 7px 13px 6px; border-radius: 99px; background: #fff; font-size: 14.5px; font-weight: 600; }
+.levels li[data-won] { background: var(--mint); }
+
+.past { display: grid; gap: 10px; }
+.past button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border-radius: 22px; background: #fff; }
+.past button:disabled { opacity: .7; }
+.past span { flex: 1; min-width: 0; }
+.past b { display: block; font-size: 17px; font-weight: 750; line-height: 1.2; }
+.past small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.3; opacity: .85; }
+.past em { flex: none; padding: 5px 12px 4px; border-radius: 99px; background: var(--ink); color: var(--cream); font-size: 14px; font-style: normal; font-weight: 700; }
+.past em[data-won] { background: var(--mint); color: var(--ink); }
+
+.ended { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-radius: 26px; background: var(--ink); color: var(--cream); }
+.ended[data-won] { background: var(--gold); color: var(--ink); }
+.ended b { font-size: 21px; font-weight: 750; line-height: 1.15; }
+.ended p { margin-top: 4px; font-size: 15.5px; }
+.ended span { font-size: 40px; }
+
+.patience { padding: 14px 14px 12px; border-radius: 26px; background: #fff; }
+.patience svg { display: block; width: 100%; overflow: visible; }
+.patience .grid { stroke: var(--ink); stroke-opacity: .14; }
+.patience .cross { stroke: var(--ink); stroke-opacity: .4; }
+.patience text { fill: var(--ink); font: 600 10px var(--text); opacity: .75; }
+.patience polyline { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; }
+.patience circle { fill: var(--blue); stroke: #fff; stroke-width: 2; }
+.patience circle[data-lost] { fill: var(--rani); }
+.patience rect { fill: transparent; cursor: pointer; }
+.patience figcaption { min-height: 42px; margin-top: 8px; font-size: 15px; line-height: 1.35; }
+
+.losses { display: grid; gap: 10px; }
+.losses li { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 22px; background: #fff; }
+.losses b { flex: none; min-width: 48px; padding: 4px 8px 3px; border-radius: 99px; background: var(--rani); color: #fff; text-align: center; font-weight: 750; }
+.losses p { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.losses small { display: block; margin-top: 5px; font-size: 14.5px; font-weight: 500; opacity: .85; }
+
+.profile audio { width: 100%; }
+.talk { display: grid; gap: 14px; margin-top: 14px; }
+.talk li { display: grid; gap: 8px; }
+.talk p { max-width: 86%; padding: 10px 15px; border-radius: 20px 20px 20px 6px; background: #fff; font-size: 16px; line-height: 1.32; }
+.talk .you { justify-self: end; border-radius: 20px 20px 6px 20px; background: var(--ink); color: var(--cream); }
+.talk small { display: block; font-size: 12.5px; font-weight: 700; opacity: .75; }
+.talk em { font-size: 13px; font-style: normal; font-weight: 600; opacity: .75; }

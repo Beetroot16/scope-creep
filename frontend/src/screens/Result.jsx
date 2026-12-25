@@ -78,9 +78,21 @@ function SayIt({ line, lang }) {
   );
 }
 
+/** The coach's note. */
+export const Note = ({ coach }) => (
+  <>
+    <h2>{coach.headline}</h2>
+    <dl>
+      <div className="worked"><dt><span><Check size={15} /></span>What worked</dt><dd>{coach.worked}</dd></div>
+      <div className="missed"><dt><span><Cross size={15} /></span>What you missed</dt><dd>{coach.missed}</dd></div>
+      <div className="say"><dt><span><Quote size={15} /></span>Next time, try saying</dt><dd>{coach.try_saying}</dd></div>
+    </dl>
+  </>
+);
+
 const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1f"];
 
-export default function Result({ scenario, result, coach, next, turns = [], beat = 0, onNext, onAgain, onBack }) {
+export default function Result({ scenario, result, coach, next, turns = [], beat = 0, tokens, onNext, onAgain, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const gentle = scenario.gentle;       // a sincere call: nobody gloats and nobody fumes
@@ -126,6 +138,8 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
         <span>points{record && <em>New best</em>}{!record && result.before > 0 && <small>Your best: {result.before}</small>}</span>
       </p>
 
+      {typeof tokens === "number" && <p className="asked">This call used <b>1 token</b>. You have <b>{tokens} left</b>. The call is saved in My profile.</p>}
+
       {beat > 0 && (
         <p className="dared" data-won={result.score > beat || undefined}>
           {result.score > beat ? `You beat the challenge of ${beat}.` : result.score === beat ? `You matched the challenge of ${beat}. One more point.` : `The challenge was ${beat}. You were ${beat - result.score} short.`}
@@ -148,12 +162,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
         <section className="coach" aria-live="polite">
           {coach === undefined ? <p className="writing">Your coach is writing notes<i>.</i><i>.</i><i>.</i></p> : (
             <>
-              <h2>{coach.headline}</h2>
-              <dl>
-                <div className="worked"><dt><span><Check size={15} /></span>What worked</dt><dd>{coach.worked}</dd></div>
-                <div className="missed"><dt><span><Cross size={15} /></span>What you missed</dt><dd>{coach.missed}</dd></div>
-                <div className="say"><dt><span><Quote size={15} /></span>Next time, try saying</dt><dd>{coach.try_saying}</dd></div>
-              </dl>
+              <Note coach={coach} />
               {coach.try_saying && <SayIt line={coach.try_saying} lang={scenario.lang} />}
             </>
           )}

@@ -10,8 +10,8 @@ const MicIcon = () => (
   </svg>
 );
 
-/** Make your own call: say who is calling and why, pick what they are made of, and play it. */
-export default function Custom({ onMade }) {
+/** Make your own call: say who is calling and why, pick what they are made of, and play it. onSignIn is given while the player still has to sign in. */
+export default function Custom({ onMade, onSignIn }) {
   const [text, setText] = useState("");
   const [food, setFood] = useState(PANTRY_FOODS[0].key);
   const [busy, setBusy] = useState(false);
@@ -23,6 +23,7 @@ export default function Custom({ onMade }) {
 
   /** Say it instead of typing it: one press starts the microphone, the next one stops it and the words land in the box. */
   async function say() {
+    if (onSignIn) return onSignIn();
     if (ear === "on" && hearing.current) { setEar("writing"); hearing.current.stop(); }
     if (ear !== "off") return;
     setProblem("");
@@ -41,13 +42,14 @@ export default function Custom({ onMade }) {
 
   async function make(event) {
     event.preventDefault();
+    if (onSignIn) return onSignIn();
     if (busy || ear !== "off" || text.trim().length < 4) return setProblem("Say who is calling and what they want.");
     setBusy(true);
     setProblem("");
     try {
       onMade(await makeCall(text.trim(), food));
     } catch (error) {
-      setProblem(error.message === "Failed to fetch" ? "The game server is not answering. Is it running?" : error.message);
+      setProblem(error.message);
     } finally {
       setBusy(false);
     }

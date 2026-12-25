@@ -107,16 +107,19 @@ To test a branch, run the game server yourself. It enforces the same rule:
 2. Start the game server. It refuses to start if anything in `backend/` or `frontend/` is uncommitted or unpushed.
 3. Play. If you edit code meanwhile, the next call is refused until you commit, push and restart.
 
-Every call is logged in Supabase as it begins, with your name, the database's own time, and the exact commit. A call that cannot be logged is not played. Finished calls cannot be edited or deleted by testers.
+Every call is logged in Supabase as it begins, with your name, the database's own time, and the exact commit. A call that cannot be logged is not played. Finished calls cannot be edited or deleted by players.
 
 On your own machine the check stops mistakes, not somebody determined to get around it.
 
 **Signing in.** Click "Sign in with Google" on the game page, and once on the dashboard. Each call is logged under the account signed in on the page. The page must also be the same code as the server: an old tab, build or Vercel deployment is refused.
 
-**To add a tester,** the project owner adds their Google email under Test users in the Google Cloud console, then runs this in the Supabase SQL editor, with the email in lower case:
+**Players and tokens.** Anyone with a Google account can play. A new player gets 15 tokens and each call that starts uses one; the database takes it as the call is logged. Under "My profile" players see their tokens, levels and past calls, with only what the game showed them: never cost or model usage. A player may also make up `EACH_MADE_CALLS` (5) calls and be listened to outside calls `EACH_SAID` (25) times a day.
+
+**Admins** play without tokens and are the only ones who can use the dashboard and see everyone's calls. In the Supabase SQL editor, with the email in lower case:
 
 ```sql
-insert into testers (email, name, github) values ('person@example.com', 'Name', 'github-name');
+insert into admins (email, name, github) values ('person@example.com', 'Name', 'github-name');      -- add an admin
+update players set tokens = tokens + 15 where email = 'person@example.com';                         -- give a player more tokens
 ```
 
 ## Hosting
@@ -189,8 +192,8 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | Route | What it returns |
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
-| `GET /api/custom?text=...&food=...` | A call the player described, written by Sarvam 105B: one scenario in the same shape as the list. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
-| `WS /say` | Say a situation instead of typing it. The browser sends the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. If the first message is the text `{"target": "a line", "lang": "mr-IN"}` (`lang` is optional), it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
+| `WS /make` | A call the player described, written by Sarvam 105B. The browser sends `{"text": ..., "food": ..., "token": sign-in}`; the answer is `{"call": one scenario in the same shape as the list}` or `{"error": ...}`. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
+| `WS /say` | Say a situation instead of typing it. The browser sends `{"token": sign-in}`, then the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. With `"target": "a line"` (and optionally `"lang": "mr-IN"`) beside the token it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
 | `GET /health` | `ok` and the running commit |
 | `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
