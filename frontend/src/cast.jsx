@@ -298,6 +298,9 @@ const PANTRY = [
   { food: "Gulab jamun", body: 2, colours: ["#9a4420", "#541e0a", "#e0a57c"], top: "syrup", screens: ["gold", "sky", "mint", "lilac"] },
   { food: "Peda", body: 1, colours: ["#f3c98a", "#b47a34", "#fff0d2"], top: "bits", screens: ["blue", "rani", "ink", "mint"] },
 ];
+const pantryKey = food => food.toLowerCase().replace(/[^a-z]+/g, "-");
+/** What a player can choose from when they make their own call: [{ key, food }]. A caller with the id own-<key>-<number> is that food. */
+export const PANTRY_FOODS = PANTRY.map(p => ({ key: pantryKey(p.food), food: p.food }));
 const MOUTHS = ["smile", "smile", "grin", "smirk", "flat"];
 const LEAF = "#3cb86a", STALK = "#7a4a1c";
 
@@ -329,7 +332,9 @@ function newcomer(id) {
     return ((n ^= n >>> 16) >>> 0) % sides;
   };
   const pick = list => list[roll(list.length)];
-  const item = pick(PANTRY), body = BODIES[item.body], f = body.face;
+  // A player who makes their own call chooses the food: the id is then own-<food>-<number>.
+  const chosen = /^own-([a-z-]+)-[0-9a-f]+$/.exec(String(id))?.[1];
+  const rolled = pick(PANTRY), item = PANTRY.find(p => pantryKey(p.food) === chosen) || rolled, body = BODIES[item.body], f = body.face;
   const lash = roll(3) === 0;
   const face = { ...f, lash, glasses: roll(4) === 0, moustache: !lash && roll(3) === 0 ? "neat" : undefined };
   const bindi = lash && roll(2) === 0, cheeks = roll(2) === 0;
