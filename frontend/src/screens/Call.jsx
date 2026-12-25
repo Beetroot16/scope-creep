@@ -1,28 +1,94 @@
-import { amount, clock } from "../format.js";
+import { useEffect, useRef, useState } from "react";
+import { Character, heatFor, moodFor, sceneOf } from "../cast.jsx";
+import { amount, clock, moodColour } from "../format.js";
+import { Flag, Mic, PhoneDown, Words } from "../ui.jsx";
 
-const TABLE_LABEL = { number: "On the table", persuade: "Convinced", stall: "Time on the line" };
+/** What is on the table, where it started, and where it has to get to. */
+function goalOf(scenario, game, seconds) {
+  if (scenario.kind === "number") {
+    const high = scenario.better === "high";
+    return {
+      label: "On the table", now: amount(scenario, game.offer), need: amount(scenario, scenario.target) + (high ? " or more" : " or less"),
+      done: (game.offer - scenario.open) / (scenario.target - scenario.open),
+    };
+  }
+  if (scenario.kind === "persuade") return { label: "Convinced", now: `${game.offer || 0}%`, need: "a yes", done: (game.offer || 0) / 100 };
+  return { label: "Time on the line", now: clock(seconds), need: clock(scenario.target_s), done: seconds / scenario.target_s };
+}
 
 export default function Call({ scenario, call, onHangUp }) {
   const game = call.game || { meter: scenario.meter_start, offer: scenario.open };
-  const table = scenario.kind === "number" ? amount(scenario, game.offer)
-    : scenario.kind === "persuade" ? `${game.offer || 0}%`
-    : `${clock(call.seconds)} / ${clock(scenario.target_s)}`;
+  const goal = goalOf(scenario, game, call.seconds);
+  const done = Math.max(0, Math.min(1.18, goal.done || 0));
+  const who = scenario.cast.find(c => c.id === call.who) || scenario.cast.find(c => c.name === call.speaker) || scenario.cast[0];
+  const two = scenario.cast.length > 1;
+  const mine = call.phase === "listening" || call.phase === "missed";
+
+  // When the meter moves, say by how much, and let the caller react.
+  const last = useRef(game.meter);
+  const [jolt, setJolt] = useState(null);         // { by, n }
+  useEffect(() => {
+    const by = game.meter - last.current;
+    last.current = game.meter;
+    if (by) setJolt(old => ({ by, n: (old?.n || 0) + 1 }));
+  }, [game.meter]);
+
+  const kick = jolt ? (jolt.by < 0 ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
+
+  const status = {
+    connecting: "Connecting…",
+    talking: `${who.name} is talking`,
+    listening: "Your turn. Speak.",
+    missed: "Missed that. Say it again.",
+    thinking: `${who.name} is thinking…`,
+  }[call.phase] || "";
+  const state = { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", thinking: "thinking" }[call.phase] || "idle";
+  const length = call.caption.length;
+
   return (
-    <main id="call">
-      <header><span>{scenario.title}</span><span id="clock">{clock(call.seconds)}</span></header>
-      <div>
-        <h1 className="display" id="speaker">{call.speaker || scenario.cast[0].name}</h1>
-        <p id="status" role="status">{call.status}</p>
-      </div>
-      <p id="caption" aria-live="polite">{call.caption}</p>
-      <p id="heard">{call.heard}</p>
-      <div className="stats">
-        <div className="table"><span>{TABLE_LABEL[scenario.kind]}</span><b>{table}</b></div>
-        <div>
-          <div className="meter-label"><span>{scenario.meter}</span><span>{game.meter}</span></div>
-          <div className="meter"><i style={{ width: game.meter + "%" }} /></div>
+    <main className="screen call" ref={call.stage} style={sceneOf(scenario)} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle) || undefined}>
+      <header className="call-top"><span>{scenario.title}</span><span className="clock">{clock(call.seconds)}</span></header>
+
+      <div className="meter" data-jolt={kick}>
+        <div className="meter-label">
+          <span>{scenario.meter}</span>
+          <b>{game.meter}{jolt && <i key={jolt.n} className={jolt.by < 0 ? "down" : "up"}>{jolt.by > 0 ? "+" : "−"}{Math.abs(jolt.by)}</i>}</b>
         </div>
-        <button className="big-button" id="hangup" style={{ "--loud": call.loud }} onClick={onHangUp}>Hang up</button>
+        <div className="meter-bar" role="meter" aria-label={scenario.meter} aria-valuemin={0} aria-valuemax={100} aria-valuenow={game.meter}>
+          <i style={{ width: game.meter + "%", background: moodColour(game.meter) }} />
+        </div>
+      </div>
+
+      <div className="goal">
+        <div className="goal-row">
+          <span><small>{goal.label}</small><b className="display" key={goal.now.length > 5 ? "" : goal.now}>{goal.now}</b></span>
+          <span className="need"><small>You need</small><b>{goal.need}</b></span>
+        </div>
+        <div className="goal-line" aria-hidden="true"><i style={{ width: `${done * 84}%` }} /><em data-reached={done >= 1 || undefined}><Flag /></em></div>
+      </div>
+
+      <div className="says" aria-live="polite">
+        {call.caption
+          ? <p className="bubble" key={call.caption} style={two ? { "--tail": who === scenario.cast[0] ? "30%" : "70%" } : undefined} data-long={length > 110 ? 2 : length > 70 ? 1 : undefined}><small>{call.speaker}</small><Words text={call.caption} /></p>
+          : <p className="dialling">Ringing<i>.</i><i>.</i><i>.</i></p>}
+      </div>
+
+      <div className="stage" data-jolt={kick}>
+        {scenario.cast.map((c, i) => {
+          const active = c.id === who.id;
+          return <Character key={c.id} id={c.id} size={two ? 214 : 318} tall={560} eyes={two ? 124 + i * 16 : 150}
+                            mood={moodFor(game.meter, scenario.gentle)} heat={heatFor(game.meter, scenario.gentle)} speaking={active && call.phase === "talking"} state={active ? state : "idle"}
+                            className={`${two ? (i ? "second" : "first") : "solo"} ${two && !active ? "aside" : ""}`} />;
+        })}
+      </div>
+
+      {call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
+
+      <div className="dock" data-mine={mine || undefined}>
+        <span className="dock-mic"><Mic /></span>
+        <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
+        <span className="dock-status" role="status">{status}</span>
+        <button className="hangup" aria-label="Hang up" onClick={onHangUp}><PhoneDown size={26} /></button>
       </div>
     </main>
   );

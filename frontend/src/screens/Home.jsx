@@ -1,42 +1,118 @@
-import { unlocked } from "../progress.js";
+import { useState } from "react";
+import { Character, sceneOf, tones, u } from "../cast.jsx";
 import { names } from "../format.js";
+import { unlocked } from "../progress.js";
+import { setSound, sfx, soundOn } from "../sounds.js";
+import { Arrow, Check, Go, Letters, Lock, Phone, Sound, nameSize } from "../ui.jsx";
 
+const ORDER = ["Office", "Work", "Family", "Campus", "Friends", "Everyday", "Caught"];     // packs not named here come last
 const NOTES = {
-  Office: "Four calls. Each one knows what you said on the last.",
-  Everyday: "Take these in any order.",
+  Office: "Four calls, in order. Each caller knows what you told the last one.",
+  Work: "The rest of the office. Any order.",
+  Family: "Ghar ki baat. They know you too well.",
+  Campus: "College, where every answer is no.",
+  Friends: "Easy to talk to. Hard to convince.",
+  Everyday: "Shops, banks and queues. Any order.",
+  Caught: "You did it. Now talk. Honesty scores, excuses do not.",
 };
+const rank = pack => (ORDER.indexOf(pack) + 1) || ORDER.length + 1;
+const CREEP = [[0, 0], [-3, 1], [4, 3], [-6, 6], [10, 12]];      // the last word slides off, letter by letter
 
-export default function Home({ scenarios, progress, notice, account, onSignIn, onSignOut, onPick, onAbout }) {
-  const packs = [...new Set(scenarios.map(s => s.pack))];
+/** The call the player should take next: the first one they can open and have not won. */
+function nextUp(scenarios, progress) {
+  const open = scenarios.filter(s => unlocked(s, scenarios, progress)).sort((a, b) => rank(a.pack) - rank(b.pack));   // in the order the packs are shown
+  return open.find(s => !progress[s.id]?.won) || open[0];
+}
+
+/** One or two callers, standing in a card. */
+function Heads({ scenario, size, tall, eyes, asleep }) {
+  const two = scenario.cast.length > 1;
+  return scenario.cast.map((c, i) => (
+    <Character key={c.id} id={c.id} size={two ? size * 0.78 : size} tall={tall} eyes={eyes} mood={asleep ? "asleep" : "calm"}
+               className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
+  ));
+}
+
+export default function Home({ scenarios, progress, notice, account = { needed: false, me: null }, onSignIn, onSignOut, onPick, onAbout }) {
+  const [sound, setSoundOn] = useState(soundOn);
+  const packs = [...new Set(scenarios.map(s => s.pack))].sort((a, b) => rank(a) - rank(b));
+  const jump = pack => document.getElementById("pack-" + pack)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const next = nextUp(scenarios, progress);
+  const fresh = !Object.keys(progress).length;
+  const toggle = () => { setSound(!sound); setSoundOn(!sound); if (!sound) sfx.tap(); };
+
   return (
-    <main id="home">
-      <h1 className="display">Scope Creep</h1>
-      <p className="pitch">Pick up the calls you dread. Talk your way out, out loud.</p>
-      <button className="about-link" onClick={onAbout}>What is this, and how does it work?</button>
-      {account.needed && !account.me && <button className="big-button" id="signin" onClick={onSignIn}>Sign in with Google to play</button>}
+    <main className="screen scroll home" style={tones("cream")}>
+      <header className="home-top">
+        <h1 className="display logo"><Letters text="Scope" /><br /><Letters text="Creep" from={5} tilt={CREEP} /></h1>
+        <div className="tools">
+          <button className="round" aria-label={sound ? "Turn sounds off" : "Turn sounds on"} aria-pressed={sound} onClick={toggle}><Sound on={sound} /></button>
+          <button className="round" aria-label="What is this, and how does it work?" onClick={onAbout}><b>?</b></button>
+        </div>
+      </header>
+      <p className="pitch">Pick up the calls you dread. Talk your way out, <mark>out loud.</mark></p>
+      {account.needed && !account.me && <Go className="signin" onClick={onSignIn}>Sign in with Google to play</Go>}
       {account.me && (
-        <p className="account">
+        <p className="account" data-off={!account.me.name || undefined}>
           {account.me.name ? `Signed in as ${account.me.name}. ` : `${account.me.email} is not on the testers list yet. Ask the project owner to add it. `}
           <button onClick={onSignOut}>Sign out</button>
         </p>
       )}
-      {notice && <p id="notice" role="status">{notice}</p>}
-      {packs.map(pack => (
-        <section className="pack" key={pack}>
-          <h2>{pack}</h2>
-          <p>{NOTES[pack] || ""}</p>
-          {scenarios.filter(s => s.pack === pack).map(s => {
-            const best = progress[s.id], open = unlocked(s, scenarios, progress);
-            return (
-              <button className="row" key={s.id} disabled={!open} onClick={() => onPick(s)}>
-                <span className="face" aria-hidden="true">{s.cast[0].name[0]}</span>
-                <span><b>{names(s).join(" and ")}</b><span>{open ? s.title : "Win the call above to unlock"}</span></span>
-                <span className="best">{best && <>{best.best}<small>{best.won ? "won" : "lost"}</small></>}</span>
-              </button>
-            );
+      {notice && <p className="notice" role="status">{notice}</p>}
+
+      {next && (
+        <button className="hero" style={sceneOf(next)} onClick={() => onPick(next)}>
+          <span className="ringing"><i />{fresh ? "Start here" : progress[next.id]?.won ? "Call again" : "Next call"}</span>
+          <b className="display hero-name" style={{ fontSize: u(nameSize(names(next).join(" & "), 48)) }}>{names(next).join(" & ")}</b>
+          <span className="hero-role">{next.cast[0].role}</span>
+          <span className="hero-goal">{next.goal.split(". ")[0].replace(/\.$/, "")}.</span>
+          <span className="hero-go">Pick up <Phone size={20} /></span>
+          <span className="hero-cast ring"><Heads scenario={next} size={170} tall={280} eyes={92} /></span>
+        </button>
+      )}
+
+      {fresh && scenarios.length > 0 && (
+        <ol className="steps" aria-label="How it works">
+          <li><b>1</b>Pick up</li>
+          <li><b>2</b>Talk out loud</li>
+          <li><b>3</b>Don’t give in</li>
+        </ol>
+      )}
+
+      {packs.length > 2 && (
+        <nav className="packs" aria-label="Packs">
+          {packs.map(pack => {
+            const calls = scenarios.filter(s => s.pack === pack), won = calls.filter(s => progress[s.id]?.won).length;
+            return <button key={pack} onClick={() => jump(pack)}>{pack}<small>{won}/{calls.length}</small></button>;
           })}
+        </nav>
+      )}
+
+      {packs.map(pack => (
+        <section className="pack" key={pack} id={"pack-" + pack}>
+          <h2 className="display">{pack}</h2>
+          <p>{NOTES[pack] || ""}</p>
+          <div className="tiles">
+            {scenarios.filter(s => s.pack === pack).map((s, i) => {
+              const best = progress[s.id], open = unlocked(s, scenarios, progress);
+              const before = !open && scenarios.find(b => b.pack === s.pack && b.level === s.level - 1);
+              return (
+                <button className="tile" key={s.id} style={{ ...sceneOf(s), "--i": i }} disabled={!open} onClick={() => onPick(s)}>
+                  <span className="badge" data-won={best?.won || undefined}>
+                    {!open ? <><Lock />{before ? `After ${before.cast[0].name}` : null}</> : best ? <>{best.won && <Check size={15} />}{best.best}</> : s.level ? `Level ${s.level}` : <Arrow size={18} />}
+                  </span>
+                  <span className="what">{names(s).join(" & ")}</span>
+                  <b>{s.title}</b>
+                  <span className="tile-cast"><Heads scenario={s} size={120} tall={130} asleep={!open} /></span>
+                </button>
+              );
+            })}
+          </div>
         </section>
       ))}
+
+      <button className="about-link" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
+      <p className="credit">Voices, ears and brains by Sarvam AI.</p>
     </main>
   );
 }

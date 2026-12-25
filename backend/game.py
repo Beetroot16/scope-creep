@@ -279,6 +279,9 @@ class Game:
                        detail=f"{s['meter']} hit zero.", carry=s["carry_rage"])
         if reason == "left" and not out["won"]:
             out.update(verdict="You went quiet", detail="The call ended because nobody was talking.")
+        words = s.get("endings", {}).get("won" if out["won"] else reason)      # some calls word their own endings
+        if words:
+            out.update(verdict=words[0], detail=words[1])
         return out
 
     def debrief(self, result):

@@ -19,11 +19,14 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] **Voices were chosen by name, never auditioned.** Listen to each character and swap where the voice does not fit.
 
 ### Interface
-- [ ] **Brief, call and result screens have never been looked at by me.** Only the home screen was checked, in headless Chrome. Check all four on a real phone.
+- [ ] **The new screens have only been checked in headless Chrome, against a scripted fake server.** Home, brief, call, result and about were looked at in screenshots at 390x780 and 360x640 and in the laptop frame, with a made-up call played through them. Not yet checked: a real call with the real backend, a real phone, Safari.
 - [ ] **Coaching note sometimes comes back in Hinglish, sometimes in English.** Pick one.
 
 ## Not tested yet
 - [ ] Office levels 3 and 4 (Mrs. Kapoor, Pandey ji), the insurance stall, and the timeout ending have never been played.
+- [ ] **The 19 calls added on 25 December 2026 have never been played against the real models.** Work, Family, Campus, Friends, Caught, and the café and bank calls. They were only checked to load, to build their instructions and to produce a result for every ending. Play each once and tune the difficulty; the number calls (leave, KT marks, Genshin sessions, café wait, loan rate) need it most, because the steps are small numbers.
+- [ ] The new calls reuse the nine voices already in use. Audition them: Arya, Noor, Tanya, Kabir, Rajesh, Jatin, Mr. Iyer, Deshmukh sir and Sharma ji have never been heard.
+- [ ] The coming-out call is marked `gentle`. Have someone it is about read the script and play it before it goes on a public link.
 - [ ] Nobody has played the Office pack through the public link, so memory between levels is only checked by one scripted opening line.
 - [ ] Safari and mobile browsers.
 - [ ] More than one call at the same time.
@@ -36,9 +39,10 @@ Last updated 25 December 2026, after the first five calls from friends through t
 - [ ] Interrupt the character by talking over it (PRD 11).
 - [ ] Challenge a friend: share link carries the scenario and score to beat (PRD 12). The share button currently sends only text and the home link.
 - [ ] Co-op on one device (PRD 13).
-- [ ] Remaining Everyday calls: leave approval, train seat.
-- [ ] Caught pack, after the team decides which scenarios stay (PRD 14 and section 16).
-- [ ] New visual direction (PRD 8). The current look is a first pass.
+- [ ] Remaining Everyday call: train seat. (Leave approval is written, in the Work pack.)
+- [x] Caught pack written: cigarettes, exam chit, the flight, the affair. Still to write from PRD 7: drinking, the bag, the parental tracker.
+- [ ] Ideas from the team's list that are not calls yet. "Partner finds out you are gay" was left out on purpose (PRD 16: it treats being gay as the thing you were caught at); it needs a different goal before it is written. "Movie characters choose another storyline" is a new mode and uses other people's characters. "Tag team with a friend" is the co-op feature above.
+- [x] New visual direction (PRD 8). Done on 25 December 2026: characters drawn in code (`frontend/src/cast.jsx`), one colour per caller, the meter shown on the caller's face, sounds, and motion on every screen. Left to do: hand-draw callers for new calls as they are added (new ids get a generated one until then), and listen to the ring and the win and lose sounds on a phone speaker.
 - [x] Summarise backend/private/calls: done as `backend/dashboard.py`.
 - [ ] Ask the organisers whether the turn-taking code from before 25 December is allowed.
 

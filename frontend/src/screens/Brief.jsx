@@ -1,21 +1,49 @@
+import { useEffect } from "react";
+import { Character, sceneOf, u } from "../cast.jsx";
 import { names } from "../format.js";
+import { sfx } from "../sounds.js";
+import { Back, Letters, Phone, PhoneDown, nameSize } from "../ui.jsx";
 
 /** The situation and the baseline to beat, shown as an incoming call. */
 export default function Brief({ scenario, recording, onPickUp, onBack }) {
+  const two = scenario.cast.length > 1;
+  const title = names(scenario).join(" & ");
+
+  useEffect(() => sfx.ring(), []);       // rings until the player answers or leaves
+
   return (
-    <main id="brief">
-      <div>
-        <button className="quiet-button back-link" onClick={onBack}>Back to all calls</button>
-        <p className="calling">{scenario.cast.length > 1 ? "Incoming situation" : "Incoming call"}</p>
-        <h1 className="display" id="caller">{names(scenario).join(" & ")}</h1>
-        <p className="role">{scenario.cast.map(c => c.role).join(", ")}</p>
+    <main className="screen brief" style={sceneOf(scenario)}>
+      <div className="top">
+        <button className="round" aria-label="Back to all calls" onClick={onBack}><Back /></button>
+        <span className="tag dots"><span>{scenario.pack}</span>{scenario.level && <span>Level {scenario.level}</span>}</span>
       </div>
-      <p className="situation">{scenario.brief}</p>
-      <p className="mission"><small>To win this call</small>{scenario.goal}</p>
-      <div>
-        <button className="big-button" id="pickup" onClick={onPickUp}>Pick up</button>
-        {recording && <p className="recorded">This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI.</p>}
+
+      <div className="brief-head">
+        <p className="ringing"><i />{two ? "Incoming situation" : "Incoming call"}</p>
+        <h1 className="display" style={{ fontSize: u(nameSize(title)) }}><Letters text={title} /></h1>
+        <p className="role dots">{scenario.cast.map(c => <span key={c.id}>{c.role}</span>)}</p>
       </div>
+
+      <div className="stage ring">
+        <span className="waves" aria-hidden="true"><i /><i /><i /></span>
+        {scenario.cast.map((c, i) => (
+          <Character key={c.id} id={c.id} size={two ? 200 : 262} tall={520} eyes={two ? 100 + i * 24 : 112}
+                     className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
+        ))}
+      </div>
+
+      <section className="sheet">
+        <p className="situation">{scenario.brief}</p>
+        <p className="mission"><small>To win this call</small>{scenario.goal}</p>
+        <div className="answer">
+          <button className="decline" aria-label="Not now. Back to all calls" onClick={onBack}><PhoneDown size={28} /></button>
+          <button className="pickup" onClick={onPickUp}><Phone size={26} /><span>Pick up</span></button>
+        </div>
+        <p className="fine">
+          Talk out loud, Hinglish is fine. Headphones help.
+          {recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
+        </p>
+      </section>
     </main>
   );
 }

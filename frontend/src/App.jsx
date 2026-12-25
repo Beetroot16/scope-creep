@@ -1,25 +1,37 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { loadCalls } from "./api.js";
 import { connect, signIn, signOut, whoAmI } from "./auth.js";
-import { moodColour } from "./format.js";
 import { carryFor, nextLevel, readProgress, writeProgress } from "./progress.js";
+import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
 import Home from "./screens/Home.jsx";
 import Brief from "./screens/Brief.jsx";
 import Call from "./screens/Call.jsx";
 import Result from "./screens/Result.jsx";
 import About from "./screens/About.jsx";
+import CastSheet from "./screens/CastSheet.jsx";
+
+const PAGES = { "#about": "about", "#cast": "cast" };      // screens with their own address
+const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Change screen. The new one opens as a circle from wherever the player last touched. */
+function move(update) {
+  if (!document.startViewTransition || still()) return update();
+  document.startViewTransition(() => flushSync(update));
+}
 
 export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(readProgress);
-  const [screen, setScreen] = useState(() => window.location.hash === "#about" ? "about" : "home");   // home, about, brief, call, result
+  const [screen, setScreen] = useState(() => PAGES[window.location.hash] || "home");   // home, about, brief, call, result, cast
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
   const [notice, setNotice] = useState("");
   const [account, setAccount] = useState({ needed: false, me: null });      // guests on a public link need none
+  const phone = useRef(null);
 
   useEffect(() => {
     loadCalls()
@@ -47,18 +59,22 @@ export default function App() {
 
   const call = useCall({
     onResult(r) {
-      save(scenario.id, p => ({ best: Math.max(p.best, r.score), won: p.won || r.won, carry: r.carry || p.carry }));
-      setResult(r);
-      setCoach(undefined);
-      setScreen("result");
+      const before = progress[scenario.id]?.best || 0;
+      if (r.won) sfx.win();
+      else if (!scenario.gentle) sfx.lose();
+      move(() => {
+        save(scenario.id, p => ({ best: Math.max(p.best, r.score), won: p.won || r.won, carry: r.carry || p.carry }));
+        setResult({ ...r, before });
+        setCoach(undefined);
+        setScreen("result");
+      });
     },
     onCoach(note) {
       setCoach(note);
       if (note?.carry) save(scenario.id, p => ({ ...p, carry: [p.carry, note.carry].filter(Boolean).join(" ") }));
     },
     onDropped(message) {
-      setNotice(message);
-      setScreen("home");
+      move(() => { setNotice(message); setScreen("home"); });
     },
   });
 
@@ -67,50 +83,62 @@ export default function App() {
 
   function open(s) {
     if (account.needed && !account.me) return startSignIn();
-    if (account.needed && !account.me.name) return window.scrollTo(0, 0);
-    setScenario(s);
-    setNotice("");
-    setScreen("brief");
+    if (account.needed && !account.me.name) return void document.querySelector(".home")?.scrollTo({ top: 0, behavior: "smooth" });   // the top of the page says why
+    sfx.tap();
+    move(() => { setScenario(s); setNotice(""); setScreen("brief"); });
   }
 
   function pickUp() {
-    setScreen("call");
+    sfx.pickup();
+    move(() => setScreen("call"));
     call.start(scenario, carryFor(scenario, scenarios, progress));
   }
 
   function home() {
+    if (screen === "call") sfx.hangup();
     call.hangUp();
-    setScreen("home");
+    move(() => setScreen("home"));
   }
 
   // The about page has its own address (#about), so it can be shared directly.
   useEffect(() => {
-    const wanted = screen === "about" ? "#about" : "";
+    const wanted = Object.keys(PAGES).find(hash => PAGES[hash] === screen) || "";
     if (window.location.hash !== wanted) window.history.replaceState(null, "", window.location.pathname + wanted);
   }, [screen]);
 
-  // The page colour follows the screen, and during a call it follows the meter.
+  // Every caller looks at the player's finger, and a new screen opens from where it last landed.
   useEffect(() => {
-    const colours = {
-      home: ["var(--blue)", "var(--cream)"],
-      about: ["var(--cream)", "var(--ink)"],
-      brief: ["var(--gold)", "var(--ink)"],
-      call: [moodColour(call.game?.meter ?? 60), "var(--ink)"],
-      result: result?.won ? ["var(--gold)", "var(--ink)"] : ["var(--rani)", "var(--cream)"],
-    }[screen];
-    document.documentElement.style.setProperty("--bg", colours[0]);
-    document.documentElement.style.setProperty("--fg", colours[1]);
-  }, [screen, call.game?.meter, result]);
+    const look = e => {
+      const box = phone.current.getBoundingClientRect();
+      phone.current.style.setProperty("--gx", (((e.clientX - box.left) / box.width) * 2 - 1).toFixed(2));
+      phone.current.style.setProperty("--gy", (((e.clientY - box.top) / box.height) * 2 - 1).toFixed(2));
+    };
+    const touch = e => {
+      document.documentElement.style.setProperty("--x", e.clientX + "px");
+      document.documentElement.style.setProperty("--y", e.clientY + "px");
+      look(e);
+    };
+    window.addEventListener("pointermove", look, { passive: true });
+    window.addEventListener("pointerdown", touch, { passive: true });
+    return () => { window.removeEventListener("pointermove", look); window.removeEventListener("pointerdown", touch); };
+  }, []);
 
-  useEffect(() => { window.scrollTo(0, 0); }, [screen]);      // braces: Chrome returns a promise here, which React would call
+  // The browser's own bar takes the colour of the screen.
+  useEffect(() => {
+    const colour = getComputedStyle(phone.current.firstElementChild).backgroundColor;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
+  }, [screen, scenario, result]);
 
-  if (screen === "about") return <About onBack={home} />;
-  if (screen === "brief") return <Brief scenario={scenario} recording={recording} onPickUp={pickUp} onBack={home} />;
-  if (screen === "call") return <Call scenario={scenario} call={call} onHangUp={home} />;
-  if (screen === "result") {
+  let page;
+  if (screen === "about") page = <About scenarios={scenarios} onBack={home} />;
+  else if (screen === "cast") page = <CastSheet onBack={home} />;
+  else if (screen === "brief") page = <Brief scenario={scenario} recording={recording} onPickUp={pickUp} onBack={home} />;
+  else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} />;
+  else if (screen === "result") {
     const next = result.won ? nextLevel(scenario, scenarios, progress) : null;
-    return <Result scenario={scenario} result={result} coach={coach} next={next}
+    page = <Result scenario={scenario} result={result} coach={coach} next={next}
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
-  }
-  return <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onSignOut={leave} onPick={open} onAbout={() => setScreen("about")} />;
+  } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onSignOut={leave} onPick={open} onAbout={() => move(() => setScreen("about"))} />;
+
+  return <div className="phone" ref={phone}>{page}</div>;
 }

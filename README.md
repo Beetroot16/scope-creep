@@ -21,7 +21,7 @@ Most people know what they should have said about ten minutes after the call end
 
 **The rules**
 
-- **One meter.** Every character has a patience meter from 100 to 0, and the whole screen changes colour with it. Rudeness and vague excuses drain it. Concrete reasons, respect and smart trade-offs refill it. At zero they hang up and you lose.
+- **One meter.** Every character has a patience meter from 100 to 0, and you can read it on their face: the red rises from their feet and the eyebrows drop. Rudeness and vague excuses drain it. Concrete reasons, respect and smart trade-offs refill it. At zero they hang up and you lose.
 - **One baseline.** A number or a yes: 30 days from a manager who wants it in 2, Rs 26,000 for a guitar listed at Rs 32,000, a yes from both parents.
 - **Giving in is losing.** Agree to a number on the wrong side of the baseline and the call ends there.
 - **Beating the baseline is bonus.** Every extra day, or every rupee less, adds points.
@@ -39,6 +39,19 @@ Most people know what they should have said about ten minutes after the call end
 | Priya, insurance telecaller | Keep her on the line for 2 minutes without her catching on |
 | Bua ji and Mummy | Refuse the Rs 500 note so warmly that Bua ji gives up happy. Take it and you lose |
 | Papa and Mummy | Your friends booked Goa for New Year. Get a yes from both |
+
+Nineteen more calls were added on 25 December 2026 and **have not been played yet** (see `TODO.md`):
+
+| Pack | Calls |
+|---|---|
+| Work | Get 5 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
+| Family | Tell Papa you are seeing someone. Get a gaming PC "for studies". Own up to the burnt milk. Come out to Mummy (a sincere practice call: nobody shouts) |
+| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." Get a seat at Tanya's table |
+| Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir into Genshin co-op |
+| Everyday | A table in Bandra on Christmas evening. A lower loan rate from Mr. Iyer |
+| Caught | Papa found your cigarettes. The invigilator found your chit. Mummy hears the flight announcement. Noor saw the messages |
+
+In the Caught pack and the crush call the character is written to reward honesty: excuses, pressure and lies cost the most.
 
 **Why it is a skill.** This is not only about saying no. It is about getting what you need from a difficult conversation while the other person stays on your side: giving a reason instead of a complaint, offering a trade, knowing when to hold and when to move.
 
@@ -123,7 +136,11 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
-| `frontend/src/screens/` | Home, Brief, Call and Result screens |
+| `frontend/src/screens/` | Home, Brief (the incoming call), Call, Result and About screens |
+| `frontend/src/cast.jsx` | The characters: each caller's body shape, colours and live face, and the moods that follow the meter |
+| `frontend/src/grain.js` | Paints the grainy bodies in the browser, so there are no image files |
+| `frontend/src/sounds.js` | The ring and the small sounds, made in code |
+| `frontend/src/styles.css` | Every colour, size and animation |
 | `frontend/src/progress.js` | Scores and level memory, kept in the browser |
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.
@@ -158,6 +175,12 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 ## Add a call
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are three kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes) and `stall` (keep them on the line). Copy the closest existing call and change it.
+
+Three optional fields: `fail` (something the player can do that loses at once), `endings` (the call's own words for a result) and `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
+
+**The character comes for free.** A cast id the frontend has not seen gets a body, colours, a screen colour and a face made up from the id, the same every time, with every mood and the talking mouth. To draw one by hand instead, add an entry under the same id to `CAST` in `frontend/src/cast.jsx`: a shape, three colours, where the eyes and mouth sit, and any extras (a tie, a bindi, a headset).
+
+Open the page at `/#cast` to see every caller in every mood. Add `?try=landlord,hr` before the `#` to see what a new id would look like before you write the call.
 
 ## Limits
 

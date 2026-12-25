@@ -9,10 +9,7 @@ export function clock(seconds) {
   return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
 }
 
-/** The call screen's colour is the meter: green when calm, gold in the middle, red at zero. */
+/** The meter's colour: green while they are calm, gold when they are not sure, red when they are close to hanging up. */
 export function moodColour(meter) {
-  const stops = [[240, 44, 60], [255, 180, 0], [25, 197, 139]];
-  const t = Math.max(0, Math.min(100, meter)) / 50, i = Math.min(1, Math.floor(t)), f = t - i;
-  const c = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
-  return `rgb(${c.join(" ")})`;
+  return meter >= 62 ? "var(--mint)" : meter >= 38 ? "var(--gold)" : "var(--rani)";
 }

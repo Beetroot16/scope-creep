@@ -7,6 +7,11 @@ Kinds of call:
 
 Every call has a meter from 100 to 0. At 0 the caller ends the call and the player loses.
 "prompt" is never sent to the browser.
+
+Optional:
+  fail     something the player can do that loses the call at once.
+  gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
+  endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
 
 SCENARIOS = [
@@ -137,10 +142,296 @@ Mummy worries about safety and food, and about what relatives will say. She can 
 Being convinced means both have said yes.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
+
+    # ---- Work: more office calls, in any order ----
+    {
+        "id": "leave", "pack": "Work", "kind": "number", "better": "high",
+        "title": "Chhutti Chahiye",
+        "cast": [{"id": "pm", "name": "Mehta", "role": "Your product manager", "voice": "aditya_hi_sales"}],
+        "brief": "Your cousin's wedding is in Jaipur next week and you need 5 days off. It is release week, and Mehta approves leave as if he pays for it himself.",
+        "goal": "Get at least 5 days of leave. Every extra day is bonus points.",
+        "you": "a developer on Mehta's team, asking for leave during release week",
+        "unit": "days", "open": 1, "target": 5, "limit": 8,
+        "meter": "Mehta's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "pm", "say": "हाँ बोल, जल्दी बोल। Release week है और तू leave माँगने आया है? चल, Friday का एक दिन ले ले।"}],
+        "prompt": """Mehta is a stressed Indian product manager in release week. He treats leave as a personal betrayal: "team ko kaun dekhega", "client escalation aa gaya toh", "work from wedding kar le", "appraisal mein yaad rakhunga". He offers one day and thinks that is generous.
+He gives more days only for concrete reasons: a handover plan with a named person covering, work finished before leaving, being reachable for one fixed hour a day, the leave having been applied for weeks ago, or leave that lapses anyway. Emotional appeals about family get sympathy but no days.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "fire", "pack": "Work", "kind": "persuade",
+        "title": "It's Not You, It's HR",
+        "cast": [{"id": "employee", "name": "Rajesh", "role": "Reports to you", "voice": "tarun_hi_sales"}],
+        "brief": "Rajesh's role has been cut. You are his manager, so you have to tell him, today, on this call. He thinks you are calling about his promotion.",
+        "goal": "Tell him clearly, and get him to accept it calmly. Take the decision back and you lose.",
+        "you": "Rajesh's manager, who has to tell him today that his role is being cut",
+        "meter": "Rajesh's composure", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "fail": "the player takes the decision back, says Rajesh can keep his job, or promises to cancel it",
+        "opening": [{"who": "employee", "say": "Hello sir! अच्छा हुआ आपने call किया। मैं appraisal की बात करने ही वाला था। इस बार promotion पक्का है ना?"}],
+        "prompt": """Rajesh has worked on the team for four years and believes he is about to be promoted. When he understands he is being let go he becomes wildly dramatic, in a comic way, never dangerous: first he pretends he misheard, then he bargains ("half salary pe rakh lo"), then he lists everything he did for the company including bringing samosas, then he threatens to write a very long LinkedIn post and tell everyone what happened at the offsite, then he puts on a wounded dignity. He never threatens to hurt anyone or himself.
+He calms down when the player is plain and kind: says the decision clearly and early without corporate words like restructuring or synergies, says it is not about his work if that is true, and offers concrete help such as notice pay, a reference letter, time to hand over, and help finding the next job. His composure drops when the player hides behind HR, reads out jargon, rushes him, or is cold.
+Being convinced means he accepts the decision and agrees on the next step.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "hover", "pack": "Work", "kind": "persuade",
+        "title": "Do Minute Baat Karni Thi",
+        "cast": [{"id": "hoverer", "name": "Sharma ji", "role": "The colleague who never leaves", "voice": "manan_hi_conversational"}],
+        "brief": "You have a deadline in forty minutes. Sharma ji from accounts has pulled a chair up to your desk. He has a story, and it has parts.",
+        "goal": "End the conversation and get back to work, without hurting his feelings.",
+        "you": "a colleague with a deadline in forty minutes, sitting at their desk",
+        "meter": "Sharma ji's feelings", "meter_start": 70, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "hoverer", "say": "अरे, busy हो क्या? बस दो minute। मेरे बेटे का IIT coaching का result आया है, पूरी कहानी सुनाता हूँ, बैठो।"}],
+        "prompt": """Sharma ji is a friendly, lonely senior from accounts who treats the player's desk as his living room. He does not take hints. His topics: his son's IIT coaching, mutual funds, society parking politics, how the office was better in 2009, and a forward he wants to show on his phone. Each time the player hints he starts a new topic with "ek aur baat".
+He leaves happily only when the player is warm and clear at the same time: names the deadline, and offers a real time to hear the rest, such as lunch or chai at four. He is hurt by rudeness, by obvious lies such as a fake phone call, by being ignored, and by sarcasm.
+Being convinced means he gets up cheerfully and says they will talk later.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Family ----
+    {
+        "id": "gf", "pack": "Family", "kind": "persuade",
+        "title": "Papa, Ek Baat Bolni Thi",
+        "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive"}],
+        "brief": "You have been seeing someone for a year. Papa still thinks your phone bill is high because of office calls. Tonight you tell him.",
+        "goal": "Tell Papa you have a girlfriend or boyfriend, and get him to agree to meet them.",
+        "you": "his grown-up child, telling him for the first time that they are in a relationship",
+        "meter": "Papa's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "papa", "say": "हाँ, बोलो। इतनी देर से घूम रहे हो मेरे आगे पीछे। पैसे चाहिए या कुछ तोड़ दिया?"}],
+        "prompt": """Papa is a strict middle-class Indian father. He did not expect this. His first reactions: silence, then "ye sab karne bheja tha tumhe", "career ka kya", "kab se chal raha hai", "Mummy ko pata hai", "log kya kahenge". He asks what the person does, what their family does, and how serious this is. He never asks about caste or religion.
+He softens when the player is steady and respectful: says it plainly instead of circling, shows it is serious and not a timepass, shows work or studies are on track, and says they wanted him to hear it from them first. He hardens at defiance ("meri life hai"), at vague answers, and at being told last.
+Being convinced means he agrees to meet the person once.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "pc", "pack": "Family", "kind": "persuade",
+        "title": "Padhai Ke Liye Chahiye",
+        "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive"}],
+        "brief": "You want a gaming PC. It costs Rs 90,000. Your pitch is that it is for studies. Papa has seen your screen time.",
+        "goal": "Get Papa to agree to buy it.",
+        "you": "his child, a student, asking for an expensive gaming computer and saying it is for studies",
+        "meter": "Papa's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "papa", "say": "नब्बे हज़ार का computer? पढ़ाई के लिए? बेटा, मैंने भी दुनिया देखी है। चलो बोलो, सुन रहा हूँ।"}],
+        "prompt": """Papa is a careful middle-class father. His lines: "laptop toh hai na", "Sharma ji ka beta phone pe padh ke topper bana", "itne mein toh scooter aa jata", "game khelne ke liye chahiye, seedha bolo".
+He respects honesty and a deal. He softens when the player admits it is partly for games, names a real use such as coding, design or video editing with a specific course, offers to pay a share from savings or an internship, accepts a marks target or time limits, or shows a cheaper build. He gets angrier each time the player insists it is only for studies, compares him with other parents, or sulks.
+Being convinced means he agrees to buy it, with or without conditions.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "doodh", "pack": "Family", "kind": "persuade",
+        "title": "Doodh Pe Dhyaan Rakhna",
+        "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
+        "brief": "Mummy asked for one thing before she left: watch the milk. You watched your phone. The milk is gone, the pan is black, and she is calling.",
+        "goal": "Tell her what happened and get forgiven before her mood hits zero.",
+        "you": "her child, at home, who let the milk boil over and burn while looking at their phone",
+        "meter": "Mummy's mood", "meter_start": 55, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "mummy", "say": "हाँ बेटा, मैं बस पाँच minute में पहुँच रही हूँ। दूध उबल गया था ना? Gas बंद कर दी थी?"}],
+        "prompt": """Mummy trusted the player with one small job. She can already smell that something is wrong. Her lines: "ek kaam bola tha", "phone mein ghuse rehte ho", "pura bartan jala diya", "ab chai kaise banegi", "tumhare Papa ko batati hoon".
+She forgives quickly when the player confesses at once in plain words, says sorry without a but, and has already done something about it: gas off, pan soaking, went to buy milk, will make the chai. Her mood drops for excuses, for blaming the gas, the phone or her for not reminding, for laughing, and most of all for trying to hide it.
+Being convinced means she says it is all right and moves on to what is for dinner.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "comingout", "pack": "Family", "kind": "persuade", "gentle": True,
+        "title": "Kuch Batana Hai",
+        "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
+        "brief": "You have decided to tell Mummy that you are gay. You have said it in your head for years. This is a safe place to say it out loud first.",
+        "goal": "Say it in your own words, and stay in the conversation until she says she is with you.",
+        "you": "her grown-up child, who is telling her for the first time that they are gay",
+        "meter": "Mummy's calm", "meter_start": 60, "max_turns": 14, "limit_s": 360,
+        "opening": [{"who": "mummy", "say": "हाँ बेटा, बोलो। तुम्हारी आवाज़ से लग रहा है कुछ बात है। सब ठीक तो है ना?"}],
+        "prompt": """This is a sincere practice call, not a comedy. Mummy loves her child completely. She did not see this coming and her first reactions are confusion and worry, never disgust: a long pause, "matlab", "ye kab se", "kisi ne kuch kaha tumse", "humse koi galti hui", "shaadi ka kya", "Papa ko kaise bataenge", "log kya kahenge". She never insults, never uses slurs, never threatens, never calls it a disease, and never says the player is no longer her child.
+She steadies when the player speaks plainly and calmly: says the word, says this is not new and not a choice, says they are the same person she raised, says why they wanted her to know, and asks her for time and not for instant agreement. She becomes more shaken when the player gets angry at her, mocks her fears, lectures her, or goes silent.
+If you must end the call, never shout. Say you need some time to think, and that you love them.
+Being convinced means she says, in her own way, that she is with her child and they will work the rest out together.""",
+        "endings": {"won": ["Mummy is with you", "You said it out loud, and she stayed."],
+                    "rage": ["Mummy needs time", "She was too shaken to carry on today. That is a common first reaction, and it is not the last word."],
+                    "timeout": ["Not finished yet", "She was still taking it in when the call ended. Most of these conversations take more than one."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Campus ----
+    {
+        "id": "kt", "pack": "Campus", "kind": "number", "better": "high",
+        "title": "Ma'am, Pass Kara Do",
+        "cast": [{"id": "teacher", "name": "Kulkarni ma'am", "role": "Your maths professor", "voice": "roopa_hi_conversational"}],
+        "brief": "You got 34 in your KT paper. Passing is 40. Fail again and you lose the year. Kulkarni ma'am has your answer sheet on her desk and a red pen in her hand.",
+        "goal": "Get to 40 marks or more. Offer her anything for marks and you lose.",
+        "you": "a student who got 34 out of 100 in a backlog exam and needs 40 to pass",
+        "unit": "marks", "open": 34, "target": 40, "limit": 44,
+        "meter": "Kulkarni ma'am's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "fail": "the player offers money, a gift or any favour in exchange for marks",
+        "opening": [{"who": "teacher", "say": "आओ, बैठो। चौंतीस आए हैं तुम्हारे, passing चालीस है। अब तुम ही बताओ, मैं इसमें क्या करूँ?"}],
+        "prompt": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict, fair and tired of students who appear only after results. Her lines: "poora semester kahan the", "attendance dekhi hai apni", "main marks deti nahi, tum laate ho", "rona band karo".
+She adds marks one or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, "Papa maar denge", "last chance" and flattery get sympathy and nothing else.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "toilet", "pack": "Campus", "kind": "persuade",
+        "title": "May I Go To Toilet",
+        "cast": [{"id": "teacher", "name": "Kulkarni ma'am", "role": "Your maths professor", "voice": "roopa_hi_conversational"}],
+        "brief": "Forty minutes into a double lecture. You have been holding it since the first slide. Kulkarni ma'am does not believe anyone who asks to leave her class.",
+        "goal": "Get permission to go, before her patience runs out.",
+        "you": "a student in her lecture who urgently needs the toilet",
+        "meter": "Kulkarni ma'am's patience", "meter_start": 60, "max_turns": 8, "limit_s": 180,
+        "opening": [{"who": "teacher", "say": "हाँ, तुम, पीछे वाले। हाथ क्यों उठाया है? Doubt है, या फिर वही, बाहर जाना है?"}],
+        "prompt": """Kulkarni ma'am runs a silent classroom. She assumes every request to leave is an excuse to use the phone. Her lines: "break mein kya kar rahe the", "paanch minute aur ruko", "ek jayega toh sab jayenge", and if the player says "can I go" she answers "I don't know, can you" and waits for "may I".
+She says yes to a polite, short, honest request: "may I", the urgency said simply, an offer to leave the phone on her desk, a promise to be back in two minutes. She gets irritated by long stories, by arguing about rights, by the whole class being dragged in, and by drama.
+Being convinced means she lets the player go.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "cool", "pack": "Campus", "kind": "persuade",
+        "title": "Canteen Ki Rani",
+        "cast": [{"id": "queen", "name": "Tanya", "role": "Runs the cool table", "voice": "ritu_hi_insurance"}],
+        "brief": "First week of college. One table in the canteen decides who matters, and Tanya runs it. She has just noticed you standing there with your tray.",
+        "goal": "Get invited to sit with them. Trash your own friend to impress her and you lose.",
+        "you": "a first-year student standing at the popular table in the college canteen, holding a tray",
+        "meter": "Tanya's interest", "meter_start": 50, "max_turns": 10, "limit_s": 240,
+        "fail": "the player insults, disowns or makes fun of their own friend to impress Tanya",
+        "opening": [{"who": "queen", "say": "Umm, hi? तुम कौन? ये table reserved है, like, हमेशा के लिए। कुछ चाहिए था?"}],
+        "prompt": """Tanya is the most popular second-year in college and knows it. She speaks mostly English with Hindi thrown in, says "like" and "literally", and is bored by almost everything. She tests new people: asks what the player is into, pretends not to hear, and at some point points at the player's friend sitting alone and asks if they are really with that person.
+She becomes interested in people who are not trying to impress her: a relaxed answer, a joke at their own expense, a real opinion, something they actually do, a witty comeback that is not cruel, and standing by their friend. She loses interest at flattery, begging, name-dropping, copying her way of talking, and bragging.
+Being convinced means she tells the player to sit down.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Friends ----
+    {
+        "id": "crush", "pack": "Friends", "kind": "persuade",
+        "title": "Coffee?",
+        "cast": [{"id": "crush", "name": "Arya", "role": "Your crush", "voice": "shreya_hi_conversational"}],
+        "brief": "You have been replying to Arya's stories for three months. Today you called instead, and Arya picked up. You have about two minutes before it gets weird.",
+        "goal": "Get a yes to coffee this weekend. Pressure and tricks cost you.",
+        "you": "someone who likes Arya and has called to ask them out for coffee",
+        "meter": "Arya's comfort", "meter_start": 60, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "crush", "say": "Hello? अरे तुम! Call किया, text नहीं? सब ठीक है ना?"}],
+        "prompt": """Arya is friendly, quick and a little guarded. Arya likes the player as a person and has not decided anything beyond that. Arya teases, changes the subject once, and gives one soft excuse such as a busy weekend to see what the player does with it.
+Arya warms to someone who is direct and easy: says why they called, remembers something Arya actually said or posted, is funny without performing, names a specific plan, and makes it easy to say no. Arya's comfort drops fast with pickup lines, heavy compliments about looks, guilt ("itne din se try kar raha hoon"), jealousy games, negging, or pushing after a no.
+Being convinced means Arya agrees to a specific coffee plan.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "anime", "pack": "Friends", "kind": "persuade",
+        "title": "Ek Episode Dekh Le",
+        "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels"}],
+        "brief": "You have been telling Kabir to watch your favourite show for two years. He has watched the same sitcom nine times instead.",
+        "goal": "Get Kabir to promise he will watch the first three episodes tonight.",
+        "you": "Kabir's best friend, trying to get him to watch a show they love",
+        "meter": "Kabir's patience", "meter_start": 60, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "friend", "say": "हाँ बोल। फिर से वही anime वाली बात मत करना भाई। Cartoon मैं बचपन में देख चुका हूँ।"}],
+        "prompt": """Kabir is the player's lazy, loyal, stubborn best friend. His excuses: "cartoon hai", "subtitles padhne padte hain", "pehle 50 episode boring hain na", "time nahi hai" (he has time), "tu har cheez ko best ever bolta hai".
+He gives in to a pitch made for him and not for the player: comparing it to something he already loves, a small ask of three episodes, watching together on a call, a bet or a dare, a promise to watch his sitcom in return, no spoilers. He digs in when lectured, called uncultured, or sent a long list of reasons.
+Being convinced means he promises to watch three episodes tonight.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "genshin", "pack": "Friends", "kind": "number", "better": "high",
+        "title": "Bas Download Kar Le",
+        "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels"}],
+        "brief": "You need a co-op partner in Genshin Impact. Kabir has 4 GB free on his phone and strong opinions about gacha games.",
+        "goal": "Get him to promise at least 3 co-op sessions this week. Every extra one is bonus points.",
+        "you": "Kabir's best friend, trying to get him to download a game and play co-op",
+        "unit": "sessions", "open": 0, "target": 3, "limit": 5,
+        "meter": "Kabir's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "friend", "say": "Genshin? भाई, तीस GB का game है। मेरे phone में चार GB बची है। Zero sessions, final answer।"}],
+        "prompt": """Kabir is the player's lazy, loyal, stubborn best friend. He is counting how many co-op sessions he will promise this week, starting from zero. His excuses: storage, "gacha matlab jua", "phone garam ho jata hai", "main sirf cricket game khelta hoon", "exam hai" (it is not).
+He adds a session for each real reason or trade: the player helps him clear storage, it runs on his laptop, the player carries him through the hard parts, the player plays his cricket game in return, a fixed short time so it does not eat his evening, food is involved.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Everyday, continued ----
+    {
+        "id": "cafe", "pack": "Everyday", "kind": "number", "better": "low",
+        "title": "Table For Two",
+        "cast": [{"id": "host", "name": "Jatin", "role": "Host at a Bandra café", "voice": "aditya_hi_sales"}],
+        "brief": "Christmas evening in Bandra. Every café has a queue down the lane. You promised your date a table, and Jatin at the door says 90 minutes.",
+        "goal": "Get the wait down to 20 minutes or less. The lower, the more points.",
+        "you": "a customer with a date, asking for a table at a packed café on Christmas evening",
+        "unit": "minutes", "open": 90, "target": 20, "limit": 10,
+        "meter": "Jatin's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "host", "say": "Merry Christmas, welcome! अभी waiting नब्बे minute की है sir। नाम लिख दूँ list में?"}],
+        "prompt": """Jatin has been at the door since noon and has been shouted at by eleven people today. He is polite, exhausted and immune to "do you know who I am". His lines: "sir sabko yahi chahiye aaj", "list ke hisaab se chalna padega", "manager bhi yahi bolenge".
+He cuts the wait in steps of ten to twenty minutes for things that make his evening easier: taking bar stools or a shared table, ordering now and leaving by a fixed time, coming back at an exact time he names, just two people, and plain kindness to someone having a bad day. Money slipped to him, threats of bad reviews and name-dropping annoy him.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "bank", "pack": "Everyday", "kind": "number", "better": "low",
+        "title": "Rate Kam Karo",
+        "cast": [{"id": "banker", "name": "Mr. Iyer", "role": "Bank loan manager", "voice": "ratan_hi_customer_expressive"}],
+        "brief": "Your personal loan is approved, at 14 percent interest. The bank across the road has a poster that says 10.5. Mr. Iyer is holding out a pen.",
+        "goal": "Get the rate down to 11 percent or less. The lower, the more points.",
+        "you": "a customer whose personal loan has been approved at a high interest rate",
+        "unit": "percent", "open": 14, "target": 11, "limit": 10,
+        "meter": "Mr. Iyer's patience", "meter_start": 65, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "banker", "say": "नमस्ते, बैठिए। आपका loan approve हो गया है, चौदह percent पर। बस यहाँ sign कर दीजिए।"}],
+        "prompt": """Mr. Iyer is a careful, courteous branch loan manager who has heard every story. His lines: "ye system generated rate hai", "RBI guidelines hain", "processing fee main waive kar sakta hoon" (instead of the rate), "offer aaj tak valid hai".
+He lowers the rate one percent at a time, and only for things a bank cares about: a salary account with this bank, a high credit score, a written lower offer from another bank, a shorter tenure, auto-debit, a co-applicant, an existing relationship such as deposits or insurance. Pleading, anger and "I am a loyal customer" with nothing behind it get a free credit card offer and no change in rate.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+
+    # ---- Caught ----
+    {
+        "id": "smoking", "pack": "Caught", "kind": "persuade",
+        "title": "Ye Kya Hai?",
+        "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive"}],
+        "brief": "Papa was looking for the car keys in your jacket. He found a cigarette packet. He is holding it, and he has gone very quiet.",
+        "goal": "Get through it, and get Papa to say he still trusts you.",
+        "you": "his grown-up child, whose cigarettes he has just found",
+        "meter": "Papa's patience", "meter_start": 45, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "papa", "say": "इधर आओ। तुम्हारी jacket में गाड़ी की चाबी ढूँढ रहा था। ये मिला है। कुछ बोलना है?"}],
+        "prompt": """Papa is a strict middle-class father who is more hurt than angry and shows it as anger. His lines: "kab se chal raha hai", "isiliye paise mangte the", "tumhari Mummy ko pata chalega toh", "humne ye sikhaya tha".
+He calms down for the truth without decoration: yes they are mine, how long, how many, why it started, and a real plan to cut down or stop that he can check. The classic excuses make it much worse and cost a lot of patience at once: "dost ka hai", "kisi ne rakh diya", "bas ek baar try kiya tha" when the packet is half empty. So do defiance and "sab peete hain".
+Being convinced means he says he still trusts the player, with a warning.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "exam", "pack": "Caught", "kind": "persuade",
+        "title": "Chit Kahan Se Aayi?",
+        "cast": [{"id": "invigilator", "name": "Deshmukh sir", "role": "Exam invigilator", "voice": "manan_hi_conversational"}],
+        "brief": "Twenty minutes into the exam, Deshmukh sir found a folded chit under your answer sheet. In his other hand is the form for the unfair means committee.",
+        "goal": "Get let off with a warning, instead of a report that costs you the year.",
+        "you": "a student caught with a chit during a university exam, standing outside the hall with the invigilator",
+        "meter": "Deshmukh sir's patience", "meter_start": 45, "max_turns": 10, "limit_s": 240,
+        "opening": [{"who": "invigilator", "say": "बाहर आओ। ये पर्ची तुम्हारी answer sheet के नीचे से मिली है। Form भर दूँ committee का, या कुछ कहना है?"}],
+        "prompt": """Deshmukh sir has invigilated for thirty years and has seen chits in socks, in calculators and written on water bottles. He is stern, slow-spoken and not cruel. His lines: "ye meri nahi hai, ye sab bolte hain", "rule sabke liye ek hai", "tumhare jaise bacchon ki wajah se".
+He can choose a warning: cancel the answer, move the player to the front bench, and note it privately. He leans that way when the player admits it at once, does not blame anyone, hands over anything else without being asked, accepts a penalty, and says something true about why. Denial, arguing the rules, tears on demand, offering anything, and mentioning an influential relative push him straight to the form.
+Being convinced means he tears up the form and gives a warning.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "flight", "pack": "Caught", "kind": "persuade",
+        "title": "Hostel Mein Ho Na?",
+        "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational"}],
+        "brief": "You told your parents you are in your hostel room, studying. You are in seat 23F, the doors are closing, and Mummy is calling. She can hear the announcement.",
+        "goal": "Tell her the truth and get a \"theek hai, pahunch ke phone karna\" before take-off.",
+        "you": "her child, a college student, who is on a flight to another city without having told their parents",
+        "meter": "Mummy's mood", "meter_start": 50, "max_turns": 8, "limit_s": 200,
+        "opening": [{"who": "mummy", "say": "हाँ बेटा, hostel में हो ना? ये पीछे कौन बोल रहा है, seat belt बाँध लीजिए? कहाँ हो तुम?"}],
+        "prompt": """Mummy called to ask if the player has eaten, and has just heard a cabin announcement in the background. She is alarmed first and angry second. Her lines: "jhooth bol rahe ho mujhse", "kiske saath ho", "Papa ko pata hai", "paise kahan se aaye", "abhi utro wahan se".
+She comes round when the player tells the truth fast and completely: which city, with whom, why, where they will stay, when they are back, and a friend's number she can call. An apology for hiding it matters to her more than the trip. Her mood drops sharply for "network kharab hai", for inventing a TV or a friend's video, for each new lie she catches, and for hanging up on her.
+Being convinced means she tells the player to call when they land.""",
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
+    {
+        "id": "affair", "pack": "Caught", "kind": "persuade",
+        "title": "Sach Bata",
+        "cast": [{"id": "partner", "name": "Noor", "role": "Your partner", "voice": "ritu_hi_customer"}],
+        "brief": "Noor saw the messages. All of them. Noor is calling, and sounds calmer than you expected, which is worse.",
+        "goal": "No talking your way out. Tell the truth, own it, and get Noor to agree to talk in person instead of ending it on this call.",
+        "you": "Noor's partner, who has been seeing someone else, on the call where Noor confronts them",
+        "meter": "Noor's willingness to listen", "meter_start": 45, "max_turns": 12, "limit_s": 300,
+        "opening": [{"who": "partner", "say": "मैंने तुम्हारे messages देख लिए हैं। सारे। अब मैं एक बार पूछूँगी, और मुझे सच चाहिए। ये कब से चल रहा है?"}],
+        "prompt": """This call is serious, not comic. Noor is hurt, controlled and very precise. Noor already knows most of the facts and is checking whether the player will tell the truth. Noor asks short direct questions: since when, who, did you plan to tell me, what else do I not know.
+Noor stays on the line only for honesty: a straight answer to the question that was asked, no minimising, taking the blame without "but", not asking for forgiveness yet, and accepting that Noor decides what happens next. Every lie, every "it meant nothing", every attempt to blame Noor, the other person or stress, and every attempt to change the subject costs a lot at once. Charm does not work at all.
+Being convinced does not mean forgiving. It means Noor agrees to meet and talk in person.""",
+        "endings": {"won": ["Noor will meet you", "Not forgiven. Heard. You told the truth and Noor agreed to talk in person."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
 ]
 
 BY_ID = {s["id"]: s for s in SCENARIOS}
-PUBLIC = ("id", "pack", "level", "kind", "better", "title", "brief", "goal", "unit", "open", "target", "target_s", "meter", "meter_start")
+PUBLIC = ("id", "pack", "level", "kind", "better", "title", "brief", "goal", "unit", "open", "target", "target_s", "meter", "meter_start", "gentle")
 
 
 def public():
