@@ -37,7 +37,6 @@ Most people know what they should have said about ten minutes after the call end
 | Pandey ji, IT | "Ticket raise karo." Get admin access on this call |
 | Rohit, guitar store sales | The price is "already discounted". Get it for Rs 26,000 or less |
 | Priya, insurance telecaller | Keep her on the line for 2 minutes without her catching on |
-| Bua ji and Mummy | Refuse the Rs 500 note so warmly that Bua ji gives up happy. Take it and you lose |
 | Papa and Mummy | Your friends booked Goa for New Year. Get a yes from both |
 
 Nineteen more calls were added on 25 December 2026 and **have not been played yet** (see `TODO.md`):
@@ -46,7 +45,7 @@ Nineteen more calls were added on 25 December 2026 and **have not been played ye
 |---|---|
 | Work | Get 5 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
 | Family | Tell Papa you are seeing someone. Get a gaming PC "for studies". Own up to the burnt milk. Come out to Mummy (a sincere practice call: nobody shouts) |
-| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." Get a seat at Tanya's table. The Empty Seat, in English only: three on one call, win over Reeva without being mean |
+| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." The Empty Seat, in English only: three on one call, win over Reeva without being mean |
 | Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir into Genshin co-op |
 | Everyday | A table in Bandra on Christmas evening. A lower loan rate from Mr. Iyer |
 | Caught | Papa found your cigarettes. The invigilator found your chit. Mummy hears the flight announcement. Noor saw the messages |

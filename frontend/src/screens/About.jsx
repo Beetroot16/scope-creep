@@ -2,7 +2,7 @@ import { Character, castOf, tones } from "../cast.jsx";
 import { together } from "../format.js";
 import { Back, Go, Letters } from "../ui.jsx";
 
-const LINEUP = [["client", 150, 26], ["pm", 122, 58], ["papa", 132, 0], ["founder", 100, 42], ["bua", 150, 70]];     // who, width, how far down
+const LINEUP = [["client", 150, 26], ["pm", 122, 58], ["papa", 132, 0], ["founder", 100, 42], ["mummy", 150, 70]];     // who, width, how far down
 const STEPS = [
   ["Pick a call", "The home screen shows who is calling and what they want."],
   ["Read the brief", "Two sentences on the situation, and the baseline you must beat. You always know it before you pick up."],
@@ -24,7 +24,6 @@ const CALLS = [
   ["it", "Pandey ji, IT", "\"Ticket raise karo.\" Get admin access on this call."],
   ["rep", "Rohit, guitar store sales", "The price is \"already discounted\". Get it for Rs 26,000 or less."],
   ["agent", "Priya, insurance telecaller", "Waste her time for a change: keep her on the line for 2 minutes without her catching on."],
-  ["bua", "Bua ji and Mummy", "Refuse the Rs 500 note so warmly that Bua ji gives up happy. Take it and you lose."],
   ["papa", "Papa and Mummy", "Your friends booked Goa for New Year. Get a yes from both."],
 ];
 const SARVAM = [

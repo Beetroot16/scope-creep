@@ -77,5 +77,5 @@ export function Go({ children, icon = <Arrow />, className = "", ...rest }) {
   return <button className={`go ${className}`} {...rest}><span>{children}</span>{icon}</button>;
 }
 
-/** Font size for a caller's name, so "Papa" is huge and "Bua ji & Mummy" still fits. In --u units. */
+/** Font size for a caller's name, so "Papa" is huge and "Reeva, Gunjan & Kuhu" still fits. In --u units. */
 export const nameSize = (text, big = 84) => (text.length <= 5 ? big : text.length <= 8 ? big * 0.76 : text.length <= 11 ? big * 0.6 : text.length <= 13 ? big * 0.56 : big * 0.5);

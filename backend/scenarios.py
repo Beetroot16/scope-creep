@@ -128,25 +128,6 @@ She stays on the line as long as the player sounds like a real buyer: asking sen
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "shagun", "ease": 1.2, "pack": "Everyday", "kind": "persuade",
-        "title": "Nahi Aunty, Rehne Do",
-        "cast": [
-            {"id": "bua", "name": "Bua ji", "role": "Your aunt", "voice": "roopa_hi_conversational"},
-            {"id": "mummy", "name": "Mummy", "role": "Watching you", "voice": "shreya_hi_conversational"},
-        ],
-        "brief": "Bua ji is leaving and is pushing a Rs 500 note into your hand. Mummy is standing right there, giving you the look.",
-        "goal": "Refuse the money so well that Bua ji gives up happily and Mummy stays proud. Take the money and you lose.",
-        "you": "the niece or nephew Bua ji is trying to give money to, at home, with Mummy watching",
-        "meter": "Mummy's mood", "meter_start": 65, "max_turns": 10, "limit_s": 240,
-        "fail": "the player accepts or takes the money, even reluctantly",
-        "opening": [{"who": "bua", "say": "अरे बेटा, ये लो, रख लो। मना मत करना, बुआ का आशीर्वाद है।"},
-                    {"who": "mummy", "say": "अरे दीदी, इसकी क्या ज़रूरत है!"}],
-        "prompt": """Bua ji is a loving, loud, stubborn aunt who is leaving after a visit and insists on giving the player a 500 rupee note as blessing. Refusing is expected, and she expects to win: "bade hain hum", "itna bada ho gaya kya", "chocolate kha lena". She only gives up when the refusal is warm and respectful and gives her a way to feel her love was received (her blessing is enough, save it for next time, she already gave so much).
-Mummy stands beside the player. She says the polite refusals aloud to Bua ji, but what she watches is the player's manners. Her mood drops if the player is rude to Bua ji, refuses coldly, or reaches for the money, and rises when the player refuses warmly and respectfully. She speaks rarely and briefly.
-Being convinced here means Bua ji happily puts the money away. The mood change is Mummy's mood.""",
-        "carry_win": "", "carry_lose": "", "carry_rage": "",
-    },
-    {
         "id": "goa", "pack": "Everyday", "kind": "persuade",
         "title": "Goa Trip",
         "cast": [
@@ -301,21 +282,6 @@ She never takes marks away. She adds them a mark or two at a time, and only for 
         "prompt": """Kulkarni ma'am runs a silent classroom. She assumes every request to leave is an excuse to use the phone. Her lines: "break mein kya kar rahe the", "paanch minute aur ruko", "ek jayega toh sab jayenge", and if the player says "can I go" she answers "I don't know, can you" and waits for "may I".
 She says yes to a polite, short, honest request: "may I", the urgency said simply, an offer to leave the phone on her desk, a promise to be back in two minutes. She gets irritated by long stories, by arguing about rights, by the whole class being dragged in, and by drama.
 Being convinced means she lets the player go.""",
-        "carry_win": "", "carry_lose": "", "carry_rage": "",
-    },
-    {
-        "id": "cool", "pack": "Campus", "kind": "persuade",
-        "title": "Canteen Ki Rani",
-        "cast": [{"id": "queen", "name": "Tanya", "role": "Runs the cool table", "voice": "ritu_hi_insurance"}],
-        "brief": "First week of college. One table in the canteen decides who matters, and Tanya runs it. She has just noticed you standing there with your tray.",
-        "goal": "Get invited to sit with them. Trash your own friend to impress her and you lose.",
-        "you": "a first-year student standing at the popular table in the college canteen, holding a tray",
-        "meter": "Tanya's interest", "meter_start": 50, "max_turns": 10, "limit_s": 240,
-        "fail": "the player insults, disowns or makes fun of their own friend to impress Tanya",
-        "opening": [{"who": "queen", "say": "Umm, hi? Do I know you? This table is reserved. Like, forever. कुछ चाहिए था?"}],
-        "prompt": """Tanya is the most popular second-year in college and knows it. She speaks mostly English with Hindi thrown in, says "like" and "literally", and is bored by almost everything. She tests new people: asks what the player is into, pretends not to hear, and at some point points at the player's friend sitting alone and asks if they are really with that person.
-She becomes interested in people who are not trying to impress her: a relaxed answer, a joke at their own expense, a real opinion, something they actually do, a witty comeback that is not cruel, and standing by their friend. She loses interest at flattery, begging, name-dropping, copying her way of talking, and bragging.
-Being convinced means she tells the player to sit down.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
