@@ -187,14 +187,14 @@ function overview() {
   const versions = [...Map.groupBy(calls.filter(c => c.code), c => c.code.commit).values()];
   if (versions.length) box.push(h("section", null, h("h2", null, "By code version"), h("p", { class: "soft small" }, "Averages per call on each commit. Click one to see only its calls."), table([
     { name: "Commit", show: g => short(g[0]) }, { name: "Change", show: g => g[0].code.message }, { name: "Branch", show: g => g[0].code.branch },
-    { name: "Testers", show: g => [...new Set(g.map(c => c.tester))].join(", ") }, { name: "Calls", n: 1, show: g => g.length }, { name: "Won", n: 1, show: g => g.filter(c => c.outcome === "won").length },
+    { name: "Players", show: g => [...new Set(g.map(c => c.tester))].join(", ") }, { name: "Calls", n: 1, show: g => g.length }, { name: "Won", n: 1, show: g => g.filter(c => c.outcome === "won").length },
     { name: "Patience", n: 1, show: g => { const v = avg(g.map(change)); return h("span", { class: tone(v) }, signed(v)); } },
     { name: "Reply wait", n: 1, show: g => secs(avg(g.map(c => c.delay))) }, { name: "Cost", n: 1, show: g => rs(avg(g.map(c => c.usage.total_cost))) }, { name: "To check", n: 1, show: g => sum(g, c => c.issues.length) || "-" }],
     versions, g => { state.commit = state.commit ? "" : g[0].code.commit; draw(); })));
 
   const columns = [
     { id: "started", name: "When", by: c => c.started, show: when }, { id: "title", name: "Scenario", by: c => c.title, show: c => c.title },
-    { id: "tester", name: "Tester", by: c => c.tester || "", show: c => (c.tester || "-") + (c.public ? " (guest)" : "") }, { id: "code", name: "Code", by: c => c.code?.committed_at || "", show: short },
+    { id: "tester", name: "Player", by: c => c.tester || "", show: c => (c.tester || "-") + (c.public ? " (guest)" : "") }, { id: "code", name: "Code", by: c => c.code?.committed_at || "", show: short },
     { id: "outcome", name: "Outcome", by: c => c.outcome, show: c => [h("span", { class: c.outcome === "won" ? "good" : c.outcome === "lost" ? "bad" : "soft" }, OUTCOME[c.outcome]), h("span", { class: "soft small" }, " " + c.ending)] },
     { id: "score", name: "Score", n: 1, by: c => c.score, show: c => num(c.score) },
     { id: "change", name: "Patience", n: 1, by: change, show: c => c.meter_end == null ? "-" : [`${c.meter_start} to ${c.meter_end} `, h("span", { class: tone(change(c)) }, `(${signed(change(c))})`)] },
@@ -272,7 +272,7 @@ function home() {
       h("select", { "aria-label": "How to match", onchange: e => { state.mode = e.target.value; search(); } }, [["both", "Words and meaning"], ["words", "Words only"], ["meaning", "Meaning only"]].map(([v, t]) => h("option", { value: v, selected: state.mode === v }, t))),
       h("select", { "aria-label": "Who said it", onchange: e => { state.who = e.target.value; search(); } }, [["", "Anyone"], ["player", "Player"], ["character", "Character"]].map(([v, t]) => h("option", { value: v, selected: state.who === v }, t)))),
     h("div", { class: "bar", style: "margin-top:-6px" }, pick("days", "Dates", [["", "All dates"], [1, "Last 24 hours"], [7, "Last 7 days"], [30, "Last 30 days"]]),
-      pick("scenario", "Scenario", [["", "All scenarios"], ...names]), pick("tester", "Tester", [["", "All testers"], ...people.map(p => [p, p === "?" ? "Unknown tester" : p])]), pick("commit", "Code version", [["", "All code versions"], ...code]), pick("outcome", "Outcome", [["", "Any outcome"], ...Object.entries(OUTCOME)]), pick("issue", "Problem", [["", "Any problem or none"], ...Object.entries(state.issues)]),
+      pick("scenario", "Scenario", [["", "All scenarios"], ...names]), pick("tester", "Player", [["", "All players"], ...people.map(p => [p, p === "?" ? "Unknown player" : p])]), pick("commit", "Code version", [["", "All code versions"], ...code]), pick("outcome", "Outcome", [["", "Any outcome"], ...Object.entries(OUTCOME)]), pick("issue", "Problem", [["", "Any problem or none"], ...Object.entries(state.issues)]),
       (state.scenario || state.tester || state.commit || state.outcome || state.issue || state.days) && h("button", { class: "link", onclick: () => { state.scenario = state.tester = state.commit = state.outcome = state.issue = state.days = ""; draw(); } }, "Clear filters"),
       state.broken.length > 0 && h("span", { class: "small bad" }, `Could not read: ${state.broken.join(", ")}`), state.notice && h("span", { class: "small bad" }, state.notice)), view];
 }
@@ -295,7 +295,7 @@ function detail(c, at) {
   return [h("button", { class: "link", onclick: () => { location.hash = ""; } }, "\u2190 All calls"),
     h("h1", { style: "margin-top:14px" }, `${c.title}: ${c.verdict || OUTCOME[c.outcome]}`), h("p", { class: "soft" }, `${c.caller}, ${when(c)}. ${c.ending}. ${c.goal || ""}`),
     h("p", { style: "margin-top:6px" }, c.code ? [`${c.public ? "A guest of " : ""}${c.tester} on `, /^[\w.-]+\/[\w.-]+$/.test(c.code.repo) && h("a", { href: `https://github.com/${c.code.repo}/commit/${c.code.commit}`, target: "_blank", rel: "noopener", style: "color:inherit" }, `commit ${short(c)}`),
-      ` (${c.code.branch}): ${c.code.message}`, c.logged && h("span", { class: "soft" }, `. Logged ${new Date(c.logged).toLocaleString("en-IN")}`)] : h("span", { class: "soft" }, "Played before testers and code versions were logged.")),
+      ` (${c.code.branch}): ${c.code.message}`, c.logged && h("span", { class: "soft" }, `. Logged ${new Date(c.logged).toLocaleString("en-IN")}`)] : h("span", { class: "soft" }, "Played before players and code versions were logged.")),
     h("section", null, h("div", { class: "tiles" }, tile("Cost", est(c) + rs(u.total_cost), c.seconds ? `${rs(u.total_cost / c.seconds * 60)} per minute` : null),
       tile("Tokens", est(c) + num(u.tokens), `${num(u.input)} in${u.cached ? ` (${num(u.cached)} cached)` : ""}, ${num(u.output)} out`), tile("Length", (c.seconds_estimated ? "~" : "") + clock(c.seconds), c.words_kept ? `${Math.max(0, c.turns.length - 1)} turns` : null),
       tile("Score", num(c.score)), tile(c.meter_name, c.meter_end == null ? "-" : `${c.meter_start} to ${c.meter_end}`, signed(change(c))), tile("Reply wait", secs(c.delay), "average"),

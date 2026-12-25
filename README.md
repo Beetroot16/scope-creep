@@ -225,7 +225,7 @@ Calls are saved to `backend/private/calls` (JSON and audio), which is never comm
 
 ## Developer dashboard
 
-See what happened in every call by every tester, on which code, what it cost and where it went wrong:
+See what happened in every call by every player, on which code, what it cost and where it went wrong:
 
 ```
 cd backend
@@ -239,7 +239,7 @@ It also estimates the Sarvam credits left. Sarvam offers no way to read the bala
 
 Search works on words in either script ("paise" finds the Devanagari spelling) and on meaning ("player asks for a discount"). It uses no LLM: a small embedding model runs on your machine, downloaded the first time (about 220 MB).
 
-It shows the whole team's calls from Supabase, plus older ones on your machine, and can filter by tester and code version. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.
+It shows the whole team's calls from Supabase, plus older ones on your machine, and can filter by player and code version. It answers only on your own machine, because the transcripts are private. Calls saved before 25 December's usage metering show estimated cost, marked `~`. Prices are in `backend/usage.py`; check them against Sarvam's pricing page now and then.
 
 | File | What it does |
 |---|---|
