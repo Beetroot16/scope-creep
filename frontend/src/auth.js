@@ -21,6 +21,12 @@ export async function whoAmI() {
   return { email, name: (await response.json())[0]?.name ?? null };
 }
 
+/** Why the sign-in that Google just sent back did not become a session, in the library's words. Null when nothing went wrong. */
+export async function problem() {
+  const { error } = await client.initialize();
+  return error?.message ?? null;
+}
+
 export async function signIn() {
   const { error } = await client.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/", queryParams: { prompt: "select_account" } } });
   if (error) throw error;

@@ -43,6 +43,8 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
 
   return (
     <main className="screen scroll home" style={tones("cream")}>
+      {/* On a phone the two halves follow each other. On a laptop the first stays put beside the second. */}
+      <div className="home-side">
       <header className="home-top">
         <h1 className="display logo"><Letters text="Scope" /><br /><Letters text="Creep" from={5} tilt={CREEP} /></h1>
         <div className="tools">
@@ -67,7 +69,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
           <span className="hero-role">{next.cast[0].role}</span>
           <span className="hero-goal">{next.goal.split(". ")[0].replace(/\.$/, "")}.</span>
           <span className="hero-go">Pick up <Phone size={20} /></span>
-          <span className="hero-cast ring"><Heads scenario={next} size={170} tall={280} eyes={92} /></span>
+          <span className="hero-cast ring"><Heads scenario={next} size={170} tall={380} eyes={92} /></span>
         </button>
       )}
 
@@ -79,6 +81,9 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         </ol>
       )}
 
+      </div>
+
+      <div className="home-list">
       {packs.length > 2 && (
         <nav className="packs" aria-label="Packs">
           {packs.map(pack => {
@@ -113,6 +118,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
 
       <button className="about-link" onClick={onAbout}>What is this, and how does it work? <Arrow size={20} /></button>
       <p className="credit">Voices, ears and brains by Sarvam AI.</p>
+      </div>
     </main>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { loadCalls } from "./api.js";
-import { connect, signIn, signOut, whoAmI } from "./auth.js";
+import { connect, problem, signIn, signOut, whoAmI } from "./auth.js";
 import { carryFor, nextLevel, readProgress, writeProgress } from "./progress.js";
 import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
@@ -43,7 +43,11 @@ export default function App() {
         if (failed) setNotice("Google sign-in did not work: " + failed);
         connect(data.signin);
         setAccount({ needed: true, me: null });
-        whoAmI().then(me => setAccount({ needed: true, me })).catch(() => setNotice("Could not check who is signed in. Reload the page to try again."));
+        whoAmI().then(async me => {
+          setAccount({ needed: true, me });
+          const why = me ? null : await problem();      // came back from Google, and it still did not work: say why
+          if (why) setNotice("Google sign-in did not finish: " + why);
+        }).catch(() => setNotice("Could not check who is signed in. Reload the page to try again."));
       })
       .catch(() => setNotice("The game server is not online right now, so calls cannot be played from this page. You can still read what the game is."));
   }, []);
@@ -103,7 +107,7 @@ export default function App() {
   // The about page has its own address (#about), so it can be shared directly.
   useEffect(() => {
     const wanted = Object.keys(PAGES).find(hash => PAGES[hash] === screen) || "";
-    if (window.location.hash !== wanted) window.history.replaceState(null, "", window.location.pathname + wanted);
+    if (window.location.hash !== wanted) window.history.replaceState(null, "", window.location.pathname + window.location.search + wanted);
   }, [screen]);
 
   // Every caller looks at the player's finger, and a new screen opens from where it last landed.

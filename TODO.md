@@ -20,6 +20,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 
 ### Interface
 - [ ] **The new screens have only been checked in headless Chrome, against a scripted fake server.** Home, brief, call, result and about were looked at in screenshots at 390x780 and 360x640 and in the laptop frame, with a made-up call played through them. Not yet checked: a real call with the real backend, a real phone, Safari.
+- [ ] **The laptop layout has only been checked in headless Chrome** (1280x680, 1440x820, 1920x1050) with the scripted fake call. Windows narrower than 900px or shorter than 600px still show the phone on a wall. Not checked: Safari, Firefox, a real call.
 - [ ] **Coaching note sometimes comes back in Hinglish, sometimes in English.** Pick one.
 
 ## Not tested yet

@@ -38,6 +38,13 @@ class Team:
             raise TeamError("Put SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in backend/.env first.")
         self.fixed = None
         self.http = httpx.Client(base_url=self.url, timeout=30, headers={"apikey": self.key})
+        try:                                    # a wrong key lets Google sign-in start and then quietly never finish
+            refused = self.http.get("/auth/v1/settings", timeout=10).status_code in (401, 403)
+        except httpx.HTTPError:
+            refused = False                     # offline: the first real request will say so
+        if refused:
+            raise TeamError("Supabase refused SUPABASE_PUBLISHABLE_KEY for this SUPABASE_URL. Copy the publishable key again "
+                            "(Supabase dashboard > Project settings > API keys) into backend/.env.")
 
     # ---- signing in ----
 

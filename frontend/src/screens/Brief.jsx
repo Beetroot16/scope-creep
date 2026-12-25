@@ -11,6 +11,16 @@ export default function Brief({ scenario, recording, onPickUp, onBack }) {
 
   useEffect(() => sfx.ring(), []);       // rings until the player answers or leaves
 
+  // With a keyboard: Enter answers, Escape declines.
+  useEffect(() => {
+    const key = e => {
+      if (e.key === "Escape") onBack();
+      else if (e.key === "Enter" && !e.target.closest?.("button")) onPickUp();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onBack, onPickUp]);
+
   return (
     <main className="screen brief" style={sceneOf(scenario)}>
       <div className="top">
@@ -27,7 +37,7 @@ export default function Brief({ scenario, recording, onPickUp, onBack }) {
       <div className="stage ring">
         <span className="waves" aria-hidden="true"><i /><i /><i /></span>
         {scenario.cast.map((c, i) => (
-          <Character key={c.id} id={c.id} size={two ? 200 : 262} tall={520} eyes={two ? 100 + i * 24 : 112}
+          <Character key={c.id} id={c.id} size={two ? 200 : 262} tall={620} eyes={two ? 100 + i * 24 : 112}
                      className={`rise ${two ? (i ? "second" : "first") : "solo"}`} style={{ "--i": i }} />
         ))}
       </div>

@@ -429,9 +429,10 @@ export function Character({ id, size = 300, tall = 520, mood = "calm", heat = 0,
   const k = size / who.w, rows = Math.ceil(tall / k), hot = heat > 0;
 
   useLayoutEffect(() => {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const paint = (el, colours) => {
-      const body = bodyCanvas(who, rows, Math.max(48, Math.round((el.offsetWidth || size) * ratio)), ratio, colours);
+      const wide = el.offsetWidth || size;
+      const ratio = Math.min(window.devicePixelRatio || 1, wide > 380 ? 1.5 : 2);      // a caller filling a laptop screen needs fewer dots per pixel
+      const body = bodyCanvas(who, rows, Math.max(48, Math.round(wide * ratio)), ratio, colours);
       el.width = body.width; el.height = body.height;
       el.getContext("2d").drawImage(body, 0, 0);
     };
