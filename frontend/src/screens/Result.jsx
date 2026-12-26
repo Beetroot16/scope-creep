@@ -83,7 +83,7 @@ export const Note = ({ coach }) => (
   <>
     <h2>{coach.headline}</h2>
     <dl>
-      <div className="worked"><dt><span><Check size={15} /></span>What worked</dt><dd>{coach.worked}</dd></div>
+      {coach.worked && <div className="worked"><dt><span><Check size={15} /></span>What worked</dt><dd>{coach.worked}</dd></div>}
       {coach.missed && <div className="missed"><dt><span><Cross size={15} /></span>What helped least</dt><dd>{coach.missed}</dd></div>}
       {coach.try_saying && <div className="say"><dt><span><Quote size={15} /></span>You could have said</dt><dd>{coach.try_saying}</dd></div>}
     </dl>
@@ -96,7 +96,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const gentle = scenario.gentle;       // a sincere call: nobody gloats and nobody fumes
-  const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" ? "furious" : "smug";
+  const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" || result.reason === "cut" ? "furious" : "smug";
   const record = result.won && result.score > result.before;
   const turned = turningPoint(turns, result.won);
 

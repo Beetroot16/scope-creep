@@ -158,7 +158,7 @@ class Recording:
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
-                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told", "means", "corrects", "misread", "unfair", "invented", "said_yes") if k in turn}}
+                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told", "means", "corrects", "misread", "unfair", "invented", "said_yes", "would_help", "ending") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
@@ -384,8 +384,8 @@ class Call:
             timer.cancel()
             transcriber.close()
             self.recording.finish(game, ended, time.monotonic() - began)
-        if self.mic.closed or (ended == "hung_up" and (game.kind != "refuse" or not game.turn)):
-            return                       # the player hung up: nothing to score, except on a scam call they have answered, where it is the right move
+        if self.mic.closed or (ended == "hung_up" and not game.turn):
+            return                       # they left before saying anything, or closed the page: nothing to score
         result = game.result(ended, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)

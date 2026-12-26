@@ -165,7 +165,7 @@ export default function App() {
 
   function home() {
     if (screen === "call") sfx.hangup();
-    if (call.hangUp()) return;      // a scam call: hanging up is scored, so wait for the result
+    if (call.hangUp()) return;      // they have said something, so it is scored: wait for the result
     if (screen === "call") recount();
     move(() => setScreen("home"));
   }

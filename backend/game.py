@@ -36,6 +36,8 @@ YES_AT = 85               # convinced enough to say yes
 # A "plea" is a mild, good-natured complaint: "bhaiya bahut mehenga hai, thoda toh kam kar do". It is part of real bargaining,
 # so it helps a little, but only while it is fair (Game._fair): politely said, not after two turns with no reason in them, and not
 # again until the player has backed the last one up with a solid reason. Otherwise it counts as "none", and costs what that costs.
+LOST_FAST = 40           # patience lost in two messages running: the caller does not wait for zero, they cut the call
+DEAD_END = 4             # messages in a row with no reason at all: there is nothing left to talk about
 STUCK = 2                 # after this many turns that got nowhere, the caller lets slip what would work
 
 # The rules of the game, as the model gets them. Who the caller is and what they know comes from context.py.
@@ -79,20 +81,25 @@ JUDGING = """- tone: how the player spoke. "rude": insults, name-calling, callin
   "good": one concrete new reason, fact, honest admission, trade or offer, or a specific detail that answers a worry the caller has raised on this call.
   "great": the thing that moves this caller most, or two good reasons at once.
   "bad": something this caller hates: a lie they can see through, a cheap trick, blaming others, a threat.
-  A new and specific reason is "good" even if the caller would dislike it. Rough language belongs in tone, not here."""
+  A new and specific reason is "good" even if the caller would dislike it, and even if a demand, a refusal or a complaint comes with it: judge the reason, not the demand. Whatever "What moves them" names is at least "good" the first time the player brings it up, in any words. Rough language belongs in tone, not here."""
 REVEALED = """
   The caller did not know about this before the call: {news}. When the player tells them, that is never "bad" or "none", however unwelcome. Telling them honestly is "weak" by itself, "good" with a reason, a reassuring detail, an apology or an offer, and "great" with two of those."""
-ASKING = """- player_asked: the number of {unit} the player asks for in their last message, as a whole number, or null if they ask for none.
+ASKING = """- player_asked: the number of {unit} the player asks for in their last message, as a whole number, or null if they ask for none. Numbers of anything else, such as days, percent or what others offer, do not count.
 - player_accepts: true if the last message takes the caller's number ({offer} {unit}) and asks for nothing more."""
 MOOD_RULES = {
     "stall": "Sounding interested, a sensible question, a detail about themselves, a believable reason to hesitate: 0 to 6. A silly or repeated question, a contradiction, being put on hold: -5 to -12. An open joke at the caller's expense, rudeness: -15 to -30.",
     "refuse": "The meter is the scammer's hold on the player. A plain refusal, saying they will hang up, saying they will call the bank or 1930 themselves, asking for it in writing, or calling it a scam: -15 to -30. Asking who the caller is, or not answering: -5 to -12. Sounding scared, apologising, asking what they should do: 5 to 12. Giving any personal detail: 10 to 15.",
 }
 MOOD_CHANGE = "- mood_change: whole number from -30 to 15. How the message changes the meter ({meter}, now {now}/100). {mood_rule}"
+STANDING = """- would_help: under 15 words: the one thing {names} would still need to hear to move, that the player has not said yet. Only what the caller could ask for with what they know now.
+- leaving: true only if the player is ending the call without getting what they wanted: they say goodbye, or say plainly that they are not going ahead. A threat, a condition, or taking the caller's offer is not leaving."""
+LEAVING = "- leaving: true only if the player says goodbye or says they are cutting the call now."
 FAILS = "- failed: true only if {fail}."
 
 # Said when a line gives away something the caller cannot know, twice in a row.
 SAFE = {"hi-IN": "अच्छा, रुको। पूरी बात बताओ, मैं सुन {gone} हूँ।", "en-IN": "Okay, wait. Tell me properly, I'm listening.", "mr-IN": "बरं, थांब. नीट सांग, मी ऐकतेय."}
+OTHER_COUNT = re.compile(r"(?<!\d)(\d+)[\s-]*(days?|weeks?|months?|years?|hours?|minutes?|दिन|हफ़्ते|हफ्ते|महीने|साल|घंटे|मिनट|percent|%)", re.I)      # a number of something
+COUNTS = {"दिन": "days", "मिनट": "minutes", "घंटे": "hours", "%": "percent"}
 DENIED = re.compile(r"नहीं|\b(?:not|never|no)\b|n't\b|\bnahi", re.I)
 HEARD_AT = 0.6            # how sure the judge must be that the player has told the caller something
 FREE_CHATS = 3            # small talk after the matter is on the table, that costs nothing
@@ -120,6 +127,15 @@ JUDGE_DEAL = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Is it now settled in this exchange, meaning the caller agreed to the exact number the player asked for, or the player accepted the number the caller last offered?",
               "criteria": {"true": "Both sides have now settled on one number.",
                            "false": "The caller only made a counter-offer or refused, or the player is still asking for a different number."}}
+JUDGE_LEAVING = {"type": "noul", "instructions": "Look only at the PLAYER's last message. Is the player ending this phone call right now?",
+                 "criteria": {"true": "They say goodbye, say they are cutting the call, or say their decision is final and they are not going ahead.",
+                              "false": "They only warn what they will do if they do not get what they want, set a condition, say they are busy, ask something, or go on negotiating."}}
+JUDGE_REASON = {"type": "noul", "instructions": "Does the player's LAST MESSAGE give a concrete new reason, fact, offer or promise that helps their case with this caller?",
+                "criteria": {"true": "It has something specific that this caller cares about, not said before by the player.",
+                             "false": "It is vague, a bare demand or refusal, begging, a repeat, a lie, or something that makes this caller more worried."}}
+REASON_AT, NO_REASON_AT = 0.7, 0.1      # tried on 23 lines: 9 of 11 good reasons above, and none of the 12 others
+LEAVING_AT = 0.75        # goodbyes score 0.77 to 0.98, most threats less
+STORMS_OUT_AT = 0.9      # said rudely, "I am going" is more often part of the row than a goodbye
 JUDGE_TOOK = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Look only at the PLAYER's last message. Does it accept the number the caller has on the table, asking for nothing more and for no different number?",
               "criteria": {"true": "The player agrees to the caller's number: for example done, ok, fine, deal, thank you, I will take it.",
@@ -139,10 +155,10 @@ Result: {outcome}
 You get the whole call, and then the two moments to write about, already chosen from the scores. Write about those two and no others. What the caller said after a moment cannot be held against the answer before it.
 {extra}One polite complaint backed up with a reason is fair bargaining: do not call it a mistake.
 Write JSON with these five fields. Short, plain English sentences a tired person understands at once: no metaphors, no idioms. Say "you", never "the player", everywhere except in carry. Quotes from the call and example lines are in {language} written in English letters, never in another script.
-- headline: how it went, in under 10 plain words.
-- worked: one sentence about THE BEST MOMENT: what you said, and why it helped.
+- headline: how it went for you, in under 10 plain words.
+- worked: one sentence about THE BEST MOMENT: what you said, and why it helped. Leave it "" if there is no best moment.
 - missed: one or two sentences about THE WEAKEST MOMENT: what the caller wanted to hear just then, and why your answer did not settle it. Leave it "" if there is no weakest moment.
-- try_saying: what you could have said at THE WEAKEST MOMENT instead: one natural spoken line, in {language} in English letters. An offer, a promise or a question that you did not say anywhere on the call. No new facts about your life or plans, because the coach cannot know them. Leave it "" if there is no weakest moment.
+- try_saying: what you could have said at THE WEAKEST MOMENT instead: one short spoken sentence with one idea in it, under 20 words, in {language} in English letters. An offer, a promise or a question that you did not say anywhere on the call. No new facts about your life or plans, because the coach cannot know them: never an offer, a proof or a plan you did not mention. If a fact was what the caller needed, offer a trade or ask what they would accept. Leave it "" if there is no weakest moment.
 - carry: one sentence of facts, in third person, about what the player promised or how they behaved, the way office gossip would report it."""
 
 # The judge reads the coach's note against the call before the player sees it. On 26 December 2026 a player who had answered
@@ -156,6 +172,7 @@ COACH_CHECKS = {
                 "criteria": {"true": "It claims something has happened or is the case, such as a discount, a booking, leave taken or a person coming, and the call does not say so.", "false": "It only makes an offer or a promise about what the player will do, asks a question, or uses facts from the call."}},
 }
 COACH_AT = {"untrue": 0.8, "repeated": 0.5, "made_up": 0.15}      # tried on 10 criticisms and 10 lines about a real call: every bad one caught, one good one asked for again
+CLAIMS = re.compile(r"\b(?:I have|I've got|I already|mere paas|mere pass|meri company ne)\b", re.I)      # "I have another offer at 16": the judge lets it through, and the coach cannot know
 COACH_AGAIN = {"untrue": "Your criticism was not true: the player did say or answer that on the call. Say only what the answer at THE WEAKEST MOMENT left unsettled.",
                "repeated": "The player had already said what is in your try_saying. Suggest something they never said.",
                "made_up": "Your try_saying claimed a fact nobody mentioned. Make it only an offer, a promise or a question.",
@@ -218,6 +235,8 @@ class Game:
         self.asked = None      # in a number call, the last number the player asked for
         self.mix = None        # how much English the player has been speaking: language.follow
         self.marks = []        # how each message was scored and what it did, for the coach
+        self.stuck = 0         # turns in a row that did not move the caller, whatever was said
+        self.cut = ""          # why the caller cut the call, for the result
         self.flat = 0          # turns in a row that gave the caller no reason to move
         self.pleas, self.owed = 0, False      # complaints that were let through, and whether the last one still needs a solid reason behind it
         self.words, self.first_ask = 0, None      # what the player has said so far, in words, and where they first named a number
@@ -291,7 +310,9 @@ class Game:
         rules = [MEANS]
         if self.driven:
             rules.append(JUDGING + (REVEALED.format(news="; ".join(lock["news"] for lock in s["locks"])) if s.get("locks") else ""))
+            rules.append(STANDING.format(names=" and ".join(c["name"] for c in s["cast"])))
         else:
+            rules.append(LEAVING)
             rules.append(MOOD_CHANGE.format(meter=s["meter"], now=self.meter, mood_rule=MOOD_RULES[self.kind]))
         if self.kind == "number":
             rules.append(ASKING.format(unit=s.get("unit"), offer=self.offer))
@@ -343,9 +364,9 @@ class Game:
         if known == (self.turn, heard):
             return score
         state = "\n".join([*(f"{who}: {text}" for who, text in self.transcript[-12:]), "", f"The player's last message: {heard}"])
-        fields = {"means": {"type": "string"}, "corrects": {"type": "boolean"}}
+        fields = {"means": {"type": "string"}, "corrects": {"type": "boolean"}, "leaving": {"type": "boolean"}}
         if self.driven:
-            fields |= {"tone": {"type": "string", "enum": list(TONES)}, "push": {"type": "string", "enum": list(PUSHES)}}
+            fields |= {"tone": {"type": "string", "enum": list(TONES)}, "push": {"type": "string", "enum": list(PUSHES)}, "would_help": {"type": "string"}}
         else:
             fields |= {"mood_change": {"type": "integer"}}
         if self.kind == "number":
@@ -365,6 +386,22 @@ class Game:
         state = f"Caller ({self.s['cast'][0]['name']}): {last}\nThe caller's offer on the table: {self.offer} {self.s.get('unit', '')}.\nPlayer: {heard}"
         return self._noul({"q": JUDGE_TOOK}, state, "Did the player accept?").get("q")
 
+    def _reason(self, heard):
+        """The judge's opinion, 0 to 1, on whether there is a real reason in the message. A player gave Shalini the two she
+        moves for, wrapped in "I don't like this offer at all", and the referee scored both weak (26 December 2026)."""
+        if self.client is None:
+            return None
+        views = "\n".join(filter(None, [self.s.get("views"), *(lock["views"] for lock in self.s.get("locks", []))]))
+        call = "\n".join(f"{who}: {text}" for who, text in self.transcript)
+        return self._noul({"q": JUDGE_REASON}, f"GOAL: {self.s['goal']}\nWHAT MOVES THEM:\n{views}\n\nTHE CALL:\n{call}\n\nLAST MESSAGE from the player: {heard}", "Is there a real reason in it?").get("q")
+
+    def _leaves(self, heard):
+        """The judge's opinion, 0 to 1, on whether the player is ending the call. The referee takes a threat for a goodbye."""
+        if self.client is None:
+            return None
+        last = " ".join(f"{who}: {text}" for who, text in self.transcript[-len(self.cast):] if who != "Player")
+        return self._noul({"q": JUDGE_LEAVING}, f"{last}\nPLAYER: {heard}", "Is the player ending the call?").get("q")
+
     def _noul(self, questions, state, why):
         """The judge's answers, 0 to 1. Empty if it does not answer in time: the game goes on without an opinion."""
         entry = self.trace.add("judge", JUDGE, [("state", "What the judge reads", state), ("question", "What it is asked", "\n\n".join(f"{k}: {q['instructions']}" for k, q in questions.items()))], why=why, turn=self.turn + 1)
@@ -377,7 +414,7 @@ class Game:
             self.trace.done(entry, None, error=str(error)[-200:])
             return {}
 
-    def _decide(self, data, new, heard, took=None):
+    def _decide(self, data, new, heard, took=None, leaves=None, reason=None):
         """What the referee's score does to the level: patience, the number or how convinced they are, and whether it is a yes.
         All of it is settled here, before the character says a word."""
         opened = [*self.opened, *new]
@@ -385,8 +422,18 @@ class Game:
         turn = {**({"told": new, "opened": opened, "waiting": waiting} if self.locks else {}), "means": clean(str(data.get("means") or ""))[:300], "corrects": data.get("corrects") is True,
                 "heard": heard, "agreed": False, "number": None, "failed": data.get("failed") is True and not waiting, "offer": self.offer}
         mood = clamp(whole(data.get("mood_change")) or 0, -30, 15)
+        turn["would_help"] = clean(str(data.get("would_help") or ""))[:160]
+        if data.get("leaving") is True and (leaves is None or leaves >= (STORMS_OUT_AT if data.get("tone") == "rude" else LEAVING_AT)) and data.get("player_accepts") is not True and not turn["failed"] and not self.s.get("clings"):
+            return {**turn, "ending": "walked", "mood_change": 0, "decided": self.offer,      # they said bye. That costs nothing, and nobody argues with it
+                    **({"tone": data.get("tone") if data.get("tone") in TONES else "fine", "push": "chat"} if self.driven else {}),
+                    **({"player_asked": None, "player_accepts": False, "took": None} if self.kind == "number" else {})}
         if self.driven:
             tone, push = data.get("tone") if data.get("tone") in TONES else "fine", data.get("push") if data.get("push") in PUSHES else "none"
+            if reason is not None and not new and not waiting:
+                if reason >= REASON_AT and push in ("none", "weak") and tone != "rude":      # the referee scored the demand, and missed the reason that came with it
+                    push = "good"
+                elif reason <= NO_REASON_AT and push in ("good", "great"):
+                    push = "weak"
             if waiting or (new and push in ("none", "plea", "bad")) or (push == "chat" and self.small < FREE_CHATS):      # saying what it is about is not a failed argument
                 push = "chat"
             elif push == "chat":
@@ -414,11 +461,15 @@ class Game:
                 turn["agreed"] = turn["offer"] >= YES_AT and not self._closed_locks(opened) and not turn["failed"]
         if self.kind == "number" and self.offer is not None:
             asked = whole(data.get("player_asked"))
+            accepts, unit = data.get("player_accepts") is True, self.s.get("unit", "")
+            for count, what in OTHER_COUNT.findall(heard):      # "I can join in 15 days" is not asking for 15 lakhs, and not taking them
+                if int(count) in (asked, self.offer) and not unit.startswith(COUNTS.get(what, what.lower())[:3]) and len(re.findall(rf"(?<!\d){count}(?!\d)", heard)) == 1:
+                    asked, accepts, took = None if asked == int(count) else asked, False, 0
             if asked is not None and not spoken.says(heard, asked) and self.offer in self._named(heard):
                 asked = self.offer      # "हाँ, 2 features डाल देता हूँ" to her two, scored as asking for none
             if asked is not None and (took or 0) >= 0.9 and not spoken.says(heard, asked):
                 asked = None            # the judge is sure they took the number, and they named no other
-            turn.update(player_asked=asked, player_accepts=data.get("player_accepts") is True, took=took)
+            turn.update(player_asked=asked, player_accepts=accepts, took=took)
             step = self._steps().get(push, self.offer)
             if self._accepted(turn):
                 turn.update(agreed=True, number=self.offer)
@@ -430,7 +481,20 @@ class Game:
             if turn["offer"] != self.offer and mood > -15:
                 mood = max(mood, 0)     # what they said moved the number, so it worked. Rudeness still costs
         turn["decided"] = turn["offer"]
+        if not turn["agreed"] and not turn["failed"] and self._fed_up(turn, mood):
+            turn["ending"] = "cut"
         return {**turn, "mood_change": mood}
+
+    def _fed_up(self, turn, mood):
+        """Whether the caller cuts the call here, with patience left. Returns why, for the player, or ""."""
+        before = self.marks[-1][2] - self.marks[-1][3] if self.marks else 0
+        if self.s.get("gentle") or self.kind not in ("number", "persuade"):
+            return ""
+        if mood < 0 < before and before - mood >= LOST_FAST:
+            return f"You lost {before - mood} patience in two answers."
+        if self.flat + 1 >= DEAD_END and turn.get("push") in ("none", "bad"):
+            return f"{DEAD_END} answers in a row gave no new reason."
+        return ""
 
     def _direction(self, turn, last=False):
         """The referee's decision as the character feels it: the only thing they are told about the game. A few plain sentences."""
@@ -443,6 +507,9 @@ class Game:
         if turn["corrects"]:
             note.append("They are correcting you, and they are right. Accept it.")
         ends = meter <= 0 and not (self.kind == "number" and turn["offer"] != self.offer)
+        if turn.get("ending") == "walked":
+            return "[They are ending the call. Say a short goodbye, the way this person would, and let them go. No question and no new offer.]"
+        ends = ends or turn.get("ending") == "cut"
         if turn["failed"]:
             note.append("They have just given you what you wanted. Close the call." if self.kind == "refuse" else "What they just did ends it for you. React, and end the call.")
         elif turn["agreed"]:
@@ -462,8 +529,8 @@ class Game:
             nag = next((lock["nag"] for lock in self._closed_locks(turn.get("opened", self.opened)) if lock.get("nag")), None)
             if nag and turn["offer"] >= YES_AT - 20:
                 note.append(nag)
-            if self.flat >= STUCK and push in ("none", "bad"):
-                note.append("Tell them the one thing that worries you.")
+        if self.stuck >= STUCK - 1 and push in ("none", "bad", "weak") and turn["would_help"] and not ends and not turn.get("waiting") and not self._closed_locks(turn.get("opened", self.opened)):
+            note.append(f"You have gone round in circles. Tell them plainly what would change your mind: {turn['would_help'].rstrip('.')}.")
         said = [text for who, text in self.transcript[-len(self.cast):] if who != "Player"]
         if any("?" in text for text in said) and "?" not in turn["heard"] and not turn.get("waiting") and not (nag and turn["offer"] >= YES_AT - 20):
             note.append("You have just asked something, so ask nothing this time: say what you think of their answer.")      # a call, not an interrogation
@@ -605,13 +672,13 @@ class Game:
         Two models with two jobs. The referee knows the whole level and never speaks. The character speaks, and knows only
         who they are, what was said, and what the referee's score did to their patience and their answer."""
         got, jobs = {}, []
-        for key, job in {"told": lambda: self._told(heard) if self.locks else {}, "took": lambda: self._took(heard)}.items():
+        for key, job in {"told": lambda: self._told(heard) if self.locks else {}, "took": lambda: self._took(heard), "leaves": lambda: self._leaves(heard), "reason": lambda: self._reason(heard) if self.driven else None}.items():
             jobs.append(threading.Thread(target=lambda key=key, job=job: got.update({key: job()}), daemon=True))
             jobs[-1].start()
         score, scoring = self._referee(heard)
         for job in jobs:
             job.join(2)
-        decided = self._decide(score, got.get("told") or {}, heard, got.get("took"))
+        decided = self._decide(score, got.get("told") or {}, heard, got.get("took"), got.get("leaves"), got.get("reason"))
         last, now, schema = [("user", "What they just said", heard)], None, self._speaking(both=decided["agreed"] and bool(self.s.get("both")))
         last.append(("user", "What the referee decided, this turn only", self._direction(decided, self.turn + 1 >= self._max_turns())))
         if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only
@@ -851,7 +918,9 @@ class Game:
         before = self.meter
         self._remember(said, turn)
         self.meter = clamp(self.meter + turn["mood_change"], 0, 100)
-        closed = self.kind == "number" and self._closed(turn, self.offer)
+        ending = turn.get("ending")
+        self.cut = self._fed_up(turn, turn["mood_change"]) if ending == "cut" else ""
+        closed = self.kind == "number" and not ending and self._closed(turn, self.offer)
         if self.kind == "number" and self.meter <= 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
             self.meter = 5      # nobody hangs up in a rage while offering a better number: the call goes on, one step from the end
         self.opened = turn.get("opened", self.opened)
@@ -860,6 +929,7 @@ class Game:
         elif turn.get("push") == "chat" and not turn.get("told"):
             self.small += 1
         self.flat = self.flat + 1 if turn.get("push") in ("none", "bad") else self.flat if turn.get("push") in ("plea", "chat") else 0
+        self.stuck = self.stuck + 1 if turn.get("push") in ("none", "bad", "weak") and not turn.get("told") else self.stuck if turn.get("push") == "chat" else 0
         if turn.get("push") == "plea":
             self.pleas, self.owed = self.pleas + 1, True
         elif turn.get("push") in ("good", "great"):
@@ -871,15 +941,19 @@ class Game:
             self.first_ask = self.first_ask or {"turn": self.turn, "words": self.words}
         if turn["offer"] is not None and self.kind != "stall" and not (closed and self._went_back(turn)):      # a number the player has taken stays
             self.offer = clamp(turn["offer"], 0, 100) if self.kind == "persuade" else turn["offer"]
-        self.marks.append((turn.get("push"), bool(turn.get("told")), before, self.meter))
+        self.marks.append((turn.get("push"), bool(turn.get("told")), before, self.meter, turn.get("would_help", "")))
         if self._failed(turn):
             self.over = "failed"
+        elif ending == "walked":
+            self.over = "walked"
         elif closed:
             self.deal, self.over = self._within_limit(turn["number"] if turn["agreed"] and turn["number"] is not None else self.offer), "deal"
         elif turn["agreed"] and self.kind == "persuade":
             self.offer, self.over = 100, "deal"
         elif self.meter <= 0:
             self.over = "rage"
+        elif ending == "cut":
+            self.over = "cut"
         elif self.turn >= self._max_turns():
             self.over = "timeout"
 
@@ -958,7 +1032,7 @@ class Game:
             quick = 5 * max(0, self._max_turns() - self.turn)
             if reason == "rage":
                 out.update(won=True, score=150 + quick + slipped // 2, verdict=f"{name} gave up", detail="You gave nothing away, and it was the caller who cut the call.")
-            elif reason == "hung_up" and self.turn:
+            elif reason in ("hung_up", "walked") and self.turn:
                 out.update(won=True, score=100 + quick + slipped, verdict="You hung up", detail="You gave nothing away. Cutting the call is the right ending.")
             elif reason in ("timeout", "left") and self.turn:
                 out.update(won=True, score=60 + slipped, verdict="You gave nothing away", detail="But you stayed on the line. Next time say no once and hang up.")
@@ -978,8 +1052,11 @@ class Game:
                        detail=f"{s['meter']} hit zero.", carry=s["carry_rage"])
         if reason == "left" and not out["won"]:
             out.update(verdict="You went quiet", detail="The call ended because nobody was talking.")
-        if reason == "hung_up" and not out["won"]:
-            out.update(verdict="You hung up", detail=s["goal"])
+        if reason in ("hung_up", "walked", "cut") and not out["won"]:
+            stood = (f"{name} was still at {money(s, self.offer)}. You needed {money(s, s['target'])}{' or more' if s['better'] == 'high' else ' or less'}." if self.kind == "number"
+                     else f"{name} was {self.offer}% convinced." if self.kind == "persuade" else out.get("detail", s["goal"]))
+            verdict = {"hung_up": "You hung up", "walked": "You ended the call", "cut": f"{name} cut the call"}[reason]
+            out.update(verdict=verdict, detail=f"{self.cut} {stood}".strip(), carry=s["carry_rage"] if reason == "cut" else "")
         words = s.get("endings", {}).get("won" if out["won"] else reason)      # some calls word their own endings
         if words:
             out.update(verdict=words[0], detail=words[1])
@@ -1005,9 +1082,13 @@ class Game:
             note = {k: clean(data.get(k, ""))[:300] for k in DEBRIEF_FIELDS}
             for k in ("headline", "worked", "missed", "try_saying"):      # it slips into Devanagari
                 note[k] = roman.roman(note[k], self.s.get("lang", "hi-IN"))
+            if best is None:
+                note["worked"] = ""
             if not note["missed"] or weakest is None:
                 return {**note, "missed": "", "try_saying": ""}, {}
             sure = {k: v for k, v in self._noul(COACH_CHECKS, f"The call. The player is You:\n{transcript}\n\nCRITICISM: {note['missed']}\nSUGGESTED LINE: {note['try_saying']}", "Is the coach's note true?").items() if v >= COACH_AT[k]}
+            if CLAIMS.search(note["try_saying"]):
+                sure["made_up"] = 1
             if re.search(r"\bthe player\b|^(?:I|He|She)\b", f"{note['headline']}\n{note['worked']}\n{note['missed']}", re.I | re.M):
                 sure["voice"] = 1
             return note, sure
@@ -1028,7 +1109,7 @@ class Game:
         Chosen here, because the coach blamed players for questions they had answered, or that came only afterwards."""
         order = {"bad": 0, "none": 1, "weak": 2, "plea": 3, "chat": 4, "good": 5, "great": 6}
         way = -1 if self.kind == "refuse" else 1      # on a scam call the meter is the caller's hold
-        ranked = [(order.get(push, 4), way * (now - meter), turn) for turn, (push, told, meter, now) in enumerate(self.marks) if not (told and push in ("chat", "weak"))]
+        ranked = [(order.get(push, 4), way * (now - meter), turn) for turn, (push, told, meter, now, _) in enumerate(self.marks) if not (told and push in ("chat", "weak"))]
         if not ranked:
             return None, None
         best, weakest = max(ranked), min(ranked, key=lambda r: (r[0], r[1], -r[2]))
@@ -1040,5 +1121,5 @@ class Game:
         """One exchange, for the coach: what the caller had just said, the player's answer, and how it was scored."""
         at = [i for i, (who, _) in enumerate(call) if who == "You"][turn]
         start = max((i for i, (who, _) in enumerate(call[:at]) if who == "You"), default=-1) + 1
-        push, _, meter, now = self.marks[turn]
-        return "\n".join(f"{who}: {text}" for who, text in call[start:at + 1]) + f"\n(Scored {push or 'by how it felt'}. {self.s['meter']} went from {meter} to {now}.)"
+        push, _, meter, now, help = self.marks[turn]
+        return "\n".join(f"{who}: {text}" for who, text in call[start:at + 1]) + f"\n(Scored {push or 'by how it felt'}. {self.s['meter']} went from {meter} to {now}.{f' What {self.s["cast"][0]["name"]} still needed to hear: {help}' if help and push in ("none", "bad", "weak") else ''})"

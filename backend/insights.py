@@ -30,9 +30,9 @@ ISSUES = {
     "misread": "Character may have misunderstood the player",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
-           "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
+           "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "walked": "Player said goodbye", "cut": "Caller cut the call", "error": "Call failed"}
 # A scam call (kind refuse) ends the other way round: the caller giving up or the player hanging up is a win.
-SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up, as they should", "left": "Gave nothing, stayed on the line"}
+SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up, as they should", "walked": "Player said goodbye, as they should", "left": "Gave nothing, stayed on the line"}
 
 
 def tokens(text):

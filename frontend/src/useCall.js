@@ -54,7 +54,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     stop();
     const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
                 turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
-                kind: scenario.kind, leaving: false, source: null, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
+                leaving: false, source: null, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
                 spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
@@ -209,12 +209,12 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
   }, [stop]);
 
   /**
-   * Cut the call. On a scam call the player has answered, hanging up is the right move and is scored: the server is
-   * told, the result arrives as usual, and this returns true. Otherwise the call just ends and this returns false.
+   * Cut the call. Once the player has said something the call is scored and coached like any other: the server is told,
+   * the result arrives as usual, and this returns true. Before that the call just ends and this returns false.
    */
   const hangUp = useCallback(() => {
     const c = call.current;
-    if (c?.kind === "refuse" && c.turns.length && !c.finished && c.socket?.readyState === 1) {
+    if (c?.turns.length && !c.finished && c.socket?.readyState === 1) {
       if (c.leaving) return true;
       c.leaving = c.speaking = true;
       c.pending.length = 0;

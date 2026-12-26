@@ -28,6 +28,7 @@ Optional:
   fail     something the player can do that loses the call at once.
   ease     how far each good argument goes, 1 for an ordinary level, more for an easier one (Game._pace).
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
+  clings   the caller does not take a goodbye for an answer: getting away is the goal.
   both     with two characters: the yes counts when each of them says it, and they say it in the same turn.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
   lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN"),
@@ -265,7 +266,7 @@ Being convinced means he accepts the decision and agrees on the next step."""},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "hover", "ease": 1.1, "pack": "Work", "kind": "persuade",
+        "id": "hover", "clings": True, "ease": 1.1, "pack": "Work", "kind": "persuade",
         "title": "Do Minute Baat Karni Thi",
         "cast": [{"id": "hoverer", "name": "Sharma ji", "role": "The colleague who never leaves", "voice": "manan_hi_conversational", "gender": "m"}],
         "brief": "You have a deadline in forty minutes. Sharma ji from accounts has pulled a chair up to your desk. He has a story, and it has parts.",
@@ -664,7 +665,7 @@ Being convinced does not mean forgiving. It means Noor agrees to meet and talk i
         "knows": """The number being discussed is the yearly salary in lakhs (LPA), in whole lakhs only: 13, 14 or 15 LPA. Never say a half or a decimal such as 15.5, and never offer a joining bonus or anything else in its place.
 Shalini is from HR and guards the budget. She is polite and practised, and talks about bands, parity with others in the company and what was approved. She answers most of what is said and she is the one who names the number.
 Arvind is the hiring manager and wants this person on his team. He speaks rarely and briefly.""",
-        "views": """Shalini moves only for something she can take back to her finance team: a competing offer with a number in it, the current salary and a normal hike on top, a specific result from the interviews, or a trade such as an earlier joining date. Asking for more because of rent, EMIs or the market with no number gets nothing.
+        "views": """Shalini moves only for something she can take back to her finance team: a competing offer with a number in it, what they earn now as the reason the offer is too low, something real they would lose by moving, such as days of work from home, a specific result from the interviews, or a trade such as an earlier joining date. Asking for more because of rent, EMIs or the market with no number gets nothing.
 When the candidate makes a strong case about the work they will do, Arvind nudges Shalini to look at the budget again. Arrogance, an ultimatum, or bad-mouthing a current employer puts him off, and then he stays quiet.
 The patience is Shalini's.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
