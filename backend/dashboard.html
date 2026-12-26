@@ -365,7 +365,7 @@ function detail(c, at) {
       t.reported != null && h("span", null, `Model reported ${t.reported}, the line said otherwise`),
       t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
-      t.push && h("span", null, `Judged ${t.push}, ${t.tone}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
+      t.means && h("span", null, h("b", { style: "color:var(--ink)" }, "Understood as: "), t.means, t.misread != null && ` (${Math.round(t.misread * 100)}% likely misread)`), t.push && h("span", null, `Judged ${t.push}, ${t.tone}${t.corrects ? ", correcting the caller" : ""}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
       audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here")),
     c.context && h("div", { id: "ctx-" + t.turn, style: "grid-column:1/-1" })));
   if (c.context) setTimeout(() => showContext(c));

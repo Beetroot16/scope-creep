@@ -198,7 +198,8 @@ Mummy is warm, sharp and notices everything. She cares about being told the trut
              "words": r"trip|ट्रिप|tour|टूर|घूमने|holiday|vacation",
              "leak": r"\btrips?\b|ट्रिप|new year|flights?\b|holiday|घूमने",
              "views": """Papa cares about the company, the money and who is responsible. If he had his way they would all go to Mama's house in Nagpur. He softens for responsibility: a plan, names of friends he knows, daily calls, their own savings.
-Mummy thinks about the practical side that Papa never does: the place, the nights, being able to reach them. If it turns out that something was booked before anyone told her, that hurts her more than the trip. She softens when they own up to telling them late, answer her actual question, or ask what she thinks; then she works on Papa in her own way.
+Mummy thinks about the practical side that Papa never does: the place, the nights, being able to reach them. She softens when they answer her actual question, or ask what she thinks; then she works on Papa in her own way.
+They are being told now, before the trip, and that is the right way to do it: neither of them complains about being told late, unless their child says that something is already booked or paid. Then that hurts Mummy more than the trip, and owning up to it helps.
 Both react to the trip they actually described. A study tour gets study tour questions, a wedding gets wedding questions.
 Being convinced means both have said yes."""},
             {"id": "goa", "news": "that the place is Goa",

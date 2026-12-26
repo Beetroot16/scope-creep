@@ -20,7 +20,6 @@ REWRITER = "sarvam-105b-conversations"      # puts a line into another language,
 COACH_MODEL = "sarvam-105b-conversations"   # the main model returns empty notes for this prompt
 MAX_HISTORY = 80          # messages sent to the model: the whole of any call, so nothing said is forgotten. Even, so the first is the player's
 QUICK = {"timeout_in_seconds": 6, "max_retries": 0}      # a player is waiting. The SDK's own retries pause for seconds at a time; turns.twice tries again at once
-HEARD = ["player_asked", "player_accepts"]      # in a number call, what the model heard the player ask for
 
 # How a level moves. In a haggle or a "get a yes" call the model only judges what the player said: how they said it (tone)
 # and how much of a reason it was (push). What that is worth is worked out here, for this level and this moment, so every
@@ -48,8 +47,8 @@ UNSURE = """Something may be up, but they have not told you what. You cannot agr
 REPLY = """Each message from them comes with a note in square brackets, which they did not say. Do what it says. In these rules "the player" is the person on the phone with you.
 {last_rule}
 Reply with ONLY this JSON:
-{{{heard_example}"lines": [{{"who": "{first_id}", "say": "..."}}]{moved_example}}}
-- lines: {lines_rule}
+{{"means": "...", "corrects": false, {heard_example}"lines": [{{"who": "{first_id}", "say": "..."}}]{moved_example}}}
+{means}- lines: {lines_rule} They answer what you wrote in means.
 {judging}
 {field_rules}"""
 
@@ -74,11 +73,11 @@ MOOD_RULES = {
 }
 
 MOOD_CHANGE = "- mood_change: whole number from -30 to 15. How the player's last message changed the meter ({meter}). {mood_rule}"
-TONE = """- tone: fill this in first. How the player spoke in their last message. "rude": only abuse, insults or mocking you. Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive. "fine": normal, also when they disagree. "warm": respectful, kind or funny."""
+TONE = """- tone: fill this in first. How the player spoke in their last message. "rude": abuse, name-calling, telling you to shut up, or mocking you: "पागल हो", "बकवास मत करो", "चुप रहो", "चोर हो". Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive on purpose. "fine": normal, also when they disagree, explain, correct you or change the subject. Between "cold" and "fine", when unsure, "fine". "warm": respectful, kind or funny."""
 JUDGING = TONE + """
 - push: fill this in first, as a fair referee would, before you go back to being the caller. How much reason their last message gives you to move. Your mood, your day and the shape of your line have nothing to do with it, and a caller may grumble at a "great" reason. Look at what is written above about what moves you: if their message does one of those things, it is "good" at least; if it does two, or the one that matters most, it is "great". Between two answers, choose the higher:
-  "none": no reason in it: only a no, a demand, begging, dodging your question, or words that make no sense.
-  "chat": friendly small talk, a joke, or a question back to you, when they are not dodging anything.
+  "none": no reason in it, though you were waiting for one: only a no, a demand, begging, dodging your question, or words that make no sense.
+  "chat": small talk, a joke, a new subject, a question to you, or clearing up what they meant.
   "plea": a mild, good-natured complaint that comes without a reason: it is too expensive, too much work, too little time, please adjust a little. "भैया बहुत महंगा है, थोड़ा तो कम कर दो". Accusing you of looting or cheating them is not a plea: that is "none", and "cold" or "rude" in tone.
   "weak": a vague reason, a reason they already gave, or a sensible answer to your question that does not help their case.
   "good": one concrete new reason, fact, honest admission, trade or offer that your character could accept.
@@ -119,6 +118,19 @@ SAFE = {"hi-IN": "अच्छा, रुको। पूरी बात बत
 DENIED = re.compile(r"नहीं|\b(?:not|never|no)\b|n't\b|\bnahi", re.I)
 HEARD_AT = 0.6            # how sure the judge must be that the player has told the caller something
 FREE_CHATS = 3            # small talk after the matter is on the table, that costs nothing
+
+MEANS = """- means: fill this in first, before anything else. In plain English, under 25 words: what the player's last message really says. Say who did what, and whether it is past, now or still to come. Keep every "not". If they ask something, say what. Only their words, no opinion.
+- corrects: true if they are telling you that you misunderstood them or got something wrong, otherwise false. If true, your line accepts it.
+"""
+MISREAD_AT = 0.5          # how sure the judge must be that a reply misunderstands the player
+JUDGE_MISREAD = {"type": "noul",
+                 "instructions": "This is a phone call in India, partly in Hindi. Read the player's LAST MESSAGE, and then the REPLY to it. Did the reply misunderstand the player? Look at time (still to come, or already past), at who did what, at 'not', and at whether the player was asking something or correcting a mistake.",
+                 "criteria": {"true": "The reply rests on something the player did not say or said the opposite of: it takes a future time for a past one, mixes up who did what, misses a 'not', scolds them for something they did not do (for telling late, when they are telling in good time), repeats a misunderstanding they have just corrected, or passes over a question they asked.",
+                              "false": "The reply fits what the player said. It may still be grumpy, doubt it, disagree, joke, or ask for more."}}
+JUDGE_UNFAIR = {"type": "noul",
+                "instructions": "This is a phone call in India, partly in Hindi. Does the REPLY blame the player for telling late, for hiding something, for not asking first, or for something else that the player's own words show they did not do?",
+                "criteria": {"true": "The reply complains that they told too late, should have told earlier, gave short notice, hid it or did it without telling, although the player says they are telling now, have only just found out, or that it is still well in the future. Or it blames them for something they have already explained.",
+                             "false": "The reply does not blame them for that, or the blame is deserved: the player has really kept it secret for a long time, has already done it, or has admitted it."}}
 
 # What the judge is asked. It answers with a probability, in about a tenth of a second.
 JUDGE_DEAL = {"type": "noul",
@@ -183,6 +195,9 @@ def money(scenario, value):
     return f"{value} {scenario.get('unit', '')}".strip()
 
 
+UNDERSTOOD = {"means": {"type": "string"}, "corrects": {"type": "boolean"}}
+
+
 class Game:
     def __init__(self, client, scenario, carry=(), player="n", them=None, seed=None):
         """player: how callers speak to the player (gender.py). them: "f" or "m", for a character who can be either.
@@ -213,19 +228,21 @@ class Game:
                     "properties": {"who": {"type": "string", "enum": list(self.tags.values())}, "say": {"type": "string"}}}},
                 "mood_change": {"type": "integer"}, "offer": {"type": ["integer", "null"]},
                 "agreed": {"type": "boolean"}, "number": {"type": ["integer", "null"]}, "failed": {"type": "boolean"}}}}}
+        turn = self.schema["json_schema"]["schema"]      # what they meant, worked out before anything is judged or said
+        turn["properties"], turn["required"] = {**UNDERSTOOD, **turn["properties"]}, [*UNDERSTOOD, *turn["required"]]
         self.driven = self.kind in ("number", "persuade")      # the model judges tone and push, and the game does the rest
         if self.driven:
             turn = self.schema["json_schema"]["schema"]
             fields = {k: v for k, v in turn["properties"].items() if k != "mood_change" and (k != "offer" or self.kind == "number")}
-            turn["properties"] = {"tone": {"type": "string", "enum": list(TONES)}, "push": {"type": "string", "enum": list(PUSHES)}, **fields}
+            turn["properties"] = {**UNDERSTOOD, "tone": {"type": "string", "enum": list(TONES)}, "push": {"type": "string", "enum": list(PUSHES)}, **fields}
             turn["required"] = list(turn["properties"])
         if self.kind == "number":      # what the player asked for and whether they took the number: see _closed
             turn = self.schema["json_schema"]["schema"]
-            turn["properties"] = {"player_asked": {"type": ["integer", "null"]}, "player_accepts": {"type": "boolean"}, **turn["properties"]}
-            turn["required"] = [*HEARD, *turn["required"]]
+            turn["properties"] = {**UNDERSTOOD, "player_asked": {"type": ["integer", "null"]}, "player_accepts": {"type": "boolean"}, **turn["properties"]}
+            turn["required"] = list(turn["properties"])
         self.waiting_schema = {"type": "json_schema", "json_schema": {"name": "turn", "strict": True, "schema": {
-            "type": "object", "additionalProperties": False, "required": ["tone", "lines"],
-            "properties": {"tone": {"type": "string", "enum": list(TONES)}, "lines": self.schema["json_schema"]["schema"]["properties"]["lines"]}}}}
+            "type": "object", "additionalProperties": False, "required": [*UNDERSTOOD, "tone", "lines"],
+            "properties": {**UNDERSTOOD, "tone": {"type": "string", "enum": list(TONES)}, "lines": self.schema["json_schema"]["schema"]["properties"]["lines"]}}}}
         self.carry = [clean(c)[:300] for c in carry][:6]
 
     # ---- what the caller knows ----
@@ -295,7 +312,7 @@ class Game:
         parts.append(("What is at stake for them", UNAWARE if waiting else UNSURE if closed and not opened else KIND_RULES[self.kind].format(**fill)))
         parts.append(("How to sound like a person", context.ALIVE))
         parts.append(("Language", SPEAK.format(speak=LANGUAGES[s.get("lang", "hi-IN")][1])))
-        parts.append(("How to answer", REPLY.format(
+        parts.append(("How to answer", REPLY.format(means=MEANS,
             first_id=self.tags[first["id"]],
             judging=TONE if waiting else JUDGING if self.driven else MOOD_CHANGE.format(meter=s["meter"], mood_rule=MOOD_RULES[self.kind]),
             last_rule="If the note says FINAL TURN, wrap up now: state your final position and end the call." + ("" if self.driven else " If your mood_change would bring the meter to 0 or below, this is your last line: lose your temper or go cold, and end the call."),
@@ -349,7 +366,7 @@ class Game:
         self.trace.done(entry, raw, used)
         return json.loads(re.search(r"\{.*\}", raw, re.S).group()), used
 
-    def _turn(self, data, new=None):
+    def _turn(self, data, new=None, asked=""):
         """The model's answer as a turn. `new`: what the player's message told the caller, from _told."""
         opened = [*self.opened, *(new or {})]
         waiting = self._waiting(opened)
@@ -375,6 +392,13 @@ class Game:
             if push == "plea":
                 heard["complained"] = True
                 push = "plea" if self._fair() and tone in ("fine", "warm") else "none"
+            if push == "none" and "?" in asked and tone in ("fine", "warm") and self.small < FREE_CHATS and all(lock.get("free", True) for lock in self._closed_locks(opened)):
+                push = "chat"      # asking after Papa's knee is not a failed argument, a few times
+            if push in ("weak", "good", "great", "plea") and not new and any(not lock.get("free", True) for lock in self._closed_locks(opened)):
+                push = "none"      # they are still hiding it: a good excuse is no step towards being forgiven
+            if data.get("corrects") is True and tone != "rude":      # being misunderstood is the caller's mistake: it never costs the player
+                tone = tone if tone == "warm" else "fine"
+                push = "chat" if push in ("none", "bad") else push
             heard.update(tone=tone, push=push)
             mood = self._mood(tone, push)
             if heard.get("complained") and push == "none":
@@ -385,7 +409,7 @@ class Game:
                 offer = self._convinced(push, opened)
         if waiting:
             data = {**data, "agreed": False, "failed": False}
-        return {**({"told": new, "opened": opened, "waiting": waiting} if self.locks else {}), **heard, "lines": lines, "mood_change": mood, "offer": offer, "agreed": data.get("agreed") is True,
+        return {**({"told": new, "opened": opened, "waiting": waiting} if self.locks else {}), "means": clean(str(data.get("means") or ""))[:300], "corrects": data.get("corrects") is True, "heard": asked, **heard, "lines": lines, "mood_change": mood, "offer": offer, "agreed": data.get("agreed") is True,
                 "number": whole(data.get("number")), "failed": data.get("failed") is True}
 
     # ---- how the level moves ----
@@ -508,6 +532,9 @@ class Game:
         leak = self._leak(turn, heard)
         if leak:
             return f'Your last draft brought up "{leak}". They have never told you anything about that, so you cannot know it. Answer only what they said, without it.'
+        if (turn.get("misread") or 0) >= MISREAD_AT:
+            return (f'Your last draft misunderstood them, or blamed them for something they did not do. It said: "{self._spoken(turn)}" Read their words again, slowly: "{heard}" Is it about the past or still to come? Who did what? Is there a "not"? Are they asking or correcting you? '
+                    "Write means again from their words alone, and then a line that answers exactly that, with no complaint about when or how they told you unless they really hid it. If you had it wrong earlier in the call, say so and let it go.")
         if self.kind == "number" and None not in (turn["offer"], table) and not self._accepted(turn):
             steps = self._steps()
             if turn.get("reported") is not None and turn["offer"] == table:
@@ -577,7 +604,7 @@ class Game:
 
         def write(extra=None, why=""):
             data, used = self._ask([*parts, ("user", "Why it was asked again", f"[{extra}]")] if extra else parts, schema=schema, why=why)
-            return self._review(heard, self._proper(self._in_language(self._turn(data, new), now, heard))), used
+            return self._review(heard, self._proper(self._in_language(self._turn(data, new, heard), now, heard))), used
 
         turn, used = write()
         wrong = self._wrong(turn, heard)
@@ -587,6 +614,8 @@ class Game:
                 turn, used = write(f"{wrong} Write the whole reply again.", "The first draft broke a rule")
             except Exception:
                 turn, used = first, spent     # a flawed line is better than none
+            if (first.get("misread") or 0) >= MISREAD_AT and (turn.get("misread") or 0) > first["misread"] and not self._leak(first, heard):
+                turn, used = first, spent     # both misunderstood: the one that did so less
             if self._leak(turn, heard):       # but not one that gives away what they cannot know
                 who = turn["lines"][0]["who"]
                 turn["lines"] = [{"who": who, "say": SAFE[self.s.get("lang", "hi-IN")].replace("{gone}", "रहा" if self.cast[who].get("gender") == "m" else "रही")}]
@@ -674,7 +703,12 @@ class Game:
         if self.kind == "number" and turn.get("player_asked") is not None and not spoken.says(heard, turn["player_asked"]) \
                 and self.offer in self._named(heard):
             turn["player_asked"] = self.offer      # "हाँ, 2 features डाल देता हूँ" to her two, reported as asking for none
+        reading = {}
+        check = threading.Thread(target=lambda: reading.update(misread=self._misread(heard, turn)), daemon=True)
+        check.start()
         turn.update(self._judge(heard, turn))
+        check.join(2)
+        turn.update(reading)
         stands = turn.pop("stands", None) or {}
         if self.kind != "number":
             return turn
@@ -724,11 +758,29 @@ class Game:
         if said is not None and self._better(said, self.offer):      # "ok, but make it nine"
             return False
         took = turn.get("took")
+        if (took or 0) >= 0.9 and spoken.says(turn.get("heard", ""), self.offer):      # "ठीक है, दो दिन में कर दूँगा": they said the number themselves
+            return True
         if took is None:
             return bool(turn.get("player_accepts"))
         if turn.get("player_accepts"):
             return took >= 0.2
         return took >= 0.9 and not self._better(self.s["target"], self.offer)
+
+    def _misread(self, heard, turn):
+        """How likely it is, 0 to 1, that a drafted reply misunderstands the player. None on a scam call, where twisting
+        their words is the caller's trade, or when the judge does not answer."""
+        if self.client is None or self.kind == "refuse":
+            return None
+        state = "\n".join([*(f"{who}: {text}" for who, text in self.transcript[-4:]), f"PLAYER'S LAST MESSAGE: {heard}", *([f"WHAT THAT MEANS: {turn['means']}"] if turn.get("means") else []), f"REPLY: {self._spoken(turn)}"])
+        entry = self.trace.add("judge", JUDGE, [("state", "What the judge reads", state), ("question", "What it is asked", JUDGE_MISREAD["instructions"] + "\n\nAlso: " + JUDGE_UNFAIR["instructions"])], why="Did the caller misunderstand the player?", turn=self.turn + 1)
+        try:
+            answer = self.client.decisions.create(model=JUDGE, state=state, questions={"misread": JUDGE_MISREAD, "unfair": JUDGE_UNFAIR}, request_options={"timeout_in_seconds": 1.5, "max_retries": 0})
+            sure = {k: round(float(a.noul), 3) for k, a in answer.answers.items()}
+            self.trace.done(entry, json.dumps(sure), self.usage.judge(JUDGE, answer.usage))
+            return max(sure.values())
+        except Exception as error:
+            self.trace.done(entry, None, error=str(error)[-200:])
+            return None
 
     def _judge(self, heard, turn):
         """A second model's opinion, 0 to 1, on what can end the call in this turn. `judge`: a deal in a number call,

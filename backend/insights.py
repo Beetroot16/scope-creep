@@ -26,6 +26,7 @@ ISSUES = {
     "left": "Player left before the end",
     "error": "Call failed on our side",
     "leaked": "Character knew something nobody told them",
+    "misread": "Character may have misunderstood the player",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
            "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
@@ -98,6 +99,8 @@ def find_issues(turns, scenario, usage, ending, scored=False, opened=()):
         word = context.leaks(scenario, [lock["id"] for lock in scenario.get("locks", []) if lock["id"] in t["opened"]], " ".join(l["say"] for l in t["lines"]), said) if t["opened"] is not None else ""
         if word:
             add("leaked", t["turn"], word)
+        if (t.get("misread") or 0) >= 0.5:
+            add("misread", t["turn"], f"understood as: {t.get('means') or '-'}")
         if t["heard"] and not t["agreed"] and not t["failed"] and (scenario.get("kind") == "number" or scenario.get("fail")) and said_yes(t["heard"]):
             add("missed_yes", t["turn"], t["heard"])
         if t["delay"] and t["delay"] > SLOW_REPLY_S:
@@ -171,7 +174,7 @@ def load(id, data, audio=None, has_audio=False, row=None):
                       "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
                       # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
-                      "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
+                      "means": t.get("means"), "corrects": t.get("corrects"), "misread": t.get("misread"), "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
                       "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in mine),
                       "cost": sum(cost(e, recorded["prices"]) for e in mine),
                       "lines": [{"who": l["who"], "name": names.get(l["who"], l["who"]), "say": l["say"]} for l in t["lines"]]})

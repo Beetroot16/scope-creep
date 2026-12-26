@@ -23,6 +23,7 @@ Last updated 25 December 2026, after the first five calls from friends through t
 
 ## Not tested yet
 - [ ] **What callers know, and man/woman/neutral** (`backend/context.py`, `people.py`, `gender.py`, 26 December 2026). 18 scripted players against the real models: the old code leaked 5 times (Goa before it was named, coffee before it was asked), the new code never, at the same reply time. Goa, Arya and the bank scam were also played through the real server with a synthesized player's voice. The other 13 calls had one short scripted run each. None was played by a person: play each once to see whether the difficulty still feels right: Papa in "gf" is a little harder to move with the first honest message than before.
+- [ ] **Understanding** (`means`, `Game._misread`, 26 December 2026). 16 easy-to-misread lines in 13 calls, several times each, against the real models: see the commit message for the numbers. Not covered: Marathi, English, three people on one call, and badly heard speech. The dashboard flags likely misreadings ("Character may have misunderstood the player") and shows what each message was understood as.
 - [ ] Arya and Noor as men use `rahul_hi_conversational` and `amit_hi_conversational`, chosen by name. Nobody has listened to them.
 - [ ] Callers sometimes invent a small wrong detail ("I called you back"). Watch for it in the dashboard.
 - [ ] Parents say the same things to a daughter and a son. Making the Goa and Kande Pohe arguments differ, at equal difficulty, is not done.
