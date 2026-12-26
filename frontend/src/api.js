@@ -1,4 +1,5 @@
 import { token } from "./auth.js";
+import { openMic } from "./mic.js";
 
 // Where the game server runs. Set VITE_BACKEND_URL when the frontend is hosted separately (Vercel).
 const fallback = import.meta.env.DEV ? "http://127.0.0.1:8765" : window.location.origin;
@@ -39,12 +40,12 @@ export async function sayBack(target, onLevel = () => {}, lang) {
   let stream;
   try {
     context.resume();
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    stream = await openMic();
     await context.audioWorklet.addModule("/mic-worklet.js");
-  } catch {
+  } catch (error) {
     stream?.getTracks().forEach(track => track.stop());
     context.close();
-    throw new Error("Allow the microphone for this page, then try again.");
+    throw stream ? new Error("The sound would not start. Check your connection, then try again.") : error;
   }
   const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/say");
   const mic = new AudioWorkletNode(context, "mic");

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { together } from "../format.js";
+import { useMic } from "../mic.js";
 import { sfx } from "../sounds.js";
 import { Phone } from "../ui.jsx";
+import MicBox, { micOff } from "./MicBox.jsx";
 import "../intro.css";
 import "../result-extras.css";
 
@@ -15,6 +17,9 @@ export const waiting = (intro, call) => Boolean(intro) && BEFORE.includes(call.p
 export default function Intro({ scenario, call, intro }) {
   const up = waiting(intro, call);
   const blocked = call.phase === "blocked";
+  const mic = useMic();
+  // Ask for the microphone before the call can be picked up. Signing in reloads the page, so that comes first.
+  const needsMic = !intro.quiet && !intro.needsSignIn && call.phase !== "asking" && micOff(mic);
   const [slow, setSlow] = useState(false);              // the browser has been asking for the microphone for a while
   const latest = useRef(null), main = useRef(null), card = useRef(null);
   latest.current = intro;
@@ -56,13 +61,13 @@ export default function Intro({ scenario, call, intro }) {
     if (!live) return;
     const key = e => {
       if (e.key === "Escape") latest.current.onCancel();
-      else if (e.key === "Enter" && !e.target.closest?.("button") && !busy) start();
+      else if (e.key === "Enter" && !e.target.closest?.("button") && !busy && !needsMic) start();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [live, busy]);
+  }, [live, busy, needsMic]);
 
-  useEffect(() => { if (!latest.current.quiet) main.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { if (!latest.current.quiet) main.current?.focus({ preventScroll: true }); }, [needsMic]);      // also when the microphone has just come on
 
   const many = scenario.cast.length;
   return (
@@ -72,15 +77,15 @@ export default function Intro({ scenario, call, intro }) {
       {intro.beat > 0 && <p className="dare"><b>Challenge</b>Beat {intro.beat} points</p>}
       <p className="situation">{scenario.brief}</p>
       <p className="mission"><small>To win this call</small>{scenario.goal}</p>
-      {blocked && <p className="intro-problem" role="alert">{call.problem}</p>}
+      {blocked && !needsMic && <p className="intro-problem" role="alert">{call.problem}</p>}
       {intro.notice && <p className="intro-problem" role="alert">{intro.notice}</p>}
-      <div className="intro-go" data-signin={intro.needsSignIn || undefined}>
+      {needsMic ? <MicBox mic={mic} onCancel={() => intro.onCancel()} /> : <div className="intro-go" data-signin={intro.needsSignIn || undefined}>
         <button className="intro-later" onClick={() => intro.onCancel()}>Not now</button>
         <button className="pickup" ref={main} onClick={start} disabled={busy}>
           <Phone size={22} />
           <span>{intro.checking ? "Checking sign-in…" : intro.needsSignIn ? "Sign in to pick up the call" : blocked ? "Try again" : "Pick up"}</span>
         </button>
-      </div>
+      </div>}
       {slow && <p className="intro-wait" role="status">Allow the microphone when your browser asks.</p>}
       <p className="fine">
         {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : scenario.lang === "en-IN" ? "Talk out loud, in English." : "Talk out loud, Hinglish is fine."} Headphones help.

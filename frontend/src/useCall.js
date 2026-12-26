@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openCallSocket } from "./api.js";
 import { token } from "./auth.js";
+import { openMic } from "./mic.js";
 
 // Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), thinking, missed (your turn again).
 const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", problem: "", game: null, seconds: 0 };
 /** A call that has not begun: who is calling, and the meter and the number it opens with. */
 const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scenario.cast[0].id, game: { meter: scenario.meter_start, offer: scenario.open ?? null } });
-const noMicrophone = error => (["NotFoundError", "OverconstrainedError"].includes(error?.name)
-  ? "No microphone was found. Plug one in or switch it on, then try again."
-  : "The game needs your microphone. Allow it for this page (the lock or the microphone in the address bar), then try again.");
 
 /**
  * One voice call with the game server.
@@ -73,15 +71,15 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     try {
       c.context = new AudioContext();
       c.context.resume();
-      c.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      c.stream = await openMic();
       await c.context.audioWorklet.addModule("/mic-worklet.js");
     } catch (error) {
-      // No microphone. The player stays on the call's own screen, which says why and offers to try again.
+      // No microphone, or no sound. The player stays on the call's own screen, which says why and offers to try again.
       const live = c.live;      // false if they left, or started another call, while the browser was asking
       if (live) stop();
       c.stream?.getTracks().forEach(track => track.stop());
       if (c.context && c.context.state !== "closed") c.context.close().catch(() => {});
-      if (live) setView({ ...quiet(scenario), phase: "blocked", status: "No microphone", problem: noMicrophone(error) });
+      if (live) setView({ ...quiet(scenario), phase: "blocked", status: "Could not start", problem: c.stream ? "The sound would not start. Check your connection, then try again." : error.message });
       return;
     }
     if (!c.live) {          // they left while the browser was asking: let go of what arrived afterwards
@@ -142,7 +140,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       c.reopening = true;
       try {
         c.context.resume().catch(() => {});
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+        const stream = await openMic();
         if (!c.live) return stream.getTracks().forEach(track => track.stop());
         c.input.disconnect();
         c.stream.getTracks().forEach(track => track.stop());
