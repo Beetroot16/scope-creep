@@ -11,11 +11,11 @@ END = r"(?![\u0900-\u0963\u0966-\u097f\w])"      # the end of a word: \b does no
 START = r"(?<![\u0900-\u0963\u0966-\u097f\w])"
 
 SPOKEN_TO = {
-    "f": "The person on the phone is a woman. Every verb and adjective about her is feminine. A character who would say sir says ma'am.",
-    "m": "The person on the phone is a man. Every verb and adjective about him is masculine. A character who would say ma'am says sir.",
-    "n": "You do not know whether the person on the phone is a man or a woman, and you never guess, ask or remark on it. No sir, ma'am, भैया, भाई or दीदी. Prefer words that fit anyone: ask what the plan is, not what they are doing.",
+    "f": "They are a woman: speak to her in the feminine.",
+    "m": "They are a man: speak to him in the masculine.",
+    "n": "You do not know if they are a man or a woman, and never guess: no sir or ma'am, and words that fit anyone.",
 }
-SPEAKS_AS = {"f": "{name} is a woman, and her verbs about herself are feminine.", "m": "{name} is a man, and his verbs about himself are masculine."}
+SPEAKS_AS = {"f": "{name} is a woman and speaks of herself in the feminine.", "m": "{name} is a man and speaks of himself in the masculine."}
 COACH = {"f": 'The player is a woman. Write her lines as she would say them ("main karungi", "main soch rahi thi").',
          "m": 'The player is a man. Write his lines as he would say them ("main karunga", "main soch raha tha").',
          "n": 'Do not call the player he or she. Write their lines without a gendered verb: "ho jaayega", not "main karunga" or "main karungi".'}

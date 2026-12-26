@@ -26,6 +26,7 @@ ISSUES = {
     "left": "Player left before the end",
     "error": "Call failed on our side",
     "leaked": "Character knew something nobody told them",
+    "invented": "Character may have made something up about the player",
     "misread": "Character may have misunderstood the player",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
@@ -51,7 +52,7 @@ def estimate_usage(data, scenario):
         if t["turn"] == 0:
             game._remember("[The call starts now. Open it.]", turn)
         else:
-            said = f"{game._note()} {t['heard']}"
+            said = t["heard"]
             llm("reply", game.system + "".join(m["content"] for m in game.history) + said, json.dumps(turn, ensure_ascii=False), t["turn"])
             game.apply(t["heard"], turn, said)
             events.append({"service": "stt", "purpose": "live", "seconds": t["reply_at_s"] - t["audio_at_s"], "used": True})
@@ -99,7 +100,9 @@ def find_issues(turns, scenario, usage, ending, scored=False, opened=()):
         word = context.leaks(scenario, [lock["id"] for lock in scenario.get("locks", []) if lock["id"] in t["opened"]], " ".join(l["say"] for l in t["lines"]), said) if t["opened"] is not None else ""
         if word:
             add("leaked", t["turn"], word)
-        if (t.get("misread") or 0) >= 0.5:
+        if (t.get("invented") or 0) >= 0.7:
+            add("invented", t["turn"], " ".join(l["say"] for l in t["lines"]))
+        if max(t.get("misread") or 0, t.get("unfair") or 0) >= 0.5:
             add("misread", t["turn"], f"understood as: {t.get('means') or '-'}")
         if t["heard"] and not t["agreed"] and not t["failed"] and (scenario.get("kind") == "number" or scenario.get("fail")) and said_yes(t["heard"]):
             add("missed_yes", t["turn"], t["heard"])
@@ -174,7 +177,7 @@ def load(id, data, audio=None, has_audio=False, row=None):
                       "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
                       # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
-                      "means": t.get("means"), "corrects": t.get("corrects"), "misread": t.get("misread"), "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
+                      "means": t.get("means"), "corrects": t.get("corrects"), "misread": t.get("misread"), "invented": t.get("invented"), "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
                       "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in mine),
                       "cost": sum(cost(e, recorded["prices"]) for e in mine),
                       "lines": [{"who": l["who"], "name": names.get(l["who"], l["who"]), "say": l["say"]} for l in t["lines"]]})

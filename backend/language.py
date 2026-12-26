@@ -32,22 +32,13 @@ too very really more most much many some any all both give gave get got make mad
 
 LABELS = {"hindi": "Hindi", "hinglish": "Hindi with one English phrase", "mixed": "half Hindi, half English", "english": "English"}
 HOW = {
-    "hindi": "Speak Hindi. Use English only for the everyday words everyone uses (time, phone, tension), never a whole English phrase.",
-    "hinglish": "Speak Hindi first, and put one short, whole English phrase into the line.",
-    "mixed": "Mix half and half: at least one full clause in Hindi and at least one full clause in English, both in the same line.",
-    "english": "Speak English: whole English sentences. At most one or two Hindi words for flavour (arre, yaar, beta), written in Devanagari.",
+    "hindi": "English only for words everyone uses, never a whole English phrase.",
+    "hinglish": "Mostly Hindi, with one short, whole English phrase in the line.",
+    "mixed": "At least one full clause in Hindi and one full clause in English.",
+    "english": "Whole English sentences.",
 }
-EXAMPLES = {      # (older, younger), for the two bands that mix
-    "hinglish": ("देखो बेटा, इतनी रात को नहीं जाते, it's not safe.", "अरे मुझे घर जाना है यार, बहुत देर हो गई, you know na."),
-    "mixed": ("I told you once, अब बार बार मत पूछो।", "अरे, मुझे घर जाना है, it's already too late."),
-}
-RULE = """Spoken Hinglish, the way real Indians talk on the phone. Write Hindi words in Devanagari and English words in English letters.
-- Any Hindi phrase quoted above in English letters must still be written in Devanagari when you say it.
-- Everyday words only. Never the pure Hindi of news or textbooks, and never a stiff translation: say "tension मत लो", not "चिंता मत करो".
-- A note after the player's message says how much English to speak in that one line. Follow it even if your earlier lines, or the phrases quoted above, are in another language: say the same thing in the language asked for. Never mention it. When you mix, change language where a phrase or clause ends, the way people do, and never say the same thing twice in two languages."""
-
-ENGLISH_RULE = """Spoken Indian English, casual and natural, the way people really talk on the phone. The player is speaking English now, so you answer in English: every sentence is an English sentence, even though some of your earlier lines were in Hindi.
-- If a phrase quoted above is in Hindi, say what it means in English instead. A single Hindi word such as यार, अरे or बेटा is fine now and then, written in Devanagari."""
+RULE = "Everyday spoken Hinglish, never bookish. Hindi words in Devanagari, English words in English letters."
+ENGLISH_RULE = "Casual spoken Indian English: they are speaking English now, so every sentence is an English sentence, even if your earlier lines were in Hindi."
 
 
 def english(text):
@@ -86,8 +77,8 @@ def bands(cast, player):
 def instruction(cast, now):
     """What the model is told about language, straight after the player's words. `now` is bands()."""
     several = len(cast) > 1
-    each = [f"{c['id'] + ': ' if several else ''}{LABELS[now[c['id']]]}. {HOW[now[c['id']]]}" + (f" An example of the mix, not words to use: {EXAMPLES[now[c['id']]][c['id'] not in OLDER]}" if now[c["id"]] in EXAMPLES else "") for c in cast]
-    return "[How to say this one line, whatever language your earlier lines were in:\n" + "\n".join(each) + "]"
+    each = [f"{c['id'] + ': ' if several else ''}{LABELS[now[c['id']]]}. {HOW[now[c['id']]]}" for c in cast]
+    return "[Language of this line: " + " ".join(each) + "]"
 
 
 FITS = {"hindi": (0, 0.15), "hinglish": (0.08, 0.6), "mixed": (0.2, 0.85), "english": (0.7, 1)}      # english() of a line in each band

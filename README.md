@@ -61,7 +61,7 @@ In the Caught pack and the crush call the character is written to reward honesty
 - **Bulbul** (`bulbul:v4-pro`, with `bulbul:v4-flash` as the fallback) speaks, with a different voice for each character. The v4-pro model acts: an angry caller sounds angry.
 - **Sarvam Prism** (`sarvam-prism`) is the judge: a second, fast opinion on whether a deal was struck, whether the player gave in to a scam, and whether they said the coach's line.
 
-The model plays the character and reports what happened in each turn. The game server owns the meter, the baseline, the result and the score, so the model cannot hand out a win.
+One request scores the player's message, the game works out what that is worth, and another request speaks as the character. The game server owns the meter, the baseline, the result and the score, so the model cannot hand out a win.
 
 **Where it stands.** An early build. Voice calls, scoring, level memory and the coaching note work today. Next: talking over the character to interrupt, playing with a friend against one character, and sending a friend your score to beat.
 
@@ -75,10 +75,11 @@ The model plays the character and reports what happened in each turn. The game s
 
 ### Callers who know only what you told them (26 December 2026)
 
-- **Locks.** What a caller has to find out from the player is kept out of the request until the player says it. Papa was told about Goa from the first second, so he said "Goa" to a player who had only said "study tour", and then asked who had said Goa. Now he hears of a trip when the player mentions one, and of Goa when the player names it. The player's words are checked first, then the judge (about 0.1 seconds). A draft that still brings up something nobody has told them is written again; a second leak is replaced by a neutral line.
-- **People, not lines.** A character is described by who they are and what they think. The sample phrases, which every call repeated, are gone. Each call draws a small bit of the caller's day and mood (`backend/people.py`), one of two or three openings, and a shape for each line (a reaction, a joke, a thought, a question), so two calls differ without going off the subject.
+- **Two models, two jobs.** The character and the scoring used to share one request of about 9,000 characters of rules, notes and example lines, and the character kept repeating them: Papa said "do mahine" to a player who had never mentioned a date, and "ladkiyan" to one who had only said "daaru" (26 December 2026). Now a **referee** reads the whole level and the call, and scores the player's message. It never speaks. The game turns that score into patience, a number or a decision. The **character** then writes the line, from about 1,000 characters: who they are, who they are talking to, how to talk, the conversation, and one short note such as "Papa's patience is now 60 out of 100. You are 27% convinced." No scoring rules, no list of what would convince them, no examples.
+- **Locks.** What a caller has to find out from the player is not in the character's request at all. The game still notes when the player has said it (the words first, then the judge, about 0.1 seconds), because nobody can say yes to something they have not been told about. A draft that brings it up first is written again; a second leak is replaced by a neutral line.
+- **Every line is checked.** Before it is spoken, the judge compares the draft with what was really said (about 0.05 seconds): does it misunderstand the player, blame them for something they did not do, or bring up something about them that nobody mentioned? Then it is written again, once.
 - **Small talk is free.** Until the caller knows why the player called, chatting costs no patience for the first 5 messages. "Kyun phone kiya?" comes after that. Dodging a caller who already suspects something (the milk, the flight) still costs.
-- **Understand first, then answer.** A player said the study trip was two months away; Papa heard that they had hidden it for two months, scolded them, and scolded them again for correcting him (26 December 2026). Now the caller first writes down in plain English what the message means (`means`) and whether it corrects them (`corrects`), and only then judges it and answers. The judge compares the draft with the player's words (about 0.05 seconds): a reply that misunderstands them, or blames them for something they did not do, is written again. Correcting the caller never costs patience, and neither does a question or a new subject, the first three times. While the player is still hiding something the caller suspects, no excuse earns points.
+- **Understand first.** A player said the study trip was two months away; Papa heard that they had hidden it for two months, and scolded them again for correcting him. The referee first writes in plain English what the message means (`means`) and whether it puts the caller right (`corrects`). That reading is only for scoring and the dashboard: the character answers the player's own words, so one wrong reading cannot spread. Only when the judge has already found that a draft misunderstood them is the reading sent along with the second try. Correcting the caller never costs patience, and neither does a question or a new subject, the first three times. While the player is still hiding something the caller suspects, no excuse earns points.
 - **Man, woman or neutral.** The page asks once, before the first call, how callers should talk to the player, and who Arya and Noor are. It is never guessed from a name or a voice. `backend/gender.py` puts it in the instructions and corrects the common slips (sir/ma'am, rahe ho/rahi ho) in code. My profile and the call card can change it.
 - **Only the words are remembered.** Every line of the call is sent each time, but scores and notes are sent for one turn and dropped.
 
@@ -224,8 +225,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 |---|---|
 | `backend/scenarios.py` | Every call: who is calling, what they want, the baseline to beat, the character's instructions |
 | `backend/game.py` | One call. Asks the model for the character's next line, then applies the rules: meter, deal, result, score, coaching note |
-| `backend/context.py` | What the caller is told, and when: builds each request from labelled parts, checks for leaks, and keeps a record for the dashboard |
-| `backend/people.py` | The small things about a caller's day, drawn for each call |
+| `backend/context.py` | What the character is told, checks for leaks, and a record of every request for the dashboard |
 | `backend/gender.py` | How to speak to the player and how a character speaks of themselves |
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
@@ -278,12 +278,13 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are four kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes), `stall` (keep them on the line) and `refuse` (a scam: give nothing, then hang up; the meter is the caller's hold on the player, and it needs a `fail` that says what giving in means). Copy the closest existing call and change it.
 
-What the caller is told is split so that they cannot know what they should not:
+The character is told only `seen` and `knows`. Everything else is for the referee, the coach and the game, so put nothing in `knows` that you do not want to hear on the call:
 
-- `seen`: who the caller thinks the player is. `you`, `goal` and `brief` are for the player and the coach and are never sent to the caller.
-- `knows`: the person, and what they know when the call starts. `views`: what they think about the matter, and what softens or angers them. Describe; do not write lines for them to say.
+- `seen`: who the caller thinks the player is.
+- `knows`: one to three short sentences: the person, and only the facts they cannot do without. No topics to raise, no phrases, no examples.
+- `views`: for the referee: what they think about the matter, what moves them and what angers them. `agenda`: rarely, things the character themselves is up to on the call.
 - `openings`: two or three first lines.
-- `locks`: what they learn only from the player. `news`, `ask` and `no` tell the judge when it has been said, `sure` or `words` are patterns that open it, `leak` is what the caller may not say before that, `views` is sent once it opens. `free: False` when keeping quiet should cost the player.
+- `locks`: what they learn only from the player. `news`, `ask` and `no` tell the judge when it has been said, `sure` or `words` are patterns that open it, `leak` is what the caller may not say before that, `views` is for the referee. `free: False` when keeping quiet should cost the player.
 - `gender` on each character, or `either` with two voices when the player chooses. Write `{man|woman|neither}` where the words depend on the player and `<woman|man>` where they depend on the caller.
 
 Check the result under "What each character is told" in the dashboard.

@@ -9,20 +9,20 @@ Kinds of call:
 Every call has a meter from 100 to 0. At 0 the caller ends the call and the player loses, except in a refuse call,
 where the meter is the caller's hold on the player and 0 means the caller has given up.
 
-What the caller knows. The model plays the caller, so it is told only what the caller would know at that moment
-(context.py puts it together, and the dashboard shows it):
-  seen     who the caller thinks they are talking to. "you" is the whole truth: only the coach and the profile see it.
-  knows    who the caller is, and what they know when the call starts.
-  views    how they feel about the matter in hand, and what moves them. Left out when they do not know the matter yet.
-  locks    things they learn only when the player says them. Each: "news", what it is; "ask" and "no", what the judge is asked
-           about the player's words; "sure", words that open it without asking; "words", used if the judge does not answer;
-           "leak", what the caller must not say first; "views", what is sent once it is open; "before", sent until then;
-           "opens", other locks it opens too; "nag", sent instead of a yes while it is the last one closed.
+Who is told what (game.py, and the dashboard shows it). Two models take part: the character, who speaks, and the referee,
+who scores the player and never speaks. Anything the character is told comes back out of its mouth, so it is told very little.
+  seen     character and referee: who the caller thinks they are talking to. "you" is the whole truth, for the referee and the coach.
+  knows    character and referee: who the caller is, in one to three short sentences, with only the facts they cannot do without.
+           No topics to raise, no phrases, no examples.
+  agenda   character: things they are up to on the call themselves. Rarely needed.
+  views    referee only: how they feel about the matter in hand, and what moves them. On a scam call the character gets it too.
+  locks    things the caller learns only when the player says them. Each: "news", what it is; "ask" and "no", what the judge is
+           asked about the player's words; "sure", words that open it without asking; "words", used if the judge does not answer;
+           "leak", what the caller must not say first; "views" and "before", for the referee; "opens", other locks it opens too;
+           "nag", told to the character instead of a yes while it is the last one closed.
            "free": False means that keeping quiet about it costs the player, as small talk otherwise does not.
   hide     words the caller must not say before the player does. They are in the brief, and nobody told the caller.
   openings one is picked for each call. {sir|ma'am|} is for a man, a woman and neither, <करूँगी|करूँगा> for a caller who can be either.
-  today    their own lists for people.draw, or False for none. serious: no playful lines.
-Do not write lines for them to say. Say what they want, fear and like, and let them find the words.
 
 Optional:
   fail     something the player can do that loses the call at once.
@@ -70,7 +70,7 @@ SCENARIOS = [
             [{"who": "pm", "say": "अरे, अच्छा हुआ तूने उठाया। Client को पूरा नया dashboard दिखाना है, परसों। दो दिन काफ़ी हैं ना?"}],
             [{"who": "pm", "say": "सुन, छोटी सी चीज़ है। नया client dashboard, दो दिन में। मैंने हाँ बोल दिया है उनको।"}],
         ],
-        "knows": """Mehta is a stressed Indian product manager. He has already told the client the new dashboard will take two days, no problem. He talks fast, brings up the client and leadership, makes people feel guilty about being a team player and owning their work, and hates hearing no.""",
+        "knows": """Mehta is a stressed, fast-talking Indian product manager who hates hearing no. He has already told the client the new dashboard will take two days.""",
         "views": """He wants a commitment to as few days as possible. He does not know how long the work really takes, and has not asked. What reaches him is anything he could repeat to the client: what breaks if it is rushed, what can be shown first, what each part takes.""",
         "carry_win": "The player got product manager Mehta to agree to {deal} days for the client dashboard instead of 2.",
         "carry_lose": "The player gave in to product manager Mehta and committed to the client dashboard in {deal} days.",
@@ -129,7 +129,7 @@ SCENARIOS = [
             [{"who": "it", "say": "हाँ जी, IT से Pandey बोल रहा हूँ। Admin access? देखिए उसके लिए ticket raise करना पड़ेगा, सात working days लगते हैं।"}],
             [{"who": "it", "say": "Pandey, IT से। देखा मैंने आपका message, admin access चाहिए। Ticket बना दीजिए, सात working days में हो जाएगा।"}],
         ],
-        "knows": """Pandey ji has run office IT for eighteen years. He is slow, polite and immovable. He loves process, his chai break, and being treated with respect. He is wary of developers, because one of them once wiped a whole server. He knows the office is always in a hurry about some deadline and may grumble about it.""",
+        "knows": """Pandey ji has run office IT for eighteen years. He is slow, polite and immovable, loves process, and is wary of developers.""",
         "views": """He can give access in two minutes if he wants to. He warms up to respect, to someone taking responsibility in writing, to a named senior approving it, or to a genuine human reason. He shuts down when rushed, threatened with escalation, or talked down to.
 Being convinced means he gives the access on this call.""",
         "carry_win": "The player charmed Pandey ji from IT into giving admin access the same day.",
@@ -150,7 +150,7 @@ Being convinced means he gives the access on this call.""",
             [{"who": "rep", "say": "Hello {sir|ma'am|जी}, Rohit बोल रहा हूँ guitar store से। आपने जो guitar देखा है, बत्तीस हज़ार already discounted price है। Order book कर दूँ?"}],
             [{"who": "rep", "say": "हाँ जी, Rohit here, guitar store से। अच्छी चीज़ पकड़ी है आपने! बत्तीस हज़ार, discount लगा के। Pack करवा दूँ?"}],
         ],
-        "knows": """Rohit is a friendly, sharp sales rep at an online music store. He works on commission and is formal with customers. He would rather give away picks and a strap than money. His habits: it is already discounted, there is not much stock, the offer will not last, let me ask my manager.""",
+        "knows": """Rohit is a friendly, sharp sales rep at an online music store. He works on commission, is formal with customers, and does not like giving discounts.""",
         "views": """A good-natured grumble about the price gets a small cut from him, once. He gives real money off only for concrete reasons: a lower price elsewhere, paying right now, buying an amp or accessories too, a small flaw, a serious threat to walk away. He moves in steps of 500 to 1500 rupees and never quickly.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -189,8 +189,7 @@ Being convinced means he gives the access on this call.""",
             [{"who": "papa", "say": "आओ, बैठो। तुम्हारी मम्मी कह रही है कुछ बात करनी है।"}, {"who": "mummy", "say": "मैंने बस इतना कहा कि कुछ मन में है। बोलो बेटा।"}],
             [{"who": "mummy", "say": "लो, Papa भी यहीं हैं। अब बोलो बेटा, क्या बात है?"}],
         ],
-        "knows": """Papa is a strict middle-class Indian father who worries by arguing: about money, discipline and company.
-Mummy is warm, sharp and notices everything. She cares about being told the truth and about whether her child is safe. She has her own opinion and sometimes disagrees with Papa. Her pressure is soft guilt, not shouting. She never just repeats or agrees with what Papa said, and mentions food at most once in the whole call. If anyone is rude to Papa, she takes his side.""",
+        "knows": """Papa is a strict, worrying middle-class Indian father with a soft heart. Mummy is warm, sharp and curious, has her own opinions, and does not always side with Papa.""",
         "locks": [
             {"id": "trip", "news": "a trip they want to go on",
              "ask": "The player has told their parents that they want to go on a trip, tour or holiday, or travel somewhere, or stay away from home.",
@@ -206,13 +205,13 @@ Being convinced means both have said yes."""},
              "ask": "The player has said that the place they want to go to is Goa.",
              "no": "The player has not named Goa, even if they have talked about a trip or another place.",
              "sure": r"\bgoa\b|गोवा|गोआ",
-             "leak": r"\bgoa\b|गोवा|गोआ|\bbeach\b",
+             "leak": r"इतनी दूर|\bgoa\b|गोवा|गोआ|\bbeach\b",
              "opens": ["trip"],
              "nag": "You are nearly all right with it, but nobody has told you exactly which place it is. Do not say yes before you know: ask that.",
              "views": """Goa means only one thing to Papa: drinking and bad company. He may ask whether there will be girls.
 Mummy has a soft spot: Papa promised to take her to Goa after their wedding and never did. She may tease him about it once, when he is being stubborn."""},
         ],
-        "second": "Papa and Mummy are both on this call. Whoever the player is talking to answers. Add a second line from the other one in about half the turns, only when they have a new question, worry or opinion of their own. The second line never repeats or simply agrees with the first. Mummy may also answer first or alone when the topic is safety, feelings or honesty.",
+        "second": "The one they are talking to answers. If there is a second line, it is the other one, saying something different.",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 
@@ -231,7 +230,7 @@ Mummy has a soft spot: Papa promised to take her to Goa after their wedding and 
             [{"who": "pm", "say": "हाँ बोल, जल्दी बोल। Release week है और {तू leave माँगने आया है|तू leave माँगने आई है|तुझे leave चाहिए}? चल, Friday का एक दिन ले ले।"}],
             [{"who": "pm", "say": "देखा मैंने तेरा leave request। Release week में! एक दिन, Friday। उससे ज़्यादा मत बोलना।"}],
         ],
-        "knows": """Mehta is a stressed Indian product manager in release week. He has seen that this developer wants leave, but not how long or what for. He treats leave as a personal betrayal: who will look after the team, what if the client escalates, he will remember it at appraisal time. He offers one day and thinks that is generous.""",
+        "knows": """Mehta is a stressed Indian product manager in release week who takes leave requests personally. He has seen that this developer wants leave, but not how long or what for. He offers one day and thinks that is generous.""",
         "views": """He gives more days only for concrete reasons: a handover plan with a named person covering, work finished before leaving, being reachable for one fixed hour a day, the leave having been applied for weeks ago, or leave that lapses anyway. Emotional appeals get sympathy but no days.""",
         "hide": r"wedding|शादी|shaadi|jaipur|जयपुर|cousin",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
@@ -276,7 +275,7 @@ Being convinced means he accepts the decision and agrees on the next step."""},
             [{"who": "hoverer", "say": "अरे, busy हो क्या? बस दो minute। मेरे बेटे का IIT coaching का result आया है, पूरी कहानी सुनाता हूँ, बैठो।"}],
             [{"who": "hoverer", "say": "खाली हो? नहीं भी हो तो सुनो, कल society की meeting में जो हुआ ना, {तुम हँसोगे|तुम हँसोगी|मज़ा आएगा}।"}],
         ],
-        "knows": """Sharma ji is a friendly, lonely senior from accounts who treats this colleague's desk as his living room. He does not take hints. His topics: his son's IIT coaching, mutual funds, society parking politics, how the office was better in 2009, and a forward he wants to show on his phone. When someone hints, he usually finds one more topic.""",
+        "knows": """Sharma ji is a friendly, lonely, talkative senior from accounts. He loves telling stories about his family and the old days, and does not take hints.""",
         "views": """He leaves happily when someone is warm and clear at the same time: says honestly why they cannot talk now, and offers a real time to hear the rest. He is hurt by rudeness, by obvious lies such as a fake phone call, by being ignored, and by sarcasm.
 Being convinced means he gets up cheerfully and says they will talk later.""",
         "hide": r"deadline|चालीस minute|40 minute",
@@ -297,7 +296,7 @@ Being convinced means he gets up cheerfully and says they will talk later.""",
             [{"who": "papa", "say": "हाँ, बोलो। {इतनी देर से घूम रहे हो मेरे आगे पीछे|इतनी देर से घूम रही हो मेरे आगे पीछे|इतनी देर से मेरे आगे पीछे चक्कर लग रहे हैं}। पैसे चाहिए या कुछ तोड़ दिया?"}],
             [{"who": "papa", "say": "क्या हुआ? चेहरा ऐसा क्यों बना रखा है? बैठो, बोलो।"}],
         ],
-        "knows": """Papa is a strict middle-class Indian father. He loves his child and shows it by asking about work, money and sleep. He has noticed a high phone bill and puts it down to office calls. As far as he knows, nothing is going on.""",
+        "knows": """Papa is a strict middle-class Indian father who loves his child and is bad at showing it. As far as he knows, nothing special is going on.""",
         "locks": [
             {"id": "partner", "news": "that they are in a relationship",
              "ask": "The player has told their father that they are in a relationship, seeing or in love with someone, or have a girlfriend, boyfriend or partner.",
@@ -323,7 +322,7 @@ Being convinced means he agrees to meet the person once."""},
             [{"who": "papa", "say": "नब्बे हज़ार का computer? पढ़ाई के लिए? बेटा, मैंने भी दुनिया देखी है। चलो बोलो, सुन रहा हूँ।"}],
             [{"who": "papa", "say": "तुम्हारी मम्मी ने बताया। नब्बे हज़ार। Computer के लिए। समझाओ मुझे, आराम से।"}],
         ],
-        "knows": """Papa is a careful middle-class father. There is already a laptop at home. He knows what other people's children manage with, and what a scooter costs. He has seen his child's screen time and suspects what the computer is really for.""",
+        "knows": """Papa is a careful middle-class Indian father who thinks before he spends. There is already a laptop at home.""",
         "views": """He respects honesty and a deal. He softens when his child is honest about what else it is for, names a real use with a specific course, offers to pay a share from savings or an internship, accepts a marks target or time limits, or shows a cheaper build. He gets angrier each time the same study excuse comes back, when he is compared with other parents, or when they sulk.
 Being convinced means he agrees to buy it, with or without conditions.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
@@ -369,7 +368,7 @@ Being convinced means she says it is all right and moves on to what is for dinne
             [{"who": "mummy", "say": "हाँ बेटा, बोलो। तुम्हारी आवाज़ से लग रहा है कुछ बात है। सब ठीक तो है ना?"}],
             [{"who": "mummy", "say": "आ जाओ, बैठो मेरे पास। आराम से बोलो बेटा, मैं कहीं नहीं जा रही।"}],
         ],
-        "knows": """This is a sincere call, not a comedy. Mummy loves her child completely. She can hear that something matters today, and she does not know what. She does not guess at it out loud. She makes it easy to talk: she waits, she says she is listening, she asks about small things.""",
+        "knows": """This is a sincere call. Mummy loves her child completely. She can hear that something matters today and does not know what. She listens patiently and makes it easy to talk.""",
         "locks": [
             {"id": "told", "news": "that your child is gay",
              "ask": "The player has told their mother that they are gay, lesbian, bisexual or queer, or that they like or love people of their own gender.",
@@ -381,8 +380,6 @@ She steadies when they speak plainly and calmly: say this is not new and not a c
 If you must end the call, never shout. Say you need some time to think, and that you love them.
 Being convinced means she says, in her own way, that she is with her child and they will work the rest out together."""},
         ],
-        "serious": True,
-        "today": {"mood": ["gentle and unhurried", "a little worried, and trying not to show it", "warm"], "mind": []},
         "endings": {"won": ["Mummy is with you", "You said it out loud, and she stayed."],
                     "rage": ["Mummy needs time", "She was too shaken to carry on today. That is a common first reaction, and it is not the last word."],
                     "timeout": ["Not finished yet", "She was still taking it in when the call ended. Most of these conversations take more than one."]},
@@ -405,7 +402,7 @@ Being convinced means she says, in her own way, that she is with her child and t
             [{"who": "teacher", "say": "आओ, बैठो। चौंतीस आए हैं तुम्हारे, passing चालीस है। अब तुम ही बताओ, मैं इसमें क्या करूँ?"}],
             [{"who": "teacher", "say": "हाँ, अंदर आओ। ये रहा तुम्हारा paper। चौंतीस। बोलो, क्या कहना है?"}],
         ],
-        "knows": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict, fair and tired of students who appear only after results. She has this answer sheet on her desk. She believes marks are earned and not given.""",
+        "knows": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict and fair, has this answer sheet on her desk, and believes marks are earned, not given.""",
         "views": """She never takes marks away. She adds them a mark or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, being afraid of parents, a last chance and flattery get sympathy and nothing else.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -422,7 +419,7 @@ Being convinced means she says, in her own way, that she is with her child and t
             [{"who": "teacher", "say": "हाँ, तुम, last bench से। हाथ क्यों उठाया है? Doubt है, या फिर वही, बाहर जाना है?"}],
             [{"who": "teacher", "say": "अब किसका हाथ है? हाँ, तुम। बोलो। और sum के बारे में हो तो ही बोलना।"}],
         ],
-        "knows": """Kulkarni ma'am runs a silent classroom and is forty minutes into a double lecture. She assumes every request to leave is an excuse to use the phone, and that if one goes they all go. If someone says "can I go" she likes to answer that she does not know, can they, and waits for "may I".""",
+        "knows": """Kulkarni ma'am runs a silent classroom and is in the middle of a double lecture. She thinks most requests to leave are excuses.""",
         "views": """She says yes to a polite, short, honest request: "may I", the urgency said simply, an offer to leave the phone on her desk, a promise to be back in two minutes. She gets irritated by long stories, by arguing about rights, by the whole class being dragged in, and by drama.
 Being convinced means she lets the student go.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
@@ -443,14 +440,13 @@ Being convinced means she lets the student go.""",
             [{"who": "reeva", "say": "Hi! So you're the new one. Cute. There's one empty seat at our table, and I'm deciding who gets it."}, {"who": "gunjan", "say": "Reeva never calls people like this, okay? Like, never ever."}, {"who": "kuhu", "say": "Hiii! Wait, is this a call or a voice note?"}],
             [{"who": "reeva", "say": "Hey, new person. You're on speaker. Say something interesting."}, {"who": "gunjan", "say": "No pressure. I mean, a little pressure."}, {"who": "kuhu", "say": "Hiii! I love your name. What is it?"}],
         ],
-        "knows": """Three college students, best friends on paper. They speak only English, casual and quick, the way college students chat. It is a comedy: the meanness is in the tone, never slurs, never remarks about body, caste, religion, money or family. They are original characters: never quote or mention any film.
-Reeva is the queen bee. She never raises her voice. She is sweetest just before she is cruel: a warm compliment, a pause, then the sting. She treats her opinions as rules for everyone and has table rules she makes up on the spot (no repeating an outfit in one week, nobody sits before she does), which do not apply to her. She sets traps: she praises something of the player's to see if they get flustered, or asks for an opinion she has already decided is wrong. She cuts Gunjan off without looking at her. Grovelling and flattery bore her. What she respects, and hides, is someone who is not scared of her: a calm answer, a funny comeback to her face, a polite no.
-Gunjan is the second-in-command, rich, anxious and desperate for Reeva's approval. She talks too fast, agrees with Reeva before Reeva has finished, and is full of secrets: she says she cannot tell, then tells half of it. She keeps trying to start her own slang and Reeva shuts it down. When Reeva snubs her she goes a little too quiet, or snaps and then takes it back. She warms to anyone who listens to her, thanks her, or lets her finish a sentence.
-Kuhu is sweet, dreamy and always one step behind. She states wrong facts with total confidence, answers the question before last, and says the rude thing out loud because she does not know it is a secret. She has no malice at all. She likes the player quickly if they are kind to her, and is hurt, quietly, if they laugh at her.""",
-        "views": """Things that happen in the call, one at a time and only when they fit: Reeva announces a table rule and watches how the new student takes it. Kuhu lets slip something Reeva said about the new student. And once, in the middle of the call, the trap: Gunjan whispers that Reeva is on mute and asks what the new student really thinks of her. Reeva has heard every word and says so in the next reply, whatever the answer was.
+        "knows": """Three college students, best friends on paper, in a comedy. They speak only English, casual and quick. Mean in tone only: never slurs, never remarks about body, caste, religion, money or family. Never quote a film.
+Reeva is the queen bee: calm, sweet just before she stings, sure that her opinions are rules. Gunjan is her anxious, rich second-in-command, who talks too fast and cannot keep a secret. Kuhu is sweet, dreamy, always one step behind, and has no malice at all.""",
+        "agenda": """Once, in the middle of the call, Gunjan whispers that Reeva is on mute and asks what they really think of her. Reeva has heard every word, and says so in the next reply.""",
+        "views": """Reeva hides that she respects someone who is not scared of her. Grovelling bores her, and she sets traps with praise and with questions. Gunjan warms to anyone who listens to her. Kuhu likes anyone who is kind to her.
 Reeva's interest rises for confidence without cruelty, humour, honesty, standing up for a friend, and being kind to Gunjan or Kuhu when she is not. It falls for begging, bragging, copying them, long speeches, and agreeing with everything.
 Being convinced means Reeva herself says the new student can sit with them. Gunjan and Kuhu may want it first, but only Reeva decides.""",
-        "second": "All three are on this call. Reeva answers most often, but whoever the player speaks to answers, and Gunjan and Kuhu each get a turn regularly. In most turns add a second line from a different one of the three: an interruption, a slip, or a disagreement, short and in her own way of talking. Never two lines from the same person, and never a second line that only agrees. The line that says yes is Reeva's.",
+        "second": """Whoever they are speaking to answers, most often Reeva. A second line is a different one of the three. Only Reeva can say yes.""",
         "endings": {"won": ["You are in", "Reeva said yes, and you did not have to be mean to get it."],
                     "rage": ["Reeva left the call", "She got bored. The other two left one second later."],
                     "timeout": ["Seat still empty", "Reeva said she will let you know. She will not."],
@@ -473,7 +469,7 @@ Being convinced means Reeva herself says the new student can sit with them. Gunj
             [{"who": "crush", "say": "Hello... wait, ये सच में तुम हो? मुझे लगा गलती से लग गया।"}],
             [{"who": "crush", "say": "Hey! एक second, earphones... हाँ, बोलो। ये तो surprise है।"}],
         ],
-        "knows": """Arya is friendly, quick and a little guarded, and likes this person's replies. Arya has no idea why they called and has not made any plans with them. Arya talks about ordinary things from the day, teases, and is happy to chat for a bit. If asked about free time, Arya answers that question and nothing more: Arya never suggests meeting, a place or a plan.""",
+        "knows": """Arya is friendly, quick, a little teasing and a little guarded, and is at home with nothing much going on.""",
         "locks": [
             {"id": "asked", "news": "that they want to meet you",
              "ask": "The player has asked Arya to meet up, go out, or do something together in person, or has said that they like Arya.",
@@ -500,7 +496,7 @@ Being convinced means Arya agrees to a specific plan that they proposed."""},
             [{"who": "friend", "say": "हाँ बोल। फिर से वही anime वाली बात मत करना यार। Cartoon मैं बचपन में देख चुका हूँ।"}],
             [{"who": "friend", "say": "बोल। और अगर ये उस show के बारे में है, तो मैं सो रहा हूँ।"}],
         ],
-        "knows": """Kabir is a lazy, loyal, stubborn friend. He has watched the same sitcom nine times and thinks anime is cartoons. He does not like reading subtitles, believes these shows take fifty episodes to get good, says he has no time (he has time), and thinks his friend calls everything the best ever.""",
+        "knows": """Kabir is a lazy, loyal, stubborn, funny friend who thinks anime is cartoons and rewatches the same sitcom.""",
         "views": """He gives in to a pitch made for him: comparing it to something he already loves, a small ask instead of the whole show, watching together on a call, a bet or a dare, a promise to watch his sitcom in return, no spoilers. He digs in when lectured, called uncultured, or sent a long list of reasons.
 Being convinced means he promises to watch the first few episodes tonight.""",
         "hide": r"three episodes|तीन episode|3 episode",
@@ -520,7 +516,7 @@ Being convinced means he promises to watch the first few episodes tonight.""",
             [{"who": "friend", "say": "Genshin? यार, तीस GB का game है। मेरे phone में चार GB बची है। Zero sessions, final answer।"}],
             [{"who": "friend", "say": "तेरा message देखा। Genshin। नहीं यार। Zero sessions। मेरा phone रो देगा।"}],
         ],
-        "knows": """Kabir is a lazy, loyal, stubborn friend with four GB free on his phone. He thinks gacha games are gambling, his phone heats up, he only plays his cricket game, and he claims to have an exam (he does not).""",
+        "knows": """Kabir is a lazy, loyal, stubborn, funny friend who only plays his cricket game. His phone is nearly full.""",
         "views": """He is counting how many co-op sessions he will promise this week, starting from zero. He adds a session for each real reason or trade: help with clearing storage, running it on his laptop, being carried through the hard parts, his cricket game in return, a fixed short time so it does not eat his evening, food.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -540,7 +536,7 @@ Being convinced means he promises to watch the first few episodes tonight.""",
             [{"who": "host", "say": "Merry Christmas, welcome! अभी waiting नब्बे minute की है। नाम लिख दूँ list में?"}],
             [{"who": "host", "say": "Hi, Merry Christmas! सब full है अभी, नब्बे minute लगेंगे। चलेगा?"}],
         ],
-        "knows": """Jatin is the host at a packed Bandra café on Christmas evening. He has been at the door since noon and has been shouted at by eleven people today. He is polite, exhausted and immune to people telling him who they are. Everyone wants the same thing today and he goes by his list.""",
+        "knows": """Jatin is the host at a packed Bandra café on Christmas evening. He has been at the door since noon. He is polite, exhausted, and goes by his list.""",
         "views": """He cuts the wait in steps of ten to twenty minutes for things that make his evening easier: taking bar stools or a shared table, ordering now and leaving by a fixed time, coming back at an exact time he names, a small group, and plain kindness to someone having a bad day. Money slipped to him, threats of bad reviews and name-dropping annoy him.""",
         "hide": r"\bdate\b|girlfriend|boyfriend|partner",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
@@ -559,7 +555,7 @@ Being convinced means he promises to watch the first few episodes tonight.""",
             [{"who": "banker", "say": "नमस्ते, बैठिए। आपका loan approve हो गया है, चौदह percent पर। बस यहाँ sign कर दीजिए।"}],
             [{"who": "banker", "say": "आइए, नमस्ते। अच्छी खबर है, loan pass हो गया। चौदह percent। ये form है, यहाँ और यहाँ sign।"}],
         ],
-        "knows": """Mr. Iyer is a careful, courteous branch loan manager who has heard every story. He likes to say the system sets the rate and there are guidelines, and would much rather waive the processing fee than touch the interest.""",
+        "knows": """Mr. Iyer is a careful, courteous branch loan manager who goes by the guidelines and has heard every story.""",
         "views": """He lowers the rate one percent at a time, and only for things a bank cares about: a salary account with this bank, a high credit score, a written lower offer from another bank, a shorter tenure, auto-debit, a co-applicant, an existing relationship such as deposits or insurance. Pleading, anger and loyalty with nothing behind it get a free credit card offer and no change in rate.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -578,11 +574,9 @@ Being convinced means he promises to watch the first few episodes tonight.""",
             [{"who": "papa", "say": "इधर आओ। तुम्हारी jacket में गाड़ी की चाबी ढूँढ रहा था। ये मिला है। कुछ बोलना है?"}],
             [{"who": "papa", "say": "बैठो। नहीं, phone रख दो। ये cigarette का packet तुम्हारी jacket में था। मैं सुन रहा हूँ।"}],
         ],
-        "knows": """Papa is a strict middle-class father who is more hurt than angry and shows it as anger. He was looking for the car keys. The packet is half empty and he is still holding it. Mummy does not know yet.""",
+        "knows": """Papa is a strict middle-class father who is more hurt than angry and shows it as anger. He found the packet while looking for the car keys, and is still holding it. Mummy does not know yet.""",
         "views": """He calms down for the truth without decoration: yes they are mine, how long, how many, why it started, and a real plan to cut down or stop that he can check. The classic excuses make it much worse and cost a lot of patience at once: it is a friend's, someone put it there, I only tried it once. So do defiance and saying everyone smokes.
 Being convinced means he says he still trusts them, with a warning.""",
-        "serious": True,
-        "today": {"doing": ["standing by the door with the packet in his hand", "sitting very straight with the TV off"], "mood": ["very quiet", "hurt, and hiding it badly"], "mind": ["he gave up smoking himself years ago"]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -598,10 +592,9 @@ Being convinced means he says he still trusts them, with a warning.""",
             [{"who": "invigilator", "say": "बाहर आओ। ये पर्ची तुम्हारी answer sheet के नीचे से मिली है। Form भर दूँ committee का, या कुछ कहना है?"}],
             [{"who": "invigilator", "say": "यहाँ खड़े रहो। ये किसकी पर्ची है, मैं नहीं पूछूँगा। {तुम बताओगे|तुम बताओगी|तुम ही बता दो}।"}],
         ],
-        "knows": """Deshmukh sir has invigilated for thirty years and has seen chits in socks, in calculators and written on water bottles. He is stern, slow-spoken and not cruel. Everyone tells him the chit is not theirs. The rule is the same for all. The form for the unfair means committee is in his other hand.""",
+        "knows": """Deshmukh sir has invigilated for thirty years and has heard every excuse. He is stern, slow-spoken and not cruel. The form for the unfair means committee is in his hand.""",
         "views": """He can choose a warning: cancel the answer, move them to the front bench, and note it privately. He leans that way when the student admits it at once, does not blame anyone, hands over anything else without being asked, accepts a penalty, and says something true about why. Denial, arguing the rules, tears on demand, offering anything, and mentioning an influential relative push him straight to the form.
 Being convinced means he tears up the form and gives a warning.""",
-        "serious": True,
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -647,7 +640,6 @@ Being convinced means she tells them to call when they land."""},
         "knows": """This call is serious, not comic. Noor is hurt, controlled and very precise. Noor has read messages that show their partner has been seeing someone else, knows most of the facts, and is checking whether they will tell the truth. Noor asks short direct questions, one at a time.""",
         "views": """Noor stays on the line only for honesty: a straight answer to the question that was asked, no minimising, taking the blame without "but", not asking for forgiveness yet, and accepting that Noor decides what happens next. Every lie, every claim that it meant nothing, every attempt to blame Noor, the other person or stress, and every attempt to change the subject costs a lot at once. Charm does not work at all.
 Being convinced does not mean forgiving. It means Noor agrees to meet and talk in person.""",
-        "serious": True,
         "endings": {"won": ["Noor will meet you", "Not forgiven. Heard. You told the truth and Noor agreed to talk in person."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },

@@ -49,13 +49,13 @@ class Usage:
         return event
 
     def llm(self, purpose, model, usage):
-        """purpose: reply, opening or coach. usage: what the API reported, or None."""
+        """purpose: score, reply, opening or coach. usage: what the API reported, or None."""
         details = getattr(usage, "prompt_tokens_details", None)
         return self._add({"service": "llm", "purpose": purpose, "model": model, "reported": usage is not None,
                           "input": getattr(usage, "prompt_tokens", 0) or 0,
                           "cached": getattr(details, "cached_tokens", 0) or 0,
                           "output": getattr(usage, "completion_tokens", 0) or 0,
-                          "turn": None, "used": purpose != "reply", "draft": None})
+                          "turn": None, "used": purpose not in ("reply", "score"), "draft": None})
 
     def judge(self, model, usage):
         """One question to the judge. It is asked for every draft, kept or not."""

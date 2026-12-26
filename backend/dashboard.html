@@ -83,7 +83,7 @@ const tone = v => v > 0 ? "good" : v < 0 ? "bad" : "soft";
 const est = c => c.usage.estimated ? "~" : "";
 const when = c => new Date(c.started.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const short = c => c.code ? c.code.commit.slice(0, 7) : "-";
-const PURPOSE = { reply: "Wrote the reply", rewrite: "Put a line into English", listen: "Checked what the player has told them", judge: "Second opinion", opening: "Wrote the opening", coach: "Wrote the coaching note" };
+const PURPOSE = { score: "Referee: scored the player's message", reply: "Wrote the reply", rewrite: "Put a line into English", listen: "Checked what the player has told them", judge: "Second opinion", opening: "Wrote the opening", coach: "Wrote the coaching note" };
 const lineCount = t => { const n = t.split("\n").length; return `${num(t.length)} characters${n > 1 ? `, ${n} lines` : ""}`; };
 
 // One labelled piece of what a model was sent. kind: new, now (this turn only), held or never; plain means it was already there.
@@ -141,15 +141,13 @@ async function planPage() {
     h("p", { class: "soft" }, "Taken from the code on this machine, for a call nobody has played yet. To see what was really sent on a call, open that call and look under each turn."),
     h("div", { class: "bar" }, h("select", { "aria-label": "Call", onchange: e => { planId = e.target.value; planPage(); } }, plans.map(x => h("option", { value: x.id, selected: x === p }, `${x.pack}: ${x.title} (${x.caller})${x.locks.length ? ", has something to find out" : ""}`))),
       h("select", { "aria-label": "Speaking to", onchange: e => { planAs = e.target.value; plans = null; planPage(); } }, [["n", "Player: neutral"], ["f", "Player: a woman"], ["m", "Player: a man"]].map(([v, t]) => h("option", { value: v, selected: v === planAs }, t)))),
-    h("section", null, h("h2", null, "1. From the first second"), h("p", { class: "soft small" }, "Sent with every request. The day is drawn again for each call."), p.start.map(([l, t]) => part(l, t))),
-    h("section", null, h("h2", null, "2. Held back until the player says it"), p.locks.length ? p.locks.map(k => h("div", null, h("p", { class: "when" }, `Not told: ${k.news}`),
-        h("p", { class: "small" }, `Opens when: ${k.ask}`), h("p", { class: "small soft" }, `Not yet if: ${k.no}`),
-        h("p", { class: "small soft" }, [k.sure && `Opens at once on: ${k.sure}`, k.words && `If the judge does not answer, opens on: ${k.words}`, k.leak && `Until then the caller may not say: ${k.leak}`, k.opens.length && `Also opens: ${k.opens.join(", ")}`, k.free ? "Small talk before this costs nothing for the first 5 messages." : "Keeping quiet about this costs the player."].filter(Boolean).join(" | ")),
-        k.before && part("Sent until then", k.before), part("Sent once it opens", k.views, "held")))
-      : h("p", { class: "soft" }, "Nothing. The caller already knows what this call is about."),
-      p.after.length > 0 && [h("p", { class: "when" }, "Other instructions that change once everything is open"), p.after.map(([l, t]) => part(l, t, "held"))]),
-    h("section", null, h("h2", null, "3. For one turn only"), h("p", { class: "soft small" }, "Sent with the newest message and never kept, so old notes do not pile up. The language note is worked out from how much English the player speaks."), p.turn.map(([l, t]) => part(l, t, "now"))),
-    h("section", null, h("h2", null, "4. Never sent to the caller"), h("p", { class: "soft small" }, "Only the game and the coach know these."), p.never.map(([l, t]) => part(l, t, "never"))));
+    h("section", null, h("h2", null, "1. What the character is told"), h("p", { class: "soft small" }, "The model that speaks gets this, the conversation, and the note in part 2. Nothing else: no scoring rules, no list of what would convince them, no example lines."), p.start.map(([l, t]) => part(l, t))),
+    h("section", null, h("h2", null, "2. What the referee passes on, for one turn only"), h("p", { class: "soft small" }, "Patience, the number or how convinced they are, and the decision. Sent with the newest message and never kept. A line about how much English to speak goes with it."), p.turn.map(([l, t]) => part(l, t, "now"))),
+    h("section", null, h("h2", null, "3. What the referee is told"), h("p", { class: "soft small" }, "A separate request that scores the player's message and writes no line. The character never sees any of this."), p.referee.map(([l, t]) => part(l, t, "never"))),
+    h("section", null, h("h2", null, "4. What the player has to say first"), p.locks.length ? p.locks.map(k => h("div", null, h("p", { class: "when" }, `The character does not know: ${k.news}`),
+        h("p", { class: "small" }, `Counts as said when: ${k.ask}`), h("p", { class: "small soft" }, `Not yet if: ${k.no}`),
+        h("p", { class: "small soft" }, [k.sure && `Counts at once on: ${k.sure}`, k.words && `If the judge does not answer, counts on: ${k.words}`, k.leak && `Until then the character may not say: ${k.leak}`, k.opens.length && `Also counts as: ${k.opens.join(", ")}`, k.free ? "Small talk before this costs nothing for the first 5 messages." : "Keeping quiet about this costs the player."].filter(Boolean).join(" | "))))
+      : h("p", { class: "soft" }, "Nothing. The character already knows what this call is about.")));
 }
 const OUTCOME = { won: "Won", lost: "Lost", unfinished: "Unfinished" };
 const change = c => c.meter_end == null ? null : c.meter_end - c.meter_start;
@@ -365,7 +363,7 @@ function detail(c, at) {
       t.reported != null && h("span", null, `Model reported ${t.reported}, the line said otherwise`),
       t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
-      t.means && h("span", null, h("b", { style: "color:var(--ink)" }, "Understood as: "), t.means, t.misread != null && ` (${Math.round(t.misread * 100)}% likely misread)`), t.push && h("span", null, `Judged ${t.push}, ${t.tone}${t.corrects ? ", correcting the caller" : ""}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
+      t.means && h("span", null, h("b", { style: "color:var(--ink)" }, "Understood as: "), t.means, t.misread != null && ` (reply: ${Math.round(t.misread * 100)}% likely misread${t.invented != null ? `, ${Math.round(t.invented * 100)}% likely made something up` : ""})`), t.push && h("span", null, `Judged ${t.push}, ${t.tone}${t.corrects ? ", correcting the caller" : ""}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
       audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here")),
     c.context && h("div", { id: "ctx-" + t.turn, style: "grid-column:1/-1" })));
   if (c.context) setTimeout(() => showContext(c));
