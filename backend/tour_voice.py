@@ -58,7 +58,7 @@ LINES = {
     "open": (MEHTA, "Client को नया dashboard चाहिए। दो दिन में हो जाएगा ना? बस हाँ बोल दे।"),
     "bad": (PLAYER, "हाँ sir... हो जाएगा।"),
     "hold": (MEHTA, "शाबाश! Client को बोल दिया, दो दिन में done!"),
-    "good": (PLAYER, "Sir, demo दस दिन में दूँगा। पूरा dashboard तीस दिन में। Client को सबसे पहले क्या चाहिए?"),
+    "good": (PLAYER, "Sir, demo दस दिन में हो जाएगा। पूरा dashboard तीस दिन में। Client को सबसे पहले क्या चाहिए?"),
     "deal": (MEHTA, "हम्म... ठीक है। दस दिन में demo, तीस दिन में पूरा dashboard। Done."),
     "seven": (MEHTA, "हम्म... चल, सात दिन। पर client को मैं क्या बोलूँ?"),
     "tone": (MEHTA, "<angry> Tone देख अपनी! दो दिन बोला है। Client को मैं क्या बोलूँ?"),

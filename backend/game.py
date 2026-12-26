@@ -5,8 +5,11 @@ The meter, the baseline, the result and the score are decided here.
 """
 import json
 import re
+import secrets
 import threading
 
+import context
+import gender
 import language
 import spoken
 from usage import Usage
@@ -24,8 +27,8 @@ HEARD = ["player_asked", "player_accepts"]      # in a number call, what the mod
 # level can be won by good arguments and none can run backwards. Left to the model, the marks in "Ma'am, Pass Kara Do"
 # fell from 34 to 12, the founder went from 21 days back to 9, and patience fell on almost every turn (25 December 2026).
 TONES = {"rude": -20, "cold": -4, "fine": 0, "warm": 3}
-PUSHES = {"bad": -12, "none": -3, "plea": 1, "weak": 1, "good": 6, "great": 10}      # what each does to the meter
-CONVINCES = {"bad": -10, "none": 0, "plea": 5, "weak": 8, "good": 20, "great": 32}   # and, in a "get a yes" call, to how convinced they are
+PUSHES = {"bad": -12, "none": -3, "chat": 0, "plea": 1, "weak": 1, "good": 6, "great": 10}      # what each does to the meter
+CONVINCES = {"bad": -10, "none": 0, "chat": 0, "plea": 5, "weak": 8, "good": 20, "great": 32}   # and, in a "get a yes" call, to how convinced they are
 STEPS = {"plea": 0.25, "weak": 0.4, "good": 1.0, "great": 1.7}                          # in a number call, parts of one good step
 GOOD_STEPS = 4.5          # good arguments from the opening number to the target
 YES_AT = 85               # convinced enough to say yes
@@ -34,33 +37,18 @@ YES_AT = 85               # convinced enough to say yes
 # again until the player has backed the last one up with a solid reason. Otherwise it counts as "none", and costs what that costs.
 STUCK = 2                 # after this many turns that got nowhere, the caller lets slip what would work
 
-RULES = """You are voicing the other side of a phone call in a role-play game where the player practises difficult conversations. The player is {you}. Stay in character at all times. Never mention the game, these rules, AI, or the numbers in the state note.
+# The rules of the game, as the model gets them. Who the caller is and what they know comes from context.py.
+SPEAK = """How you speak:
+- {speak}"""
 
-{characters}
+UNAWARE = """You do not know why they called. Nothing has been asked of you yet, so there is nothing to agree to or refuse. Just be on the phone with them. When they tell you what it is about, you will know."""
 
-{prompt}
-{carry}
-How you speak:
-- {speak}
-- One or two short sentences per line, under 25 words. This is spoken aloud.
-- React to what the player actually said. Push back, do not lecture. No emoji, lists, stage directions or quotation marks.
+UNSURE = """Something may be up, but they have not told you what. You cannot agree to or forgive something you have not been told about."""
 
-You remember this whole call:
-- Answer what the player said just now. Before you speak, check what they already told you: never ask again for something they answered, and build on it ("you said the testing takes ten days").
-- Use each of your favourite phrases and tactics once in the whole call, then find another. The ones quoted above are examples of how you talk, not lines to repeat.
-- Never say the same thing twice. Each reply brings a new objection, question or tactic, or gives some ground.
-- Do not wave reasons away with "excuse", "बहाना" or "same old thing" more than once in the call. Talk about the reason itself: question a detail of it, or say what it costs you.
-- Asking for the same thing again is not repeating. Say the player is repeating themselves only if they gave the very same reason before.
-- If what you heard is garbled or makes no sense, say so briefly in character and ask what they meant. Do not invent a meaning.
-
-Each player message starts with a state note in square brackets. It is not spoken by the player. Do what it says.
+REPLY = """Each message from them comes with a note in square brackets, which they did not say. Do what it says. In these rules "the player" is the person on the phone with you.
 {last_rule}
-- If the note says FINAL TURN, wrap up now: state your final position and end the call.
-
-{kind_rules}
-
 Reply with ONLY this JSON:
-{{{heard_example}"lines": [{{"who": "{first_id}", "say": "..."}}], {moved_example}"agreed": false, "number": null, "failed": false}}
+{{{heard_example}"lines": [{{"who": "{first_id}", "say": "..."}}]{moved_example}}}
 - lines: {lines_rule}
 {judging}
 {field_rules}"""
@@ -86,9 +74,11 @@ MOOD_RULES = {
 }
 
 MOOD_CHANGE = "- mood_change: whole number from -30 to 15. How the player's last message changed the meter ({meter}). {mood_rule}"
-JUDGING = """- tone: fill this in first. How the player spoke in their last message. "rude": only abuse, insults or mocking you. Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive. "fine": normal, also when they disagree. "warm": respectful, kind or funny.
-- push: fill this in first. How much reason their last message gives you to move, judged fairly and by what your character responds to:
-  "none": no reason in it: only a no, a demand, begging, small talk, or words that make no sense.
+TONE = """- tone: fill this in first. How the player spoke in their last message. "rude": only abuse, insults or mocking you. Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive. "fine": normal, also when they disagree. "warm": respectful, kind or funny."""
+JUDGING = TONE + """
+- push: fill this in first, as a fair referee would, before you go back to being the caller. How much reason their last message gives you to move. Your mood, your day and the shape of your line have nothing to do with it, and a caller may grumble at a "great" reason. Look at what is written above about what moves you: if their message does one of those things, it is "good" at least; if it does two, or the one that matters most, it is "great". Between two answers, choose the higher:
+  "none": no reason in it: only a no, a demand, begging, dodging your question, or words that make no sense.
+  "chat": friendly small talk, a joke, or a question back to you, when they are not dodging anything.
   "plea": a mild, good-natured complaint that comes without a reason: it is too expensive, too much work, too little time, please adjust a little. "भैया बहुत महंगा है, थोड़ा तो कम कर दो". Accusing you of looting or cheating them is not a plea: that is "none", and "cold" or "rude" in tone.
   "weak": a vague reason, a reason they already gave, or a sensible answer to your question that does not help their case.
   "good": one concrete new reason, fact, honest admission, trade or offer that your character could accept.
@@ -123,6 +113,12 @@ FIELD_RULES = {
 - number: always null.
 - failed: {fail}""",
 }
+
+# Said when a line gives away something the caller cannot know, twice in a row.
+SAFE = {"hi-IN": "अच्छा, रुको। पूरी बात बताओ, मैं सुन {gone} हूँ।", "en-IN": "Okay, wait. Tell me properly, I'm listening.", "mr-IN": "बरं, थांब. नीट सांग, मी ऐकतेय."}
+DENIED = re.compile(r"नहीं|\b(?:not|never|no)\b|n't\b|\bnahi", re.I)
+HEARD_AT = 0.6            # how sure the judge must be that the player has told the caller something
+FREE_CHATS = 3            # small talk after the matter is on the table, that costs nothing
 
 # What the judge is asked. It answers with a probability, in about a tenth of a second.
 JUDGE_DEAL = {"type": "noul",
@@ -188,10 +184,18 @@ def money(scenario, value):
 
 
 class Game:
-    def __init__(self, client, scenario, carry=()):
-        self.client, self.s, self.usage = client, scenario, Usage()
+    def __init__(self, client, scenario, carry=(), player="n", them=None, seed=None):
+        """player: how callers speak to the player (gender.py). them: "f" or "m", for a character who can be either.
+        seed: what this call's day, opening and turns are drawn from, so that a call can be looked at again."""
+        self.player, self.seed = gender.choice(player), seed or secrets.token_hex(4)
+        scenario = context.settle(scenario, self.player, them, self.seed)
+        self.client, self.s, self.usage, self.trace = client, scenario, Usage(), context.Trace()
+        self.day = context.people.draw(scenario, self.seed)
+        self.locks = {lock["id"]: lock for lock in scenario.get("locks", [])}
+        self.opened, self.chats, self.small = [], 0, 0      # what the caller has been told; turns of small talk before that, and after
         self.kind = scenario["kind"]
         self.cast = {c["id"]: c for c in scenario["cast"]}
+        self.tags = {c["id"]: context.tag(scenario, c) for c in scenario["cast"]}
         self.meter, self.offer = scenario["meter_start"], scenario.get("open", 0 if self.kind == "persuade" else None)
         self.turn, self.deal, self.over = 0, None, None
         self.asked = None      # in a number call, the last number the player asked for
@@ -204,9 +208,9 @@ class Game:
             "type": "object", "additionalProperties": False,
             "required": ["lines", "mood_change", "offer", "agreed", "number", "failed"],
             "properties": {
-                "lines": {"type": "array", "minItems": 1, "maxItems": 2, "items": {
+                "lines": {"type": "array", "minItems": 1, "maxItems": 2 if len(self.cast) > 1 else 1, "items": {
                     "type": "object", "additionalProperties": False, "required": ["who", "say"],
-                    "properties": {"who": {"type": "string", "enum": list(self.cast)}, "say": {"type": "string"}}}},
+                    "properties": {"who": {"type": "string", "enum": list(self.tags.values())}, "say": {"type": "string"}}}},
                 "mood_change": {"type": "integer"}, "offer": {"type": ["integer", "null"]},
                 "agreed": {"type": "boolean"}, "number": {"type": ["integer", "null"]}, "failed": {"type": "boolean"}}}}}
         self.driven = self.kind in ("number", "persuade")      # the model judges tone and push, and the game does the rest
@@ -219,49 +223,140 @@ class Game:
             turn = self.schema["json_schema"]["schema"]
             turn["properties"] = {"player_asked": {"type": ["integer", "null"]}, "player_accepts": {"type": "boolean"}, **turn["properties"]}
             turn["required"] = [*HEARD, *turn["required"]]
-        self.system = self._system([clean(c)[:300] for c in carry][:6])
+        self.waiting_schema = {"type": "json_schema", "json_schema": {"name": "turn", "strict": True, "schema": {
+            "type": "object", "additionalProperties": False, "required": ["tone", "lines"],
+            "properties": {"tone": {"type": "string", "enum": list(TONES)}, "lines": self.schema["json_schema"]["schema"]["properties"]["lines"]}}}}
+        self.carry = [clean(c)[:300] for c in carry][:6]
 
-    def _system(self, carry):
-        s, first = self.s, self.s["cast"][0]
-        several = len(s["cast"]) > 1
+    # ---- what the caller knows ----
+
+    def _closed_locks(self, opened):
+        return [lock for id, lock in self.locks.items() if id not in opened]
+
+    def _waiting(self, opened):
+        """Whether the player has not yet said why they called, on a call where that costs nothing."""
+        return bool(self.locks) and not opened and all(lock.get("free", True) for lock in self.locks.values())
+
+    def _told(self, heard):
+        """What this message tells the caller that they did not know: {lock: how we know}. Words settle the plain cases and
+        the judge the rest. It reads everything the player has said, so what it misses once it can still catch next time."""
+        new, asks = {}, {}
+        for lock in self._closed_locks(self.opened):
+            word = context.found(lock.get("sure"), heard)
+            if word and not DENIED.search(heard):      # "मैंने तो Goa बोला नहीं" is not telling them about Goa
+                new[lock["id"]] = f'they said "{word}"'
+            else:
+                asks[lock["id"]] = lock
+        for id in list(new):
+            for other in self.locks[id].get("opens", []):
+                if asks.pop(other, None):
+                    new[other] = f"it comes with: {self.locks[id]['news']}"
+        if asks and self.client is not None:
+            state = "\n".join(f"{who}: {text}" for who, text in [*self.transcript, ("Player", heard)])
+            questions = {id: {"type": "noul", "instructions": f"This is a phone call in India, partly in Hindi. Judge only what the PLAYER has said so far, not what the others said or guessed. Is this true? {lock['ask']}",
+                              "criteria": {"true": lock["ask"], "false": lock["no"]}} for id, lock in asks.items()}
+            entry = self.trace.add("listen", JUDGE, [("state", "The conversation so far", state), *(("question", f"Have they told the caller {lock['news']}?", f"{lock['ask']}\nNot yet if: {lock['no']}") for lock in asks.values())],
+                                   why="Checks whether the player has said it yet", turn=self.turn + 1)
+            scores = {}
+            try:
+                answer = self.client.decisions.create(model=JUDGE, state=state, questions=questions, request_options={"timeout_in_seconds": 1.5, "max_retries": 0})
+                event = self.usage.judge(JUDGE, answer.usage)
+                scores = {id: round(float(answer.answers[id].noul), 3) for id in asks}
+                self.trace.done(entry, json.dumps(scores), event)
+            except Exception as error:
+                self.trace.done(entry, None, error=str(error)[-200:])
+            for id, lock in asks.items():
+                word = "" if scores else context.found(lock.get("words"), heard)
+                if scores.get(id, 0) >= HEARD_AT:
+                    new[id] = f"the judge is {scores[id]:.0%} sure they said it"
+                elif word:
+                    new[id] = f'the judge did not answer, and they said "{word}"'
+        return new
+
+    def _parts(self, opened):
+        """The instructions, as labelled parts: what the caller knows once these locks are open."""
+        s, several, closed = self.s, len(self.s["cast"]) > 1, self._closed_locks(opened)
+        waiting, first = self._waiting(opened), s["cast"][0]
+        parts = [("Who they are to be", context.FRAME), *context.character(s, self.player, self.day)]
+        if self.carry:
+            parts.append(("From earlier calls", "What already happened on earlier calls. You know all of it. Bring it up and use it against them:\n" + "\n".join(f"- {c}" for c in self.carry)))
+        parts.append(("Only what they have been told", context.ONLY_KNOW))
+        if s.get("views"):
+            parts.append(("How they feel about it", s["views"]))
+        for lock in (self.locks[id] for id in self.locks if id in opened):
+            parts.append((f"Unlocked: {lock['news']}", lock["views"]))
+        for lock in closed:
+            if lock.get("before"):
+                parts.append(("Until they are told", lock["before"]))
         fill = {"unit": s.get("unit"), "open": s.get("open"), "limit": s.get("limit"),
                 "direction": "higher" if s.get("better") == "high" else "lower",
                 "fail": (f"true if {s['fail']}. That is an instant loss for the player: set failed to true and agreed to false, and react in character."
-                         if s.get("fail") else "always false.")}
-        characters = "\n".join(f"- {c['id']}: {c['name']}, {c['role'].lower()}" for c in s["cast"])
-        return RULES.format(
-            you=s["you"], prompt=s["prompt"], first_id=first["id"], speak=LANGUAGES[s.get("lang", "hi-IN")][1],
-            judging=JUDGING if self.driven else MOOD_CHANGE.format(meter=s["meter"], mood_rule=MOOD_RULES[self.kind]),
-            last_rule="" if self.driven else "- If your mood_change would bring the meter to 0 or below, this is your last line: lose your temper or go cold, and end the call.",
-            characters=("You voice these characters:\n" if several else "You are:\n") + characters,
-            carry=("\nWhat already happened on earlier calls. You know all of it. Bring it up and use it against the player:\n"
-                   + "\n".join(f"- {c}" for c in carry) + "\n") if carry else "",
-            kind_rules=KIND_RULES[self.kind].format(**fill),
-            field_rules=FIELD_RULES[self.kind].format(**fill),
-            moved_example=f'"offer": {self.offer}, ' if self.kind == "number" else "" if self.driven else '"mood_change": 0, "offer": null, ',
-            heard_example=('"player_asked": null, "player_accepts": false, ' if self.kind == "number" else "") + ('"tone": "fine", "push": "none", ' if self.driven else ""),
-            lines_rule=("one line, or two when a second character reacts. who is one of: " + ", ".join(self.cast)
+                         if s.get("fail") and not (self.locks and closed) else "always false.")}
+        parts.append(("What is at stake for them", UNAWARE if waiting else UNSURE if closed and not opened else KIND_RULES[self.kind].format(**fill)))
+        parts.append(("How to sound like a person", context.ALIVE))
+        parts.append(("Language", SPEAK.format(speak=LANGUAGES[s.get("lang", "hi-IN")][1])))
+        parts.append(("How to answer", REPLY.format(
+            first_id=self.tags[first["id"]],
+            judging=TONE if waiting else JUDGING if self.driven else MOOD_CHANGE.format(meter=s["meter"], mood_rule=MOOD_RULES[self.kind]),
+            last_rule="If the note says FINAL TURN, wrap up now: state your final position and end the call." + ("" if self.driven else " If your mood_change would bring the meter to 0 or below, this is your last line: lose your temper or go cold, and end the call."),
+            field_rules="" if waiting else FIELD_RULES[self.kind].format(**fill),
+            moved_example="" if waiting else ', ' + (f'"offer": {self.offer}, ' if self.kind == "number" else "" if self.driven else '"mood_change": 0, "offer": null, ') + '"agreed": false, "number": null, "failed": false',
+            heard_example=('"player_asked": null, "player_accepts": false, ' if self.kind == "number" else "") + ('"tone": "fine", ' + ("" if waiting else '"push": "none", ') if self.driven else ""),
+            lines_rule=("one line, or two when a second character reacts. who is one of: " + ", ".join(self.tags.values())
                         + ". " + s.get("second", "Only the character the player is talking to answers. The other stays silent unless spoken to, or adds one short reaction when something surprising is said."))
-            if several else f'exactly one line, with who set to "{first["id"]}".',
-        )
+            if several else f'exactly one line, with who set to "{self.tags[first["id"]]}".').strip()))
+        return [("system", label, text) for label, text in parts]
+
+    def plan(self):
+        """What this call tells the caller, and when, before anyone has played it: for the dashboard."""
+        s, start = self.s, self._parts([])
+        texts, locks = {text for _, _, text in start}, []
+        for lock in self.locks.values():
+            locks.append({"id": lock["id"], "news": lock["news"], "ask": lock["ask"], "no": lock["no"], "sure": lock.get("sure"), "words": lock.get("words"), "leak": lock.get("leak"),
+                          "free": lock.get("free", True), "opens": lock.get("opens", []), "views": lock["views"], "before": lock.get("before")})
+        return {"id": s["id"], "title": s["title"], "pack": s["pack"], "kind": self.kind, "caller": " and ".join(c["name"] for c in s["cast"]),
+                "start": [[label, text] for _, label, text in start], "locks": locks,
+                "after": [[label, text] for _, label, text in self._parts(list(self.locks)) if text not in texts and not label.startswith("Unlocked")] if locks else [],
+                "turn": [["State note", self._note()], *([["State note, once it is unlocked", self._note({id: "" for id in self.locks})]] if locks else []),
+                         ["Shape of the line, one is drawn", "\n".join(f"- {context.SHAPES[k]}" for k in context.WEIGHTS[context.manner(s)])]],
+                "never": [[k, str(v)] for k, v in (("The goal the player sees", s["goal"]), ("The brief the player sees", s["brief"]), ("The player's side of the story", s["you"]),
+                                                    ("The number to beat", s.get("target")), ("Words the caller must not say first", s.get("hide"))) if v is not None]}
+
+    @property
+    def system(self):
+        """The instructions once everything has been said: for working out what older calls cost."""
+        return "\n\n".join(text for _, _, text in self._parts(list(self.locks)))
+
+    def _past(self):
+        """The conversation so far: only words. Old notes and scores are not sent again."""
+        return [(m["role"], "What they said" if m["role"] == "user" else "What the caller said", m["content"]) for m in self.history[-MAX_HISTORY:]]
 
     # ---- talking to the model ----
 
-    def _ask(self, messages, max_tokens=400, temperature=0.8, schema=None, model=MODEL, purpose="reply", options=QUICK):
-        """The model's JSON, and the usage record of this request."""
-        response = self.client.chat.completions_v2(
-            model=model, max_tokens=max_tokens, temperature=temperature,
-            response_format=schema or {"type": "json_object"}, messages=messages, request_options=options,
-        )
+    def _ask(self, parts, max_tokens=400, temperature=0.8, schema=None, model=MODEL, purpose="reply", options=QUICK, why=""):
+        """The model's JSON, and the usage record of this request. `parts` are (role, label, text): see context.py."""
+        entry = self.trace.add("rewrite" if model == REWRITER and purpose == "reply" else purpose, model, parts, why, {"temperature": temperature}, turn=self.turn + (purpose == "reply"))
+        try:
+            response = self.client.chat.completions_v2(
+                model=model, max_tokens=max_tokens, temperature=temperature,
+                response_format=schema or {"type": "json_object"}, messages=context.messages(parts), request_options=options,
+            )
+        except Exception as error:
+            self.trace.done(entry, None, error=str(error)[-200:])
+            raise
         used = self.usage.llm(purpose, model, response.usage)
         raw = response.choices[0].message.content or ""
+        self.trace.done(entry, raw, used)
         return json.loads(re.search(r"\{.*\}", raw, re.S).group()), used
 
-    def _turn(self, data):
+    def _turn(self, data, new=None):
+        """The model's answer as a turn. `new`: what the player's message told the caller, from _told."""
+        opened = [*self.opened, *(new or {})]
+        waiting = self._waiting(opened)
         lines, given = [], data.get("lines") or data.get("say") or []
         if isinstance(given, (dict, str)):
             given = [given]
-        for line in given[:2]:
+        for line in given[:2 if len(self.cast) > 1 else 1]:
             line = {"say": line} if isinstance(line, str) else line
             say = clean(next((line[k] for k in ("say", "spoken_text", "text", "line") if line.get(k)), "")) if isinstance(line, dict) else ""
             if say:
@@ -273,6 +368,10 @@ class Game:
         mood, offer = clamp(whole(data.get("mood_change")) or 0, -30, 15), whole(data.get("offer"))
         if self.driven:
             tone, push = data.get("tone") if data.get("tone") in TONES else "fine", data.get("push") if data.get("push") in PUSHES else "none"
+            if waiting or (new and push in ("none", "plea", "bad")) or (push == "chat" and self.small < FREE_CHATS):      # saying what it is about is not a failed argument
+                push = "chat"
+            elif push == "chat":
+                push = "none"
             if push == "plea":
                 heard["complained"] = True
                 push = "plea" if self._fair() and tone in ("fine", "warm") else "none"
@@ -280,9 +379,13 @@ class Game:
             mood = self._mood(tone, push)
             if heard.get("complained") and push == "none":
                 mood = min(mood, PUSHES["none"])      # a sweet voice does not make up for complaining again
+            if waiting and self.chats >= context.FREE_TALK:
+                mood = min(mood, 0) + PUSHES["none"]      # they have been on the phone for a while and still do not know why
             if self.kind == "persuade":
-                offer = self._convinced(push)
-        return {**heard, "lines": lines, "mood_change": mood, "offer": offer, "agreed": data.get("agreed") is True,
+                offer = self._convinced(push, opened)
+        if waiting:
+            data = {**data, "agreed": False, "failed": False}
+        return {**({"told": new, "opened": opened, "waiting": waiting} if self.locks else {}), **heard, "lines": lines, "mood_change": mood, "offer": offer, "agreed": data.get("agreed") is True,
                 "number": whole(data.get("number")), "failed": data.get("failed") is True}
 
     # ---- how the level moves ----
@@ -299,12 +402,19 @@ class Game:
         """How far one good argument goes just now. `ease` belongs to the level. A player who is behind for this point in
         the call gets further with each good argument, so a slow start can still be won; a flat no never gets easier."""
         s = self.s
+        turn = self.turn - min(self.chats, context.EXTRA_TURNS)
         done = self.offer / 100 if self.kind == "persuade" else abs(self.offer - s["open"]) / abs(s["target"] - s["open"]) if self._better(self.offer, s["open"]) else 0
-        return s.get("ease", 1) * (1 + clamp(self.turn / s["max_turns"] - done, 0, 0.6))
+        return s.get("ease", 1) * (1 + clamp(turn / s["max_turns"] - done, 0, 0.6))
 
-    def _convinced(self, push):
+    def _max_turns(self):
+        return self.s["max_turns"] + min(self.chats, context.EXTRA_TURNS)
+
+    def _convinced(self, push, opened=None):
         gain = CONVINCES[push]
         now = self.offer + round(gain * self._pace() if gain > 0 else gain)
+        closed = self._closed_locks(self.opened if opened is None else opened)
+        if closed:      # nobody says yes to something they have not been told about
+            now = min(now, YES_AT - 1 if opened or self.opened else 40)
         return clamp(min(now, max(self.offer, YES_AT - 1)) if push == "plea" else now, 0, 95)      # nobody is won over by a complaint alone
 
     def _steps(self):
@@ -318,10 +428,21 @@ class Game:
         least = {"plea": token, "weak": 0}
         return {push: self._within_limit(self.offer + up * max(least.get(push, unit), round(good * part / unit) * unit)) for push, part in STEPS.items()}
 
-    def _note(self):
+    def _note(self, new=None):
         """What the model is told before each thing the player says."""
-        s, last = self.s, self.turn + 1 >= self.s["max_turns"]
-        note = [f"{s['meter']}: {self.meter}/100. Turn {self.turn + 1} of {s['max_turns']}."]
+        s, last = self.s, self.turn + 1 >= self._max_turns()
+        opened = [*self.opened, *(new or {})]
+        note = [f"{s['meter']}: {self.meter}/100. Turn {self.turn + 1} of {self._max_turns()}."]
+        for id in new or {}:
+            note.append(f"They have just told you {self.locks[id]['news']}. This is the first you have heard of it: react to that in your line.")
+        if new and self.driven and not self._waiting(opened):
+            note.append("Your shock is for the line only, never for push. Judge push by everything else in the same message: telling you honestly is \"weak\" by itself; with a reason, a detail that answers a worry of yours, an apology or an offer it is \"good\"; with two of those, \"great\". The news itself is never \"bad\" or \"none\", even if you hate it.")
+        if self._waiting(opened):
+            if self.meter + self._mood("rude", "chat") <= 0:
+                note.append("If this message is rude, this is your last line: you end the call.")
+            if self.chats >= context.FREE_TALK - 1 and (self.chats - context.FREE_TALK + 1) % 3 == 0:
+                note.append("You have been chatting for a while. Ask them, in your own way, why they really called.")
+            return "[" + " ".join(note + (["FINAL TURN."] if last else [])) + "]"
         if self.driven:
             if self.meter + self._mood("fine", "none") <= 0:
                 note.append("You have run out of patience: unless this message gives you at least a weak reason" + (" or a fair complaint" if self._fair() else "") + ", politely said, this is your last line, and you end the call.")
@@ -333,11 +454,14 @@ class Game:
         if self.kind == "number":
             unit, steps = s.get("unit", ""), self._steps()
             fair = "" if not self._fair() else f" If push is plea and the tone is fine or warm, you may come to {steps['plea']}, or hold with good humour." if steps["plea"] != self.offer else " If push is plea, hold, but with good humour."
-            note.append(f"Your number on the table: {self.offer} {unit}. If push is none or bad, it stays {self.offer}. If push is weak, your new number is {steps['weak']}; if good, {steps['good']}; if great, {steps['great']}.{fair}")
+            note.append(f"Your number on the table: {self.offer} {unit}. If push is none, chat or bad, it stays {self.offer}. If push is weak, your new number is {steps['weak']}; if good, {steps['good']}; if great, {steps['great']}.{fair}")
         elif self.kind == "persuade":
-            ready = [push for push in ("weak", "good", "great") if self._convinced(push) >= YES_AT]
+            ready = [push for push in ("weak", "good", "great") if self._convinced(push, opened) >= YES_AT]
             note.append(f"You are {self.offer}% convinced. " + ("Do not say yes yet, whatever they say." if not ready else
                         f"If push is {' or '.join(ready)}, you are convinced: say a clear yes now, in your own way, and set agreed to true. Otherwise do not say yes yet."))
+            nag = next((lock["nag"] for lock in self._closed_locks(opened) if lock.get("nag")), None)
+            if nag and self._convinced("good", list(self.locks)) >= YES_AT:
+                note.append(nag)
         if self.driven and not self._fair():
             note.append("The player has not backed up what they said with a solid reason yet, so one more complaint without a reason gets nothing: push is plea, and you hold and show that it is wearing thin.")
         elif self.kind == "persuade":
@@ -365,10 +489,25 @@ class Game:
                 return line["say"]
         return ""
 
-    def _wrong(self, turn):
+    def _leak(self, turn, heard):
+        """A word in a drafted reply for something nobody has told the caller, or ""."""
+        said = " ".join([text for who, text in self.transcript if who == "Player"] + [heard])
+        return context.leaks(self.s, turn.get("opened", self.opened), self._spoken(turn), said)
+
+    def _proper(self, turn):
+        """Every line in the right gender, for the one speaking and the one spoken to."""
+        if self.s.get("lang", "hi-IN") != "mr-IN":
+            for line in turn["lines"]:
+                line["say"] = gender.fix(line["say"], self.cast[line["who"]].get("gender"), self.player) or line["say"]
+        return turn
+
+    def _wrong(self, turn, heard=""):
         """What is wrong with a drafted reply, as a note asking for it again, or None. The words are what the player hears,
         so a reply whose words break the level is written again: a number cannot be corrected behind the caller's back."""
         unit, table, push = self.s.get("unit", ""), self.offer, turn.get("push")
+        leak = self._leak(turn, heard)
+        if leak:
+            return f'Your last draft brought up "{leak}". They have never told you anything about that, so you cannot know it. Answer only what they said, without it.'
         if self.kind == "number" and None not in (turn["offer"], table) and not self._accepted(turn):
             steps = self._steps()
             if turn.get("reported") is not None and turn["offer"] == table:
@@ -385,11 +524,11 @@ class Game:
                 return f"Your last draft put {turn['offer']} {unit} on the table, which is far too much to give at once. " + (f"Your new number is {step}: say it in digits, and offer is {step}." if step != table else f"Hold at {table}: offer is {table}.")
             if push == "plea" and self._better(turn["offer"], steps["plea"]) and not self._closed(turn, table):
                 return f"The player only complained, politely. That is worth {steps['plea']} {unit} at most: " + (f"say {steps['plea']} in digits, or hold at {table}." if steps["plea"] != table else f"hold at {table}, with good humour.")
-            if push in ("none", "bad") and self._better(turn["offer"], table) and not self._closed(turn, table):
+            if push in ("none", "chat", "bad") and self._better(turn["offer"], table) and not self._closed(turn, table):
                 return f"The player gave you no reason to move, so you do not move: hold at {table} {unit} and say why."
             if push in ("good", "great") and turn["offer"] == table and steps[push] != table and not self._closed(turn, table):
                 return f"The player gave you a {push} argument, so you must give ground now: your lines say your new number, {steps[push]} {unit}, in digits, and offer is {steps[push]}."
-        if self.kind == "persuade" and not turn["failed"]:
+        if self.kind == "persuade" and not turn["failed"] and not turn.get("waiting"):
             if turn["agreed"] and turn["offer"] < YES_AT:
                 return "Your last draft said yes. You are not convinced yet: do not say yes. Set agreed to false, react to what the player said, and raise the one doubt you still have."
             if not turn["agreed"] and turn["offer"] >= YES_AT:
@@ -405,37 +544,53 @@ class Game:
         turn = {**({"player_asked": None, "player_accepts": False} if self.kind == "number" else {}),
                 "lines": [dict(l) for l in self.s["opening"]], "mood_change": 0, "offer": self.offer,
                 "agreed": False, "number": None, "failed": False}
-        if "What already happened" in self.system:
+        if self.carry:
             try:
-                data, _ = self._ask([{"role": "system", "content": self.system}, {"role": "user", "content": start}],
-                                    schema=self.schema, purpose="opening")
-                fresh = self._turn(data)
-                turn["lines"] = fresh["lines"]
+                data, _ = self._ask([*self._parts([]), ("user", "Start of the call", start)], schema=self.schema, purpose="opening", why="Written fresh, because earlier calls matter")
+                turn["lines"] = self._proper(self._turn(data))["lines"]
             except Exception:
                 pass
-        self._remember(start, turn)
+        self._remember("[The call connects.]", turn)
         return turn
 
     def think(self, heard):
         """Write the reply to what the player said. Changes nothing: the reply may be dropped."""
-        said = f"{self._note()} {heard}"
-        asked, schema, now = said, self.schema, None
-        if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only, so it is not kept in the history
+        new = self._told(heard) if self.locks else {}
+        opened = [*self.opened, *new]
+        waiting, now = self._waiting(opened), None
+        schema = self.waiting_schema if waiting else self.schema
+        last = [("user", "State note, this turn only", self._note(new))]
+        if self.turn + 1 < self._max_turns():
+            shape, spoke = context.SHAPES[context.shape(self.s, self.seed, self.turn + 1)], [m["content"] for m in self.history if m["role"] == "assistant"][-2:]
+            if len(spoke) == 2 and all('?"}]' in m for m in spoke):
+                shape = "Your last two lines were questions, and it is starting to sound like an interview. This line is a statement."
+            last.append(("user", "Shape of the line, this turn only", f"[{shape} Skip this if it does not fit, or if the note above needs you to say something else.]"))
+        if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only
             now = language.bands(self.s["cast"], language.follow(self.mix, heard))
-            asked, schema = f"{said}\n{language.instruction(self.s['cast'], now)}", language.schema(self.schema, now)
-        system = self.system.replace(language.RULE, language.ENGLISH_RULE) if now and set(now.values()) == {"english"} else self.system
-        messages = [{"role": "system", "content": system}, *self.history[-MAX_HISTORY:], {"role": "user", "content": asked}]
-        data, used = self._ask(messages, schema=schema)
-        turn = self._review(heard, self._in_language(self._turn(data), now, heard))
-        wrong = self._wrong(turn)
+            last.append(("user", "Language, this turn only", language.instruction(self.s["cast"], now)))
+            schema = language.schema(schema, now)
+        last.append(("user", "What they just said", f"They said: {heard}" + ("" if waiting or not self.driven else "\n\n[First tone and push, judged only from those words. Then your line.]")))
+        system = self._parts(opened)
+        if now and set(now.values()) == {"english"}:
+            system = [(role, label, text.replace(language.RULE, language.ENGLISH_RULE)) for role, label, text in system]
+        parts = [*system, *self._past(), *last]
+
+        def write(extra=None, why=""):
+            data, used = self._ask([*parts, ("user", "Why it was asked again", f"[{extra}]")] if extra else parts, schema=schema, why=why)
+            return self._review(heard, self._proper(self._in_language(self._turn(data, new), now, heard))), used
+
+        turn, used = write()
+        wrong = self._wrong(turn, heard)
         if wrong:
-            messages[-1] = {"role": "user", "content": f"{asked}\n[{wrong} Write the whole reply again.]"}
-            first = turn
+            first, spent = turn, used
             try:
-                data, used = self._ask(messages, schema=schema)
-                turn = self._review(heard, self._in_language(self._turn(data), now, heard))
+                turn, used = write(f"{wrong} Write the whole reply again.", "The first draft broke a rule")
             except Exception:
-                turn = first                  # a flawed line is better than none
+                turn, used = first, spent     # a flawed line is better than none
+            if self._leak(turn, heard):       # but not one that gives away what they cannot know
+                who = turn["lines"][0]["who"]
+                turn["lines"] = [{"who": who, "say": SAFE[self.s.get("lang", "hi-IN")].replace("{gone}", "रहा" if self.cast[who].get("gender") == "m" else "रही")}]
+                turn["agreed"] = turn["failed"] = False
             if self.kind == "number" and None not in (turn["offer"], self.offer) and not self._accepted(turn) and (
                     self._went_back(turn) or self._better(turn["offer"], self._steps()["great"])):
                 turn["offer"] = self.offer    # whatever it says, the number on the table never gets worse, and never leaps
@@ -445,17 +600,19 @@ class Game:
             # "Done." to 25,000, answered with "28,000 is final". A caller may put the price back up, that is part of
             # the haggle, but not in reply to the player taking it: ask once more, and hold the number if it does it again.
             unit, opinion = self.s.get("unit", ""), {k: turn.get(k) for k in ("judge", "took")}
-            messages[-1] = {"role": "user", "content": f"{asked}\n[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]"}
-            data, used = self._ask(messages, schema=schema)
-            turn = {**self._in_language(self._turn(data), now, heard), **opinion, "player_accepts": True}
+            data, used = self._ask([*parts, ("user", "Why it was asked again", f"[The player has just accepted your offer of {self.offer} {unit}. An accepted offer cannot be withdrawn: it is a deal at {self.offer} {unit}. Confirm it.]")],
+                                   schema=schema, why="It took back an offer the player had accepted")
+            turn = {**self._proper(self._in_language(self._turn(data, new), now, heard)), **opinion, "player_accepts": True}
             if self._went_back(turn):
                 turn["offer"] = self.offer
+        if self.locks and self._closed_locks(opened):
+            turn["agreed"] = False       # nobody can agree to what they have not been told
         if self._accepted(turn) and turn["mood_change"] < 0:
             turn["mood_change"] = 0      # taking the number on the table cannot cost patience
         if self.kind == "number" and -15 < turn["mood_change"] < 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
             turn["mood_change"] = 0      # what the player said moved the number, so it worked. Rudeness (-15 or worse) still costs
         used["draft"] = turn
-        return turn, said
+        return turn, heard
 
     def _numbers(self, text):
         """The numbers in a line that matter: positions in a number call, otherwise anything bigger than a figure of speech."""
@@ -471,10 +628,10 @@ class Game:
             if not split:
                 return
             before, part, after = split
-            request = language.rewrite(self.cast[line["who"]], self.s["you"], heard, text, part)
+            request = language.rewrite(self.cast[line["who"]], self.s.get("seen", "someone"), heard, text, part)
             for temperature in (0.3, 0.8):
                 try:
-                    data, used = self._ask([{"role": "user", "content": request}], max_tokens=200, temperature=temperature, schema=REWRITTEN, model=REWRITER)
+                    data, used = self._ask([("user", "One line to put into English", request)], max_tokens=200, temperature=temperature, schema=REWRITTEN, model=REWRITER, why=f"The line was not in the language asked for: {language.LABELS[wanted]}")
                     used["draft"] = turn
                     new = clean(data.get("say", ""))
                     say = f"{before}{new} {after}".strip()[:400]
@@ -597,7 +754,8 @@ class Game:
                 # ("एक हज़ार कम कर दूँगा"), or one of those in the line, which may only be mentioned ("कल दस थी").
                 first = [turn["offer"]] if turn["offer"] in named or turn["offer"] not in (None, self.offer) else []
                 numbers = first + [n for n in named if n not in first][-(3 - len(first)):]
-                asks["stands"] = (f"What is being negotiated: a number of {unit}.\nThe caller's number before this reply: {self.offer} {unit}.\nCaller ({name}): {reply}",
+                if numbers:
+                    asks["stands"] = (f"What is being negotiated: a number of {unit}.\nThe caller's number before this reply: {self.offer} {unit}.\nCaller ({name}): {reply}",
                                   {f"n{n}": {**JUDGE_MOVED, "instructions": JUDGE_MOVED["instructions"].format(n=f"{n} {unit}"),
                                              "criteria": {k: v.replace("{n}", f"{n} {unit}") for k, v in JUDGE_MOVED["criteria"].items()}} for n in numbers})
         else:
@@ -606,14 +764,18 @@ class Game:
 
         def ask(key):
             state, question = asks[key]
+            asked = question["n" + str(numbers[0])] if key == "stands" else question
+            entry = self.trace.add("judge", JUDGE, [("state", "What the judge reads", state), ("question", "What it is asked", asked["instructions"] + (f" (asked for each of: {', '.join(map(str, numbers))})" if key == "stands" else ""))],
+                                   why={"judge": "Is the deal closed?" if self.kind == "number" else "Did the player give in?", "took": "Did the player accept?", "stands": "Which number is on the table now?"}[key], turn=self.turn + 1)
             try:
                 answer = self.client.decisions.create(model=JUDGE, state=state, questions=question if key == "stands" else {"q": question},
                                                       request_options={"timeout_in_seconds": 2, "max_retries": 0})
-                self.usage.judge(JUDGE, answer.usage)
+                event = self.usage.judge(JUDGE, answer.usage)
                 out[key] = ({int(k[1:]): round(float(a.noul), 3) for k, a in answer.answers.items()} if key == "stands"
                             else round(float(answer.answers["q"].noul), 3))
-            except Exception:
-                pass      # no opinion: the game goes by the main model alone
+                self.trace.done(entry, json.dumps(out[key]), event)
+            except Exception as error:
+                self.trace.done(entry, None, error=str(error)[-200:])      # no opinion: the game goes by the main model alone
 
         others = [threading.Thread(target=ask, args=(key,), daemon=True) for key in list(asks)[1:]]
         for thread in others:
@@ -626,8 +788,8 @@ class Game:
     # ---- rules ----
 
     def _remember(self, said, turn):
-        self.history += [{"role": "user", "content": said},      # the judge's opinion is ours, not something the model wrote
-                         {"role": "assistant", "content": json.dumps({k: turn[k] for k in self.schema["json_schema"]["schema"]["properties"] if k in turn}, ensure_ascii=False)}]
+        self.history += [{"role": "user", "content": said},      # only words: a score or a note from an earlier turn is stale by now
+                         {"role": "assistant", "content": context.spoken_lines(turn["lines"], self.tags)}]
         for line in turn["lines"]:
             self.transcript.append((self.cast[line["who"]]["name"], line["say"]))
 
@@ -641,7 +803,12 @@ class Game:
         closed = self.kind == "number" and self._closed(turn, self.offer)
         if self.kind == "number" and self.meter <= 0 and None not in (turn["offer"], self.offer) and self._better(turn["offer"], self.offer):
             self.meter = 5      # nobody hangs up in a rage while offering a better number: the call goes on, one step from the end
-        self.flat = self.flat + 1 if turn.get("push") in ("none", "bad") else self.flat if turn.get("push") == "plea" else 0
+        self.opened = turn.get("opened", self.opened)
+        if turn.get("waiting"):
+            self.chats += 1
+        elif turn.get("push") == "chat" and not turn.get("told"):
+            self.small += 1
+        self.flat = self.flat + 1 if turn.get("push") in ("none", "bad") else self.flat if turn.get("push") in ("plea", "chat") else 0
         if turn.get("push") == "plea":
             self.pleas, self.owed = self.pleas + 1, True
         elif turn.get("push") in ("good", "great"):
@@ -661,7 +828,7 @@ class Game:
             self.offer, self.over = 100, "deal"
         elif self.meter <= 0:
             self.over = "rage"
-        elif self.turn >= self.s["max_turns"]:
+        elif self.turn >= self._max_turns():
             self.over = "timeout"
 
     def _closed(self, turn, before):
@@ -729,14 +896,14 @@ class Game:
             out["deal"] = self.deal
         elif self.kind == "persuade":
             if reason == "deal":
-                out.update(won=True, score=100 + self.meter // 2 + 5 * max(0, s["max_turns"] - self.turn),
+                out.update(won=True, score=100 + self.meter // 2 + 5 * max(0, self._max_turns() - self.turn),
                            verdict=f"{name} said yes", detail=f"It took you {self.turn} turns.", carry=s["carry_win"])
             elif reason == "timeout":
                 out.update(score=round(self.offer * 0.6), verdict="No yes today",
                            detail=f"{name} was {self.offer}% convinced when the call ended.", carry=s["carry_lose"])
         elif self.kind == "refuse":      # a scam call: give nothing, and get off the line
             slipped = max(0, s["meter_start"] - self.meter)      # how far the caller's hold slipped
-            quick = 5 * max(0, s["max_turns"] - self.turn)
+            quick = 5 * max(0, self._max_turns() - self.turn)
             if reason == "rage":
                 out.update(won=True, score=150 + quick + slipped // 2, verdict=f"{name} gave up", detail="You gave nothing away, and it was the caller who cut the call.")
             elif reason == "hung_up" and self.turn:
@@ -775,11 +942,11 @@ class Game:
         extra = ("This was a practice scam call: the caller was a fraudster. Name the pressure trick used (fear, authority, urgency or secrecy). "
                  "The right moves are to refuse, share no code or number, hang up, and then call the bank's own number or 1930. "
                  "try_saying must be one firm refusal that ends the call.\n\n") if self.kind == "refuse" else ""
-        messages = [{"role": "system", "content": DEBRIEF.format(you=self.s["you"], goal=self.s["goal"], outcome=outcome, extra=extra,
-                                                                   language=LANGUAGES[self.s.get("lang", "hi-IN")][0])},
-                    {"role": "user", "content": f"Transcript:\n{transcript}\n\nWrite the coaching note now."}]
+        parts = [("system", "Coach's instructions", DEBRIEF.format(you=self.s["you"], goal=self.s["goal"], outcome=outcome, extra=extra,
+                                                                   language=LANGUAGES[self.s.get("lang", "hi-IN")][0]) + "\n\n" + gender.COACH[self.player]),
+                 ("user", "The whole call", f"Transcript:\n{transcript}\n\nWrite the coaching note now.")]
         try:
-            data, _ = self._ask(messages, max_tokens=700, temperature=0.6, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach", options={"timeout_in_seconds": 20, "max_retries": 1})
+            data, _ = self._ask(parts, max_tokens=700, temperature=0.6, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach", options={"timeout_in_seconds": 20, "max_retries": 1})
             note = {k: clean(data.get(k, ""))[:300] for k in DEBRIEF_FIELDS}
             return note if len(note["headline"]) > 3 else None
         except Exception:

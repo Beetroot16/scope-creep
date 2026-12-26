@@ -5,6 +5,7 @@ import wave
 from datetime import datetime
 from statistics import mean
 
+import context
 import scenarios
 from game import DEBRIEF, Game
 from search import key, words
@@ -24,6 +25,7 @@ ISSUES = {
     "dropped": "Many prepared replies thrown away",
     "left": "Player left before the end",
     "error": "Call failed on our side",
+    "leaked": "Character knew something nobody told them",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
            "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "error": "Call failed"}
@@ -83,15 +85,19 @@ def said_yes(text):
     return len(keys) <= 8 and any(keys[i:i + len(p)] == p for p in YES for i in range(len(keys)))
 
 
-def find_issues(turns, scenario, usage, ending, scored=False):
+def find_issues(turns, scenario, usage, ending, scored=False, opened=()):
     """scored: the call has a result. On a scam call a hang-up is then how it was won, not a player walking away."""
     found, earlier, scam = [], [], scenario.get("kind") == "refuse"
 
     def add(kind, turn=None, note=""):
         found.append({"kind": kind, "turn": turn, "note": note})
 
-    offer = turns[0]["offer"] if turns else None
+    offer, said = turns[0]["offer"] if turns else None, ""
     for t in turns:
+        said += " " + (t["heard"] or "")
+        word = context.leaks(scenario, [lock["id"] for lock in scenario.get("locks", []) if lock["id"] in t["opened"]], " ".join(l["say"] for l in t["lines"]), said) if t["opened"] is not None else ""
+        if word:
+            add("leaked", t["turn"], word)
         if t["heard"] and not t["agreed"] and not t["failed"] and (scenario.get("kind") == "number" or scenario.get("fail")) and said_yes(t["heard"]):
             add("missed_yes", t["turn"], t["heard"])
         if t["delay"] and t["delay"] > SLOW_REPLY_S:
@@ -155,14 +161,17 @@ def load(id, data, audio=None, has_audio=False, row=None):
     recorded = data.get("usage")
     usage = sum_usage(recorded or (estimate_usage(data, scenario) if scenario else {"prices": PRICES, "events": []}), not recorded)
 
-    turns = []
+    # What the caller had been told by each turn. None for calls from before this was kept.
+    turns, opened = [], [] if data.get("context") else None
     for t in raw:
+        if opened is not None:
+            opened = [*opened, *(t.get("told") or {})]
         mine = [e for e in (recorded or {}).get("events", []) if e.get("turn") == t["turn"]]
         turns.append({"turn": t["turn"], "heard": t["heard"], "mood_change": t["mood_change"], "meter": t["meter"], "offer": t["offer"],
                       "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
                       # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
-                      "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"),
+                      "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
                       "tokens": sum(e.get("input", 0) + e.get("output", 0) for e in mine),
                       "cost": sum(cost(e, recorded["prices"]) for e in mine),
                       "lines": [{"who": l["who"], "name": names.get(l["who"], l["who"]), "say": l["say"]} for l in t["lines"]]})
@@ -185,5 +194,5 @@ def load(id, data, audio=None, has_audio=False, row=None):
         "turns": turns, "meter_start": turns[0]["meter"] if turns else None, "meter_end": turns[-1]["meter"] if turns else None,
         "delay": mean(delays) if delays else None, "usage": usage,
         "issues": find_issues(turns, scenario, usage, ending or (None if result else "left"), bool(result)),
-        "debrief": data["debrief"], "carry": data["carry"], "audio": has_audio,
+        "debrief": data["debrief"], "carry": data["carry"], "audio": has_audio, "context": bool(data.get("context")),
     }

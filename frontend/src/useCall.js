@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openCallSocket } from "./api.js";
 import { token } from "./auth.js";
+import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
 
 // Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), thinking, missed (your turn again).
@@ -155,7 +156,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     let why = "The call dropped. Pick up again.";
     socket.onopen = async () => {
       const proof = await token().catch(() => null);
-      if (socket.readyState === 1) socket.send(JSON.stringify({ scenario: scenario.id, carry, token: proof, page: __CODE__ }));
+      if (socket.readyState === 1) socket.send(JSON.stringify({ scenario: scenario.id, carry, token: proof, page: __CODE__, as: spokenTo() || "n", them: themOf(scenario) || undefined }));
     };
     socket.onmessage = ({ data }) => {
       if (typeof data !== "string") {             // the audio for the next waiting line

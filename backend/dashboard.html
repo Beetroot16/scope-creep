@@ -19,7 +19,7 @@ input, select, .btn { background: var(--card); border: 1px solid var(--axis); bo
 :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
 .soft { color: var(--soft); } .small { font-size: 13px; } .good { color: var(--good); } .bad { color: var(--bad); }
 .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
-.bar input { flex: 1 1 320px; min-width: 0; }
+.bar input { flex: 1 1 320px; min-width: 0; } .bar select { max-width: 100%; }
 section, .card { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; padding: 18px; }
 section { margin-top: 16px; } section > h2 + p { margin: 2px 0 12px; }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; } .two > section { min-width: 0; }
@@ -44,6 +44,13 @@ svg { display: block; width: 100%; height: auto; overflow: visible; } svg text {
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
 #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--card); padding: 6px 10px; border-radius: 6px; font-size: 13px; max-width: 320px; z-index: 9; white-space: pre-line; } #tip[hidden] { display: none; }
 audio { width: 100%; margin: 12px 0; }
+.ctx { grid-column: 1 / -1; } .ctx summary, .part summary { cursor: pointer; } .ctx > summary { font-size: 13px; color: var(--soft); padding: 4px 0; } .ctx > summary b { color: var(--ink); }
+.req { border: 1px solid var(--grid); border-radius: 10px; padding: 12px 14px; margin-top: 10px; } .req > p { margin-bottom: 8px; }
+.part { border-left: 3px solid var(--grid); padding: 3px 0 3px 12px; margin: 4px 0; font-size: 14px; } .part.new { border-color: var(--s1); } .part.now { border-color: var(--s2); } .part.held { border-left-style: dashed; border-color: var(--axis); } .part.never { border-color: var(--bad); }
+.part summary > span { color: var(--soft); font-size: 13px; }
+.part pre, .req pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Menlo, monospace; margin: 6px 0 8px; }
+.tag { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; background: var(--wash); margin-left: 6px; }
+.when { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
 @media (max-width: 640px) { td { white-space: nowrap; } .turn { grid-template-columns: 1fr; } .tile.hero { grid-column: auto; } main { padding: 16px 12px 60px; } }
 </style>
 <main id="app"><p class="soft">Reading the saved calls...</p></main>
@@ -76,6 +83,74 @@ const tone = v => v > 0 ? "good" : v < 0 ? "bad" : "soft";
 const est = c => c.usage.estimated ? "~" : "";
 const when = c => new Date(c.started.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const short = c => c.code ? c.code.commit.slice(0, 7) : "-";
+const PURPOSE = { reply: "Wrote the reply", rewrite: "Put a line into English", listen: "Checked what the player has told them", judge: "Second opinion", opening: "Wrote the opening", coach: "Wrote the coaching note" };
+const lineCount = t => { const n = t.split("\n").length; return `${num(t.length)} characters${n > 1 ? `, ${n} lines` : ""}`; };
+
+// One labelled piece of what a model was sent. kind: new, now (this turn only), held or never; plain means it was already there.
+const part = (label, text, kind = "", tag = "") => h("details", { class: "part " + kind }, h("summary", null, label, tag && h("b", { class: "tag" }, tag), h("span", null, `  ${lineCount(text)}`)), h("pre", null, text));
+
+/** One request, in the order it was sent. `before` is the set of texts the last reply already had. */
+function request(r, texts, before) {
+  const past = r.parts.filter(p => p[1] === "What they said" || p[1] === "What the caller said"), shown = [];
+  let told = false;
+  for (const [role, label, key] of r.parts) {
+    if (past.some(p => p[1] === label)) {
+      if (!told) shown.push(part(`The conversation so far (${past.length} messages)`, past.map(p => `${p[0]}: ${texts[p[2]]}`).join("\n"), "", ""));
+      told = true;
+      continue;
+    }
+    const now = /this turn only|just said|asked again/.test(label), fresh = r.purpose === "reply" && before && !before.has(key);
+    shown.push(part(label, texts[key], now ? "now" : fresh ? "new" : "", now ? "" : fresh ? "new from this turn" : ""));
+  }
+  return h("div", { class: "req" },
+    h("p", null, h("b", null, PURPOSE[r.purpose] || r.purpose), ` with ${r.model}`, r.purpose === "reply" && !r.used && h("b", { class: "tag" }, "not used"),
+      h("span", { class: "soft small" }, `  ${[r.why, r.input != null && `${num(r.input)} tokens in${r.cached ? ` (${num(r.cached)} cached)` : ""}, ${num(r.output)} out`, r.ms != null && `${r.ms} ms`].filter(Boolean).join(". ")}`)),
+    shown, r.error ? h("p", { class: "warn" }, `No answer: ${r.error}`) : r.reply && part("What it answered", texts[r.reply], "now"));
+}
+
+/** Fills the "what the models were sent" line under each turn. Read when a call is opened, because it is long. */
+async function showContext(c) {
+  const data = await fetch("/api/context?id=" + encodeURIComponent(c.id)).then(r => r.json()).catch(() => null);
+  if (!data) return;
+  const top = document.getElementById("ctx-top"), out = [...Map.groupBy(data.requests, r => r.turn ?? 0)];
+  const biggest = Math.max(0, ...data.requests.filter(r => r.purpose === "reply").map(r => r.input || 0));
+  top?.replaceChildren(h("p", { class: "soft small" }, `Largest request: ${num(biggest)} tokens, ${(biggest / 128000 * 100).toFixed(1)}% of the model's 128,000. Callers spoke to this player ${{ f: "as a woman", m: "as a man", n: "neutrally" }[data.spoken_to_as]}. Open the line under a turn to read every word that was sent, in the order it was sent.`));
+  let before = null;
+  for (const [turn, all] of out.sort((a, b) => a[0] - b[0])) {
+    const box = document.getElementById("ctx-" + turn) || document.getElementById("ctx-end");
+    const main = all.filter(r => r.purpose === "reply"), kept = main.findLast(r => r.used) || main.at(-1);
+    const old = before, fresh = kept && old ? kept.parts.filter(p => p[0] === "system" && !old.has(p[2])).map(p => p[1]) : [];
+    if (!box) continue;
+    const coach = all.every(r => r.purpose === "coach");
+    box.append(h("details", { class: "ctx" }, h("summary", null, h("b", null, coach ? "What the coach was sent" : "What the models were sent"), `  ${all.length} ${all.length === 1 ? "request" : "requests"}${kept?.input ? `, ${num(kept.input)} tokens for the reply` : ""}${fresh.length ? `. New in the instructions: ${fresh.join(", ")}` : ""}`),
+      all.map(r => request(r, data.texts, old))));
+    if (kept) before = new Set(kept.parts.map(p => p[2]));
+  }
+}
+
+/** Before anyone plays: what each character is told from the start, what is held back and until when, and what never leaves the game. */
+let plans = null, planAs = "n", planId = "";
+async function planPage() {
+  const as = planAs;
+  if (!plans) plans = await fetch("/api/plan?as=" + as).then(r => r.json()).catch(() => null);
+  if (location.hash !== "#context" || as !== planAs) return;
+  const back = h("button", { class: "link", onclick: () => { location.hash = ""; } }, "\u2190 All calls");
+  if (!plans) return app.replaceChildren(back, h("p", { style: "margin-top:14px" }, "The dashboard is not running. Start it and reload."));
+  const p = plans.find(x => x.id === planId) || plans.find(x => x.locks.length) || plans[0];
+  app.replaceChildren(back, h("h1", { style: "margin-top:14px" }, "What each character is told, and when"),
+    h("p", { class: "soft" }, "Taken from the code on this machine, for a call nobody has played yet. To see what was really sent on a call, open that call and look under each turn."),
+    h("div", { class: "bar" }, h("select", { "aria-label": "Call", onchange: e => { planId = e.target.value; planPage(); } }, plans.map(x => h("option", { value: x.id, selected: x === p }, `${x.pack}: ${x.title} (${x.caller})${x.locks.length ? ", has something to find out" : ""}`))),
+      h("select", { "aria-label": "Speaking to", onchange: e => { planAs = e.target.value; plans = null; planPage(); } }, [["n", "Player: neutral"], ["f", "Player: a woman"], ["m", "Player: a man"]].map(([v, t]) => h("option", { value: v, selected: v === planAs }, t)))),
+    h("section", null, h("h2", null, "1. From the first second"), h("p", { class: "soft small" }, "Sent with every request. The day is drawn again for each call."), p.start.map(([l, t]) => part(l, t))),
+    h("section", null, h("h2", null, "2. Held back until the player says it"), p.locks.length ? p.locks.map(k => h("div", null, h("p", { class: "when" }, `Not told: ${k.news}`),
+        h("p", { class: "small" }, `Opens when: ${k.ask}`), h("p", { class: "small soft" }, `Not yet if: ${k.no}`),
+        h("p", { class: "small soft" }, [k.sure && `Opens at once on: ${k.sure}`, k.words && `If the judge does not answer, opens on: ${k.words}`, k.leak && `Until then the caller may not say: ${k.leak}`, k.opens.length && `Also opens: ${k.opens.join(", ")}`, k.free ? "Small talk before this costs nothing for the first 5 messages." : "Keeping quiet about this costs the player."].filter(Boolean).join(" | ")),
+        k.before && part("Sent until then", k.before), part("Sent once it opens", k.views, "held")))
+      : h("p", { class: "soft" }, "Nothing. The caller already knows what this call is about."),
+      p.after.length > 0 && [h("p", { class: "when" }, "Other instructions that change once everything is open"), p.after.map(([l, t]) => part(l, t, "held"))]),
+    h("section", null, h("h2", null, "3. For one turn only"), h("p", { class: "soft small" }, "Sent with the newest message and never kept, so old notes do not pile up. The language note is worked out from how much English the player speaks."), p.turn.map(([l, t]) => part(l, t, "now"))),
+    h("section", null, h("h2", null, "4. Never sent to the caller"), h("p", { class: "soft small" }, "Only the game and the coach know these."), p.never.map(([l, t]) => part(l, t, "never"))));
+}
 const OUTCOME = { won: "Won", lost: "Lost", unfinished: "Unfinished" };
 const change = c => c.meter_end == null ? null : c.meter_end - c.meter_start;
 const open = (c, turn) => { location.hash = "call=" + encodeURIComponent(c.id) + (turn != null ? "&turn=" + turn : ""); };
@@ -263,7 +338,7 @@ function home() {
   const names = [...new Map(state.calls.map(c => [c.scenario, c.title]))], people = [...new Set(state.calls.map(c => c.tester || "?"))].sort();
   const code = [...new Map(state.calls.map(c => [c.code?.commit || "?", c.code ? `${short(c)} ${c.code.message.slice(0, 40)}` : "Before versions were logged"]))];
   const view = h("div", { id: "view" }, state.found ? results() : overview());
-  return [h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:12px" }, h("h1", null, "Scope Creep calls"),
+  return [h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:12px" }, h("h1", null, "Scope Creep calls"), h("a", { href: "#context", class: "link", style: "margin-right:auto" }, "What each character is told"),
       state.me ? h("span", { class: "soft small" }, `${state.me} `, h("a", { href: "/signin", style: "color:inherit" }, "Switch account")) : h("a", { href: "/signin", class: "btn", style: "color:inherit;text-decoration:none" }, "Sign in with Google")),
     credits(),
     h("div", { class: "bar" },
@@ -282,7 +357,7 @@ function detail(c, at) {
   const go = n => { const el = document.getElementById("turn-" + n); document.querySelectorAll(".turn.at").forEach(e => e.classList.remove("at")); el?.classList.add("at"); el?.scrollIntoView({ block: "center" }); };
   const turns = c.turns.map(t => h("div", { class: "turn" + (t.turn === at ? " at" : ""), id: "turn-" + t.turn },
     h("div", null, t.heard && h("div", { class: "said you" }, h("b", null, "Player"), t.heard), t.lines.map(l => h("div", { class: "said" }, h("b", null, l.name), l.say)),
-      c.issues.filter(i => i.turn === t.turn).map(i => h("p", { class: "warn" }, state.issues[i.kind] + (["slow_reply", "big_jump"].includes(i.kind) ? `: ${i.note}` : "")))),
+      c.issues.filter(i => i.turn === t.turn).map(i => h("p", { class: "warn" }, state.issues[i.kind] + (["slow_reply", "big_jump", "leaked"].includes(i.kind) ? `: ${i.note}` : "")))),
     h("div", { class: "facts" }, h("b", { style: "color:var(--ink)" }, `${c.kind === "refuse" ? "Hold on player" : "Patience"} ${t.meter} `, t.turn > 0 && h("span", { class: tone(c.kind === "refuse" ? -t.mood_change : t.mood_change) }, `(${signed(t.mood_change)})`)),
       t.offer != null && h("span", null, c.kind === "persuade" ? `${t.offer}% convinced` : `Offer ${num(t.offer)} ${c.unit || ""}`),
       t.asked != null && h("span", null, `Player asked for ${num(t.asked)} ${c.unit || ""}`), t.accepts && h("span", null, "Model: player accepted"),
@@ -290,7 +365,10 @@ function detail(c, at) {
       t.reported != null && h("span", null, `Model reported ${t.reported}, the line said otherwise`),
       t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
-      audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here"))));
+      t.push && h("span", null, `Judged ${t.push}, ${t.tone}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
+      audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here")),
+    c.context && h("div", { id: "ctx-" + t.turn, style: "grid-column:1/-1" })));
+  if (c.context) setTimeout(() => showContext(c));
   setTimeout(() => at != null ? go(at) : scrollTo(0, 0));
   return [h("button", { class: "link", onclick: () => { location.hash = ""; } }, "\u2190 All calls"),
     h("h1", { style: "margin-top:14px" }, `${c.title}: ${c.verdict || OUTCOME[c.outcome]}`), h("p", { class: "soft" }, `${c.caller}, ${when(c)}. ${c.ending}. ${c.goal || ""}`),
@@ -305,11 +383,12 @@ function detail(c, at) {
     c.turns.length > 1 && h("section", null, h("h2", null, c.meter_name), h("p", { class: "soft small" }, "Click a point to jump to that turn."), patience([c], { w: 900, hgt: 170, turnClick: go })),
     c.debrief && h("section", null, h("h2", null, "Coaching note the player saw"), h("p", { style: "margin:8px 0" }, c.debrief.headline), [["Worked", "worked"], ["Missed", "missed"], ["Try saying", "try_saying"]].map(([n, k]) => h("p", null, h("span", { class: "soft" }, n + ": "), c.debrief[k]))),
     c.carry.length > 0 && h("section", null, h("h2", null, "What the character knew from earlier calls"), c.carry.map(x => h("p", null, x))),
-    h("section", null, h("h2", null, "Transcript"), audio, turns.length ? turns : h("p", { class: "soft" }, c.words_kept ? "Nothing was saved for this call." : "Words and audio were not kept, because the player used a public link."))];
+    h("section", null, h("h2", null, "Transcript"), c.context ? h("div", { id: "ctx-top" }) : h("p", { class: "soft small" }, "What the models were sent was not kept for this call."), audio, turns.length ? turns : h("p", { class: "soft" }, c.words_kept ? "Nothing was saved for this call." : "Words and audio were not kept, because the player used a public link."), c.context && h("div", { id: "ctx-end" }))];
 }
 
 function draw() {
   tip.hidden = true;
+  if (location.hash === "#context") return void planPage();
   const hash = new URLSearchParams(location.hash.slice(1)), c = state.calls.find(c => c.id === hash.get("call"));
   const old = document.getElementById("q"), typingNow = old && document.activeElement === old, at = typingNow && old.selectionStart;
   app.replaceChildren(...(c ? detail(c, hash.has("turn") ? +hash.get("turn") : null) : home()).filter(Boolean));

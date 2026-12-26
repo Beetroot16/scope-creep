@@ -73,7 +73,15 @@ The model plays the character and reports what happened in each turn. The game s
 - **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
 - **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
 
-### Later the same day
+### Callers who know only what you told them (26 December 2026)
+
+- **Locks.** What a caller has to find out from the player is kept out of the request until the player says it. Papa was told about Goa from the first second, so he said "Goa" to a player who had only said "study tour", and then asked who had said Goa. Now he hears of a trip when the player mentions one, and of Goa when the player names it. The player's words are checked first, then the judge (about 0.1 seconds). A draft that still brings up something nobody has told them is written again; a second leak is replaced by a neutral line.
+- **People, not lines.** A character is described by who they are and what they think. The sample phrases, which every call repeated, are gone. Each call draws a small bit of the caller's day and mood (`backend/people.py`), one of two or three openings, and a shape for each line (a reaction, a joke, a thought, a question), so two calls differ without going off the subject.
+- **Small talk is free.** Until the caller knows why the player called, chatting costs no patience for the first 5 messages. "Kyun phone kiya?" comes after that. Dodging a caller who already suspects something (the milk, the flight) still costs.
+- **Man, woman or neutral.** The page asks once, before the first call, how callers should talk to the player, and who Arya and Noor are. It is never guessed from a name or a voice. `backend/gender.py` puts it in the instructions and corrects the common slips (sir/ma'am, rahe ho/rahi ho) in code. My profile and the call card can change it.
+- **Only the words are remembered.** Every line of the call is sent each time, but scores and notes are sent for one turn and dropped.
+
+### Later the same day (25 December)
 
 - **Scam calls**, a new pack: a "digital arrest" by a fake inspector, a fake bank asking for an OTP, a fake electricity office. The player wins by giving nothing and getting off the line, so on these calls hanging up is scored.
 - **Callers that sound angry.** The caller's voice follows the meter: a sigh when giving ground, anger below 38, shouting below 18, the same levels at which the face changes.
@@ -207,7 +215,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `WS /make` | A call the player described, written by Sarvam 105B. The browser sends `{"text": ..., "food": ..., "token": sign-in}`; the answer is `{"call": one scenario in the same shape as the list}` or `{"error": ...}`. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
 | `WS /say` | Say a situation instead of typing it. The browser sends `{"token": sign-in}`, then the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. With `"target": "a line"` (and optionally `"lang": "mr-IN"`) beside the token it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
 | `GET /health` | `ok` and the running commit |
-| `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit}`, then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
+| `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit, "as": "f", "m" or "n", "them": "f" or "m"}` (how to speak to the player, and who Arya or Noor is), then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
 
 ## How it works
 
@@ -215,6 +223,9 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 |---|---|
 | `backend/scenarios.py` | Every call: who is calling, what they want, the baseline to beat, the character's instructions |
 | `backend/game.py` | One call. Asks the model for the character's next line, then applies the rules: meter, deal, result, score, coaching note |
+| `backend/context.py` | What the caller is told, and when: builds each request from labelled parts, checks for leaks, and keeps a record for the dashboard |
+| `backend/people.py` | The small things about a caller's day, drawn for each call |
+| `backend/gender.py` | How to speak to the player and how a character speaks of themselves |
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
@@ -243,6 +254,8 @@ uv pip install -r requirements-dashboard.txt     # once; adds search by meaning
 
 It shows cost, tokens, length, score and patience per call and per scenario, the player lines that won or lost patience, how long replies took, money spent on replies nobody heard, and calls that look broken. Open a call for its transcript, patience chart and audio.
 
+**What the models were sent.** Under each turn of a call, open "What the models were sent" to read every request of that turn word for word, in order: which model, why, each labelled part, what it answered, tokens and time. The line itself names what was added to the caller's instructions on that turn, and the right-hand column says what was unlocked and why. Blue parts are new from this turn, orange ones are sent for this turn only. Rewrites, dropped drafts, the judge and the coach are there too. "What each character is told", at the top of the dashboard, shows the same for all calls before anyone plays them: told from the start, held back until the player says it, sent for one turn, and never sent. Calls saved before 26 December 2026 have no record of this.
+
 It also estimates the Sarvam credits left. Sarvam offers no way to read the balance, so somebody types in Credits Left from Sarvam's billing page, and the cost of every logged call on the same key is subtracted from then on. Re-enter it now and then: spending outside logged calls is not seen.
 
 Search works on words in either script ("paise" finds the Devanagari spelling) and on meaning ("player asks for a discount"). It uses no LLM: a small embedding model runs on your machine, downloaded the first time (about 220 MB).
@@ -263,6 +276,16 @@ It shows the whole team's calls from Supabase, plus older ones on your machine, 
 ## Add a call
 
 Add an entry to `SCENARIOS` in `backend/scenarios.py`. There are four kinds: `number` (haggle over days, rupees, features), `persuade` (get a yes), `stall` (keep them on the line) and `refuse` (a scam: give nothing, then hang up; the meter is the caller's hold on the player, and it needs a `fail` that says what giving in means). Copy the closest existing call and change it.
+
+What the caller is told is split so that they cannot know what they should not:
+
+- `seen`: who the caller thinks the player is. `you`, `goal` and `brief` are for the player and the coach and are never sent to the caller.
+- `knows`: the person, and what they know when the call starts. `views`: what they think about the matter, and what softens or angers them. Describe; do not write lines for them to say.
+- `openings`: two or three first lines.
+- `locks`: what they learn only from the player. `news`, `ask` and `no` tell the judge when it has been said, `sure` or `words` are patterns that open it, `leak` is what the caller may not say before that, `views` is sent once it opens. `free: False` when keeping quiet should cost the player.
+- `gender` on each character, or `either` with two voices when the player chooses. Write `{man|woman|neither}` where the words depend on the player and `<woman|man>` where they depend on the caller.
+
+Check the result under "What each character is told" in the dashboard.
 
 Five optional fields: `fail` (something the player can do that loses at once), `second` (for two or three characters: who speaks when, instead of the usual one short reaction; at most two lines a turn), `endings` (the call's own words for a result), `gentle` (a sincere call: nobody loses their temper on screen and a loss is worded kindly) and `lang` (`mr-IN` for a call in Marathi, `en-IN` for English only; the voice must be one that speaks it). A new `pack` name gets its own section on the home screen; add a line for it to `ORDER` and `NOTES` in `frontend/src/screens/Home.jsx`.
 

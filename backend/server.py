@@ -57,6 +57,7 @@ from websockets.http11 import Response
 from websockets.sync.server import serve
 
 import custom
+import gender
 import scenarios
 from roman import roman_all
 import turns
@@ -145,7 +146,7 @@ class Recording:
         self.audio = bytearray()
         self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "tester": tester, "tester_id": tester_id, "code": code,
                      "key_id": key_id(), "public_link": PUBLIC, "words_kept": SAVE, "carry": list(carry) if SAVE else [],
-                     "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None,
+                     "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None, "context": None,
                      "complete": False}
 
     def _at(self):
@@ -157,7 +158,7 @@ class Recording:
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
-                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported") if k in turn}}
+                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
@@ -167,7 +168,13 @@ class Recording:
             self.audio += part + bytes(int(0.3 * VOICE_RATE) * 2)
         self.data["turns"].append(entry)
         self.data["usage"] = game.usage.saved()
+        self.sent(game)
         self.write()
+
+    def sent(self, game):
+        """Every request made to a model so far, for the developer dashboard. The player never gets it."""
+        if SAVE:
+            self.data["context"] = {"seed": game.seed, "spoken_to_as": game.player, **game.trace.saved()}
 
     def felt(self, seconds):
         """How long the player waited, by their own clock: from their last word to the first sound of the reply."""
@@ -177,6 +184,7 @@ class Recording:
     def finish(self, game, ended, seconds):
         """Also reached when the player hangs up, so unfinished calls keep their length and cost."""
         self.data.update(ended=ended, duration_s=round(seconds, 1), usage=game.usage.saved())
+        self.sent(game)
         self.write()
 
     def shown(self):
@@ -243,9 +251,9 @@ class WebMic:
 class Call:
     """One player on one call."""
 
-    def __init__(self, client, ws, scenario, carry, recording):
+    def __init__(self, client, ws, scenario, carry, recording, player="n", them=None):
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
-        self.game = Game(client, scenario, carry)
+        self.game = Game(client, scenario, carry, player, them)
         self.recording = recording
         self.language = scenario.get("lang", "hi-IN")
         self.sighed = -9      # the turn of the caller's last sigh
@@ -381,6 +389,7 @@ class Call:
         print(f"    result: {result}", flush=True)
         debrief = game.debrief(result)
         self.recording.data.update(result=result, debrief=debrief if SAVE else None, usage=game.usage.saved())
+        self.recording.sent(game)
         self.send(t="debrief", debrief=debrief)
 
 
@@ -587,6 +596,7 @@ class Server:
             hello = json.loads(ws.recv(timeout=10))
             scenario = scenarios.BY_ID.get(hello["scenario"]) or self.custom[hello["scenario"]]      # a call from the list, or one a player made up
             carry = [c for c in hello.get("carry", []) if isinstance(c, str)]
+            player_as, them = gender.choice(hello.get("as")), hello.get("them") if hello.get("them") in ("f", "m") else None
         except ConnectionClosed:
             return
         except (TimeoutError, ValueError, KeyError, TypeError, AttributeError):
@@ -606,7 +616,7 @@ class Server:
             recording = new
             self.calls.take()              # only calls that really start count, not visitors who were turned away
             print(f"    {new.data['tester']}", flush=True)
-            Call(self.client, ws, scenario, carry, recording).run()
+            Call(self.client, ws, scenario, carry, recording, player_as, them).run()
         except (ConnectionClosed, ConnectionError):
             pass
         except (version.Blocked, TeamError) as error:

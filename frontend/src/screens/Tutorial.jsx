@@ -39,7 +39,7 @@ const COACH = {
   headline: "You said yes to end the call.",
   worked: "You stayed polite, and Mehta stayed calm.",
   missed: "You never told him the work needs 30 days.",
-  try_saying: "Sir, demo das din mein doonga. Poora dashboard tees din mein.",
+  try_saying: "Sir, demo das din mein ho jaayega. Poora dashboard tees din mein.",
 };
 const TURNS = [{ said: SAID.bad, before: 65, after: 65, reply: SAID.hold, from: "Mehta" }];
 

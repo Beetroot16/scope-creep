@@ -27,7 +27,7 @@ export const SAID = {
   testing: "Sir, bina testing ke demo crash hoga, aur client chala jaayega. Tees din mein pakka chalega.",
   drama: "Har baar yahi drama karte ho aap!",
   takeFifteen: "Theek hai sir, pandrah din.",
-  good: "Sir, demo das din mein doonga. Poora dashboard tees din mein. Client ko sabse pehle kya chahiye?",
+  good: "Sir, demo das din mein ho jaayega. Poora dashboard tees din mein. Client ko sabse pehle kya chahiye?",
 };
 
 export const GUIDE = {

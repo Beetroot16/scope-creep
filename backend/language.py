@@ -102,11 +102,11 @@ def fits(text, wanted):
     return shown < 3 or FITS[wanted][0] <= share <= FITS[wanted][1]      # "Hello? अरे!" is fine in any
 
 
-REWRITE = """On a phone call in India, {name} ({role}) is talking to {you}.
-{you_cap} just said: {heard}
+REWRITE = """This is a phone call in India. {name} was told who is on the other end: "{you}".
+They just said: {heard}
 {name}'s reply, in Hindi: {line}
 
-Say {part} in casual spoken Indian English, as {name} would. All of it must be in English, also Hindi that is written in English letters ("kahan the" is "where were you"). "You" is still {you} and "I" is still {name}. Keep the meaning, the attitude and the length, and keep names and numbers exactly, in digits.
+Say {part} in casual spoken Indian English, as {name} would. All of it must be in English, also Hindi that is written in English letters ("kahan the" is "where were you"). "You" is still the person on the other end and "I" is still {name}. Keep the meaning, the attitude and the length, and keep names and numbers exactly, in digits.
 
 Reply with ONLY this JSON: {{"say": "..."}}"""
 
@@ -128,7 +128,7 @@ def parts(text, wanted):
 
 def rewrite(character, you, heard, text, part):
     """The request that puts one part of a finished line into English."""
-    return REWRITE.format(name=character["name"], role=character["role"].lower(), you=you, you_cap=you[:1].upper() + you[1:], heard=heard, line=text,
+    return REWRITE.format(name=character["name"], you=you, heard=heard, line=text,
                           part="the whole reply" if part == text else f'only this part of it, "{part}",')
 
 

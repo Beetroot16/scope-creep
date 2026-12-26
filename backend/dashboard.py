@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 
 import insights
+import scenarios
+from game import Game
 from roman import roman, roman_all
 from team import Team, TeamError
 from search import PRIVATE, Search
@@ -104,6 +106,14 @@ class Library:
             part.replace(path)
         return path
 
+    def context(self, id):
+        """Everything one call sent to the models, word for word. None if it was not kept."""
+        for path in (CALLS / f"{id}.json", self.folder and self.folder / f"{id}.json"):
+            if path and path.is_file():
+                data = json.loads(path.read_text())
+                return (data if path.parent == CALLS else data["data"]).get("context")
+        return None
+
     def calls(self):
         with self.lock:
             before = self.open
@@ -155,6 +165,11 @@ class Handler(BaseHTTPRequestHandler):
             found = self.library.search.find(asked.get("q", "")[:500], asked.get("mode", "both"), asked.get("who", ""))
             found["results"] = [{**r, "text": roman(r["text"]), "marks": [roman(w).lower() for w in r["marks"]]} for r in found["results"]]
             self.json(found)
+        elif url.path == "/api/context":
+            id = asked.get("id", "")
+            self.json(self.library.context(id) if re.fullmatch(r"[\w-]+", id) else None)
+        elif url.path == "/api/plan":      # what each character is told, and when, as the code on this machine has it
+            self.json([Game(None, s, player=asked.get("as", "n"), seed="example").plan() for s in scenarios.SCENARIOS])
         elif url.path in ("/signin", "/signed-in"):
             try:
                 to = self.library.sign_in() if url.path == "/signin" else self.library.signed_in(asked) or "/"

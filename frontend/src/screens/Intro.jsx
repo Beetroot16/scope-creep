@@ -4,6 +4,7 @@ import { useMic } from "../mic.js";
 import { sfx } from "../sounds.js";
 import { Phone } from "../ui.jsx";
 import MicBox, { micOff } from "./MicBox.jsx";
+import WhoBox, { WhoLine, unknown } from "./WhoBox.jsx";
 import "../intro.css";
 import "../result-extras.css";
 
@@ -20,6 +21,10 @@ export default function Intro({ scenario, call, intro }) {
   const mic = useMic();
   // Ask for the microphone before the call can be picked up. Signing in reloads the page, so that comes first.
   const needsMic = !intro.quiet && !intro.needsSignIn && call.phase !== "asking" && micOff(mic);
+  // Callers speak Hindi, which needs to know who it is speaking to. Asked once, before the first call.
+  const [change, setChange] = useState("");             // the player wants to answer one of them again
+  const [, answered] = useState(0);
+  const ask = intro.quiet || call.phase === "asking" ? "" : change || unknown(scenario);
   const [slow, setSlow] = useState(false);              // the browser has been asking for the microphone for a while
   const latest = useRef(null), main = useRef(null), card = useRef(null);
   latest.current = intro;
@@ -61,13 +66,13 @@ export default function Intro({ scenario, call, intro }) {
     if (!live) return;
     const key = e => {
       if (e.key === "Escape") latest.current.onCancel();
-      else if (e.key === "Enter" && !e.target.closest?.("button") && !busy && !needsMic) start();
+      else if (e.key === "Enter" && !e.target.closest?.("button") && !busy && !needsMic && !ask) start();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [live, busy, needsMic]);
+  }, [live, busy, needsMic, ask]);
 
-  useEffect(() => { if (!latest.current.quiet) main.current?.focus({ preventScroll: true }); }, [needsMic]);      // also when the microphone has just come on
+  useEffect(() => { if (!latest.current.quiet) main.current?.focus({ preventScroll: true }); }, [needsMic, ask]);      // also when the microphone has just come on
 
   const many = scenario.cast.length;
   return (
@@ -77,9 +82,10 @@ export default function Intro({ scenario, call, intro }) {
       {intro.beat > 0 && <p className="dare"><b>Challenge</b>Beat {intro.beat} points</p>}
       <p className="situation">{scenario.brief}</p>
       <p className="mission"><small>To win this call</small>{scenario.goal}</p>
-      {blocked && !needsMic && <p className="intro-problem" role="alert">{call.problem}</p>}
+      {blocked && !needsMic && !ask && <p className="intro-problem" role="alert">{call.problem}</p>}
       {intro.notice && <p className="intro-problem" role="alert">{intro.notice}</p>}
-      {needsMic ? <MicBox mic={mic} onCancel={() => intro.onCancel()} /> : <div className="intro-go" data-signin={intro.needsSignIn || undefined}>
+      {ask ? <WhoBox scenario={scenario} ask={ask} onAnswer={() => { setChange(""); answered(n => n + 1); }} onCancel={() => (change ? setChange("") : intro.onCancel())} />
+        : needsMic ? <MicBox mic={mic} onCancel={() => intro.onCancel()} /> : <div className="intro-go" data-signin={intro.needsSignIn || undefined}>
         <button className="intro-later" onClick={() => intro.onCancel()}>Not now</button>
         <button className="pickup" ref={main} onClick={start} disabled={busy}>
           <Phone size={22} />
@@ -92,6 +98,7 @@ export default function Intro({ scenario, call, intro }) {
         {intro.needsSignIn && " Sign in with Google to play. Each call uses 1 token."}
         {typeof intro.tokens === "number" && ` This call uses 1 of your ${intro.tokens} ${intro.tokens === 1 ? "token" : "tokens"}.`}
         {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}
+        {!intro.quiet && !ask && <WhoLine scenario={scenario} onChange={setChange} />}
         {intro.recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
       </p>
     </section>

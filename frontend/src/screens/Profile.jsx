@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { myCall, myCalls, myRecording } from "../auth.js";
 import { Character, sceneOf } from "../cast.jsx";
 import { clock, together } from "../format.js";
+import { WAYS, setSpokenTo, spokenTo } from "../me.js";
 import { Arrow, Check, Tokens } from "../ui.jsx";
 import { Note } from "./Result.jsx";
 import { AccountGate, AccountNav } from "./AccountLayout.jsx";
@@ -108,6 +109,7 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
   const [retry, setRetry] = useState(0);
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(null);
+  const [as, setAs] = useState(spokenTo);
 
   useEffect(() => {
     if (!me) return;
@@ -142,6 +144,12 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
           <h1 className="display">{me.name}</h1>
           <section className="wallet"><Tokens left={me.tokens} /><p>{me.tokens === null ? "You are an admin, so calls are free." : me.tokens === 0 ? "You have used all your tokens, so you cannot start another call. Your past calls stay here." : "Each call uses 1 token."}</p></section>
           <button className="account-action" onClick={onBack}>Pick your call <Arrow/></button>
+          <section>
+            <h2 id="as">Callers should talk to you like</h2>
+            <div className="ways" role="group" aria-labelledby="as">
+              {WAYS.map(([id, name, how]) => <button key={id} aria-pressed={as === id} onClick={() => { setSpokenTo(id); setAs(id); }}><b>{name}</b><small>{how}</small></button>)}
+            </div>
+          </section>
           {packs.length > 0 && (
             <section>
               <h2>Levels</h2>
