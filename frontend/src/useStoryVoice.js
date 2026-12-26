@@ -2,34 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import LENGTHS from "./tour-clips.json";
 import { setSound, soundOn, speaker } from "./sounds.js";
 
-const lines = [
-  ["goal", "caller", "open"],
-  ["turn", "bad", "hold", "drops"],
-  ["do", "good", "deal", "falls"],
-  ["coach"],
-  ["pick"],
-];
-
-// Only remember chapters that actually produced audio. Skipping a chapter
-// or reading with sound off leaves it available for the first listen.
+// Scenes that have been spoken. Scrolling back to one shows its captions again without repeating the audio.
 const heard = new Set();
-const heardKey = step => "scopecreep.papa.v1." + lines[step][0];
-function hasPlayed(step) {
-  if (heard.has(step)) return true;
-  try { return localStorage.getItem(heardKey(step)) === "1"; } catch { return false; }
-}
 
 // A wheel gesture alone doesn't always give the page permission to play audio.
 // Resume the game's context on the first eligible interaction and reuse it
-// across chapters. Never ask for the microphone on this page.
-export function useStoryVoice(step) {
+// across scenes. Never ask for the microphone on this page.
+// `scene` names what is playing and `sequence` lists its recordings. A new name starts from the first one.
+export function useStoryVoice(scene, sequence) {
+  const lines = useRef(sequence);
+  lines.current = sequence;
   const [enabled, setEnabled] = useState(soundOn);
   const [ready, setReady] = useState(false);
   const [cue, setCue] = useState(null);
   const [replay, setReplay] = useState(0);
   const [canReplay, setCanReplay] = useState(false);
   const manual = useRef(false);
-  const clip = cue?.step === step ? cue.name : "";
+  const clip = cue?.scene === scene ? cue.name : "";
   const [failed, setFailed] = useState(false);
   const buffers = useRef(new Map());
 
@@ -59,10 +48,10 @@ export function useStoryVoice(step) {
   useEffect(() => {
     setCue(null);
     setFailed(false);
-    const sequence = lines[step];
+    const sequence = scene && lines.current?.length ? lines.current : null;
     const requested = manual.current;
     manual.current = false;
-    const silent = !!sequence && !requested && hasPlayed(step);
+    const silent = !!sequence && !requested && heard.has(scene);
     setCanReplay(silent);
     if (!sequence) return;
     let timer;
@@ -73,19 +62,19 @@ export function useStoryVoice(step) {
         setCanReplay(true);
         return;
       }
-      setCue({ name, step, silent, start: performance.now() });
+      setCue({ name, scene, silent, start: performance.now() });
       timer = setTimeout(() => show(index + 1), LENGTHS[name] * 1000 + (name === "caller" ? 850 : 170));
     }
     timer = setTimeout(() => show(0), requested ? 0 : 80);
     return () => clearTimeout(timer);
-  }, [step, replay]);
+  }, [scene, replay]);
 
   useEffect(() => {
     if (!enabled || !ready || !clip || cue.silent) return;
     const context = speaker();
     if (!context) return;
     const cache = buffers.current;
-    for (const name of lines[step]) {
+    for (const name of lines.current) {
       if (cache.has(name)) continue;
       const url = import.meta.env.BASE_URL + "tour/" + name + ".mp3";
       cache.set(name, fetch(url).then(r => {
@@ -107,10 +96,7 @@ export function useStoryVoice(step) {
       source.buffer = buffer;
       source.connect(level).connect(context.destination);
       source.start(0, offset < .1 ? 0 : offset);
-      if (!heard.has(step)) {
-        heard.add(step);
-        try { localStorage.setItem(heardKey(step), "1"); } catch { /* In-memory fallback. */ }
-      }
+      heard.add(scene);
     });
     return () => {
       cancelled = true;
@@ -118,7 +104,7 @@ export function useStoryVoice(step) {
       level.gain.linearRampToValueAtTime(0, context.currentTime + .04);
       source.stop(context.currentTime + .05);
     };
-  }, [step, clip, cue, enabled, ready]);
+  }, [scene, clip, cue, enabled, ready]);
 
   function toggle() {
     const next = !enabled || !ready;

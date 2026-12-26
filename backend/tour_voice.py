@@ -1,6 +1,6 @@
 """The voices in the guided tour: recorded once, with the same voice model the callers use, and kept with the page.
 
-The tour (frontend/src/screens/Tutorial.jsx) plays one call with Papa without the game server, so its lines cannot
+The tour (frontend/src/screens/Tutorial.jsx) and the call on the home page (bossCall.js) play without the game server, so its lines cannot
 be made as they are needed. Run this after changing a line or a voice:
 
     python tour_voice.py                              every line
@@ -32,28 +32,53 @@ MODELS = ("bulbul:v4-pro", "bulbul:v4-flash")      # the second reads a feeling 
 # (Sarvam's pick for a tutor), and the two in the call speak Hindi, so they are Hindi voices.
 GUIDE = "aparna_en_edtech"              # explains each step
 PLAYER = "manan_hi_conversational"      # the made-up player, in the two examples
-PAPA = "ratan_hi_customer_expressive"   # the voice Papa has in his call (scenarios.py)
-PACE = {GUIDE: 1.19, PLAYER: 1.25, PAPA: 1.18}
+MEHTA = "aditya_hi_sales"               # the voice Mehta has in his call (scenarios.py)
+VIKRAM = "sunny_hi_reels"               # the founder, in his call and at the end of the home page's
+PACE = {GUIDE: 1.19, PLAYER: 1.25, MEHTA: 1.12, VIKRAM: 1.1}
 LEVEL = 0.11                            # how loud every line is made (RMS of the speech, of full scale), so no voice jumps out
 
 LINES = {
     # The guide: one thing at a time, in as few words as it takes.
     "pick": (GUIDE, "First, pick a call."),
-    "goal": (GUIDE, "You see your goal before it starts."),
+    "goal": (GUIDE, "Your goal is thirty days."),
     "caller": (GUIDE, "The caller speaks first."),
     "turn": (GUIDE, "When it turns green, it's your turn. Talk out loud."),
-    "dont": (GUIDE, "Don’t make excuses."),
-    "drops": (GUIDE, "An excuse costs you his patience."),
-    "do": (GUIDE, "Own it. Tell him the truth."),
-    "falls": (GUIDE, "He’s still upset, but he trusts you."),
+    "dont": (GUIDE, "Don’t say yes just to end the call."),
+    "drops": (GUIDE, "Two days. You gave in, so you lose."),
+    "do": (GUIDE, "Call him back. Say the better line."),
+    "falls": (GUIDE, "One good reason got you to fifteen. Keep going."),
     "coach": (GUIDE, "After the call, a coach gives you a better line."),
-    "yours": (GUIDE, "Now it's your turn. Papa is calling!"),
+    "yours": (GUIDE, "Now it's your turn. Mehta is calling!"),
+    # The endings of the call on the home page.
+    "bill": (GUIDE, "It was thirty days of work. You just promised it in two."),
+    "right": (GUIDE, "You had a point. But he stopped listening."),
+    "short": (GUIDE, "Better than two days. Still not enough."),
+    "won": (GUIDE, "Thirty days. And he’s still on your side."),
     # The call.
-    "open": (PAPA, "तुम्हारी jacket में सिगरेट मिली है। कुछ बोलना है?"),
-    "bad": (PLAYER, "पापा, दोस्त का है। सच में।"),
-    "hold": (PAPA, "<angry> दोस्त का है? तो तुम्हारी jacket में क्या कर रहा है?"),
-    "good": (PLAYER, "पापा, मेरा है। दो महीने से पी रहा हूँ। छोड़ना चाहता हूँ। मदद करोगे?"),
-    "deal": (PAPA, "नाराज़ हूँ बेटा। पर तुम पे भरोसा है। मैं मदद करूँगा।"),
+    "open": (MEHTA, "Client को नया dashboard चाहिए। दो दिन में हो जाएगा ना? बस हाँ बोल दे।"),
+    "bad": (PLAYER, "हाँ sir... हो जाएगा।"),
+    "hold": (MEHTA, "शाबाश! Client को बोल दिया, दो दिन में done!"),
+    "good": (PLAYER, "Sir, demo दस दिन में दूँगा। पूरा dashboard तीस दिन में। Client को सबसे पहले क्या चाहिए?"),
+    "deal": (MEHTA, "हम्म... ठीक है। दस दिन में demo, तीस दिन में पूरा dashboard। Done."),
+    "seven": (MEHTA, "हम्म... चल, सात दिन। पर client को मैं क्या बोलूँ?"),
+    "tone": (MEHTA, "<angry> Tone देख अपनी! दो दिन बोला है। Client को मैं क्या बोलूँ?"),
+    "fifteen": (MEHTA, "अच्छा, पंद्रह दिन। अब team player बन ना, यार।"),
+    "final": (MEHTA, "सात दिन। उससे ज़्यादा नहीं। Team player बन ना, यार।"),
+    "settles": (MEHTA, "Done! Client को अभी बोल देता हूँ।"),
+    "bas": (MEHTA, "ठीक है, पंद्रह दिन। बस, अब और नहीं।"),
+    "hangs": (MEHTA, "<angry> बस! अब founder से ही बात करना।"),
+    "founder": (VIKRAM, "Hey, Vikram here। Mehta का काम दो दिन में किया था ना? ये वाला कल तक कर दो।"),
+    "design": (PLAYER, "Sir, दो दिन में सिर्फ design ready होगा। पूरा dashboard बड़ा काम है।"),
+    "rude": (PLAYER, "<angry> दो दिन? पागल हो गए हो क्या?"),
+    "flat": (PLAYER, "नहीं sir। तीस दिन चाहिए।"),
+    "takeSeven": (PLAYER, "ठीक है sir, सात दिन।"),
+    "phases": (PLAYER, "बोलिए दस दिन में demo मिलेगा, और हर हफ़्ते एक update।"),
+    "recover": (PLAYER, "Sorry sir। Client को पहले design दिखा देते हैं, बाकी उसके बाद।"),
+    "snap": (PLAYER, "<angry> तो आप खुद ही बना लो!"),
+    "sorry": (PLAYER, "Sorry sir... दो दिन में हो जाएगा।"),
+    "testing": (PLAYER, "Sir, बिना testing के demo crash होगा, और client चला जाएगा। तीस दिन में पक्का चलेगा।"),
+    "drama": (PLAYER, "<angry> हर बार यही drama करते हो आप!"),
+    "takeFifteen": (PLAYER, "ठीक है sir, पंद्रह दिन।"),
 }
 
 

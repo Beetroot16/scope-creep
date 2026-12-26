@@ -224,7 +224,10 @@ export default function App() {
 
   let page;
   const tour = () => { sfx.tap(); move(() => setScreen("tour")); };      // the tap also lets the tour's voice start at once
-  if (screen === "landing") page = <Landing onTour={tour} />;
+  if (screen === "landing") {
+    const boss = scenarios.find(s => s.id === "pm");      // with the game server offline, the list of calls says so
+    page = <Landing onCall={() => (boss ? open(boss) : home())} />;
+  }
   else if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
   else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;

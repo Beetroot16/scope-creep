@@ -163,6 +163,9 @@ On keeping your cool: across 154 studies and 10,189 people, calming down reduced
 - Digital arrest and cyber fraud losses: say "government reply in Parliament, as reported in the press".
 - The Korean 60% figure: say "a job-portal poll".
 
+- Raises in India (added 26 December 2026): 81% of respondents plan to ask for one in the next 12 months, and 29% are satisfied with their pay. ACCA 2026, [via ANI](https://www.newkerala.com/news/a/only-29-indians-satisfied-current-pay-levels-majority-851.htm). Say "surveyed": the coverage gives no sample size and does not say whether they were mostly finance staff.
+- After-hours work in India (added 26 December 2026): 79% of employees worry that not responding could hurt their career. Censuswide for Indeed, July to September 2024, [via People Matters](https://www.peoplematters.in/article/life-at-work/indian-workers-say-yes-to-right-to-disconnect-42887). Say "surveyed": a small vendor survey, and a separate 79% in it is about employers.
+
 **Avoid**
 
 - **"Texting destroyed conversation skills."** No study shows it, and Indian call minutes are up.

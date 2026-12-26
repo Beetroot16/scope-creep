@@ -10,10 +10,10 @@ import Result from "./Result.jsx";
 import "../tutorial.css";
 
 /*
- * The guided tour: one call with Papa, played by the page itself on the real screens.
+ * The guided tour: one call with Mehta, played by the page itself on the real screens.
  *
  * One thing at a time. Each moment has one short line, which a voice reads out, and a light on the one thing the line
- * is about; then it moves on by itself. It shows what not to say and what to say, and ends by opening Papa's call for
+ * is about; then it moves on by itself. It shows what not to say and what to say, and ends by opening Mehta's call for
  * the player to try. Nothing here listens, records, reaches the game server or uses a token. The voices were recorded
  * once (backend/tour_voice.py) and are kept with the page in public/tour.
  */
@@ -23,23 +23,25 @@ export const tourSeen = () => { try { return localStorage.getItem(SEEN) === "see
 const markSeen = () => { try { localStorage.setItem(SEEN, "seen"); } catch { /* private window: the tour shows again next time */ } };
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Papa's call, as the game server sends it. Used when the server is offline, so the tour always plays. */
-const PAPA = {
-  id: "smoking", pack: "Caught", kind: "persuade", title: "Ye Kya Hai?",
-  brief: "Papa was looking for the car keys in your jacket. He found a cigarette packet. He is holding it, and he has gone very quiet.",
-  goal: "Get through it, and get Papa to say he still trusts you.",
-  meter: "Papa's patience", meter_start: 45,
-  cast: [{ id: "papa", name: "Papa", role: "Your father" }],
+/* Mehta's call, as the game server sends it. Used when the server is offline, so the tour always plays. */
+const MEHTA = {
+  id: "pm", pack: "Office", level: 1, kind: "number", better: "high", title: "Scope Creep",
+  brief: "Mehta promised a client a brand new dashboard. The demo is in 2 days. You know it needs a month, minimum.",
+  goal: "Get at least 30 days. Every extra day is bonus points.",
+  unit: "days", open: 2, target: 30, limit: 60,
+  meter: "Mehta's patience", meter_start: 65,
+  cast: [{ id: "pm", name: "Mehta", role: "Your product manager" }],
 };
 
-const RESULT = { won: true, reason: "deal", verdict: "He still trusts you", detail: "Papa is hurt, but he offered to help.", score: 120, before: 0, meter: 54, turns: 2 };
+/* The first try is a loss, because that is when the coach's better line and the second call mean something. */
+const RESULT = { won: false, reason: "deal", verdict: "You settled for 2 days", detail: "You needed 30 days or more.", score: 0, before: 0, meter: 65, turns: 1 };
 const COACH = {
-  headline: "You asked for help.",
-  worked: "You told Papa how long you’ve been smoking and asked him to help you quit.",
-  missed: "Blaming a friend cost you 20 points of his patience.",
-  try_saying: "Papa, maine jhooth bola. Packet mera hai. Mujhe chhodne mein madad chahiye.",
+  headline: "You said yes to end the call.",
+  worked: "You stayed polite, and Mehta stayed calm.",
+  missed: "You never told him the work needs 30 days.",
+  try_saying: "Sir, demo das din mein doonga. Poora dashboard tees din mein.",
 };
-const TURNS = [{ said: SAID.bad, before: 45, after: 25, reply: SAID.hold, from: "Papa" }, { said: SAID.good, before: 25, after: 54, reply: SAID.deal, from: "Papa" }];
+const TURNS = [{ said: SAID.bad, before: 65, after: 65, reply: SAID.hold, from: "Mehta" }];
 
 /*
  * The steps. Each is a list of cues, played one after another. A cue is one recording (`clip`), with what changes as it
@@ -51,7 +53,7 @@ const STEPS = [
   { id: "pick", screen: "home", tap: ".feature-pick", hold: 0.7,
     cues: [{ clip: "pick", line: GUIDE.pick, target: ".feature-pick" }] },
   { id: "goal", screen: "call", hold: 1.0,
-    cues: [{ clip: "goal", line: GUIDE.goal, target: ".intro .mission", set: { phase: "briefing", caption: "", heard: "", meter: 45, offer: 0, seconds: 0, mic: false, mouth: false } }] },
+    cues: [{ clip: "goal", line: GUIDE.goal, target: ".intro .mission", set: { phase: "briefing", caption: "", heard: "", meter: 65, offer: 2, seconds: 0, mic: false, mouth: false } }] },
   { id: "caller", screen: "call", hold: 0.5,
     cues: [{ clip: "caller", line: GUIDE.caller, target: ".stage", set: { phase: "connecting" } },
            { clip: "open", target: ".bubble", set: { phase: "talking", caption: SAID.open, mouth: true, seconds: 2 }, then: { mouth: false } }] },
@@ -60,15 +62,15 @@ const STEPS = [
   { id: "dont", screen: "call", badge: "dont", hold: 0.9,
     cues: [{ clip: "dont", line: GUIDE.dont, target: ".dock", set: { phase: "listening", mic: false } },
            { clip: "bad", target: ".heard", set: { mic: true, heard: SAID.bad, seconds: 9 }, then: { mic: false, phase: "thinking" } },
-           { clip: "hold", target: ".bubble", set: { phase: "talking", caption: SAID.hold, mouth: true, meter: 25, seconds: 12 }, then: { mouth: false } },
-           { clip: "drops", line: GUIDE.drops, target: ".meter" }] },
-  { id: "do", screen: "call", badge: "do", hold: 0.9,
-    cues: [{ clip: "do", line: GUIDE.do, target: ".dock", set: { phase: "listening", mic: false, heard: "", seconds: 15 } },
-           { clip: "good", target: ".heard", set: { mic: true, heard: SAID.good, seconds: 17 }, then: { mic: false, phase: "thinking" } },
-           { clip: "deal", target: ".bubble", set: { phase: "talking", caption: SAID.deal, mouth: true, meter: 54, offer: 100, seconds: 20 }, then: { mouth: false } },
-           { clip: "falls", line: GUIDE.falls, target: ".goal" }] },
+           { clip: "hold", target: ".bubble", set: { phase: "talking", caption: SAID.hold, mouth: true, seconds: 12 }, then: { mouth: false } },
+           { clip: "drops", line: GUIDE.drops, target: ".goal" }] },
   { id: "coach", screen: "result", scroll: "center", hold: 1.0,
     cues: [{ clip: "coach", line: GUIDE.coach, target: ".coach .say" }] },
+  { id: "do", screen: "call", badge: "do", hold: 0.9,
+    cues: [{ clip: "do", line: GUIDE.do, target: ".dock", set: { phase: "listening", caption: SAID.open, mic: false, heard: "", meter: 65, offer: 2, seconds: 5 } },
+           { clip: "good", target: ".heard", set: { mic: true, heard: SAID.good, seconds: 8 }, then: { mic: false, phase: "thinking" } },
+           { clip: "fifteen", target: ".bubble", set: { phase: "talking", caption: SAID.fifteen, mouth: true, meter: 75, offer: 15, seconds: 14 }, then: { mouth: false } },
+           { clip: "falls", line: GUIDE.falls, target: ".goal" }] },
   { id: "yours", screen: "home", hold: 0.6, last: true,
     cues: [{ clip: "yours", line: GUIDE.yours, target: ".feature-copy h1" }] },
 ];
@@ -121,9 +123,9 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
   live.current = { paused, quiet };
 
   const step = STEPS[at], state = look.state;
-  const papa = scenarios.find(s => s.id === PAPA.id) || PAPA;
-  const calls = scenarios.includes(papa) ? scenarios : [papa, ...scenarios];
-  const signIn = account.needed && !account.me, online = scenarios.includes(papa);
+  const mehta = scenarios.find(s => s.id === MEHTA.id) || MEHTA;
+  const calls = scenarios.includes(mehta) ? scenarios : [mehta, ...scenarios];
+  const signIn = account.needed && !account.me, online = scenarios.includes(mehta);
 
   /* ---- The voices ---- */
 
@@ -191,11 +193,11 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
 
   function begin() { sfx.tap(); setStarted(true); }      // the tap that lets the page make sound
   const leave = () => { hush(); markSeen(); onDone(); };
-  /** The tour is over: open Papa's call. The real microphone waits for pickup. */
+  /** The tour is over: open Mehta's call. The real microphone waits for pickup. */
   function launch() {
     hush();
     markSeen();
-    if (online) onPlay(papa);
+    if (online) onPlay(mehta);
     else onDone();
   }
 
@@ -333,14 +335,14 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
 
   /* ---- What is on screen ---- */
 
-  const call = { phase: state.phase || "", game: { meter: state.meter ?? papa.meter_start, offer: state.offer ?? papa.open }, seconds: state.seconds || 0,
-                 who: papa.cast[0].id, speaker: papa.cast[0].name, caption: state.caption || "", heard: state.heard || "", problem: "", stage };
+  const call = { phase: state.phase || "", game: { meter: state.meter ?? mehta.meter_start, offer: state.offer ?? mehta.open }, seconds: state.seconds || 0,
+                 who: mehta.cast[0].id, speaker: mehta.cast[0].name, caption: state.caption || "", heard: state.heard || "", problem: "", stage };
   const intro = step.screen === "call" ? { quiet: true, recording, needsSignIn: signIn, tokens: account.me?.tokens, beat: 0, onStart: nothing, onCancel: nothing } : null;      // it floats away when the call begins, as it does in the game
 
   let screen;
   if (step.screen === "home") screen = <Home key={step.id} scenarios={calls} progress={NONE} notice="" account={account} onSignIn={nothing} onProfile={nothing} onLeaderboard={nothing} onPick={nothing} onAbout={nothing} />;
-  else if (step.screen === "call") screen = <Call key={"call" + fresh} scenario={papa} call={call} intro={intro} onHangUp={nothing} />;
-  else screen = <Result key="result" scenario={papa} result={RESULT} coach={COACH} next={null} turns={TURNS} onNext={nothing} onAgain={nothing} onBack={nothing} />;
+  else if (step.screen === "call") screen = <Call key={"call" + fresh} scenario={mehta} call={call} intro={intro} onHangUp={nothing} />;
+  else screen = <Result key="result" scenario={mehta} result={RESULT} coach={COACH} next={null} turns={TURNS} onNext={nothing} onAgain={nothing} onBack={nothing} />;
 
   const hole = spot?.hole, waits = over && !step.last;
   return (
@@ -365,7 +367,7 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
             </p>
             {step.last && (
               <button className="tour-go" ref={forward} onClick={launch}>
-                <Phone size={22} /><span>{online ? "Call Papa" : "See the calls"}</span><Arrow size={22} />
+                <Phone size={22} /><span>{online ? "Call Mehta" : "See the calls"}</span><Arrow size={22} />
               </button>
             )}
             <div className="tour-controls">

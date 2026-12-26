@@ -138,7 +138,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
   const root = useRef(null), menu = useRef(null), search = useRef(null);
   const packs = [...new Set(scenarios.map(s => s.pack))].sort((a,b) => rank(a) - rank(b));
   const fresh = !Object.keys(progress).length;
-  const next = (fresh && scenarios.find(s => s.id === "smoking")) || nextUp(scenarios, progress);
+  const next = (fresh && scenarios.find(s => s.id === "pm")) || nextUp(scenarios, progress);
   const today = Object.values(progress).some(p => p.won) ? callOfTheDay(scenarios, progress) : null;
   const skill = skills();
   const found = findCalls(scenarios,query);
