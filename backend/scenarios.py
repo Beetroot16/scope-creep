@@ -28,6 +28,7 @@ Optional:
   fail     something the player can do that loses the call at once.
   ease     how far each good argument goes, 1 for an ordinary level, more for an easier one (Game._pace).
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
+  both     with two characters: the yes counts when each of them says it, and they say it in the same turn.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
   lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN"),
            and each character follows the player between Hindi and English as far as language.py says.
@@ -180,6 +181,7 @@ Being convinced means he gives the access on this call.""",
             {"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational", "gender": "f"},
         ],
         "brief": "Your friends booked a Goa trip for New Year. Flights are paid. One small thing left: telling your parents.",
+        "both": True,
         "goal": "Get a yes from both of them before Papa's patience runs out.",
         "you": "their grown-up child, asking permission for a New Year trip to Goa with friends",
         "seen": "your grown-up child, who has said there is something to talk about",

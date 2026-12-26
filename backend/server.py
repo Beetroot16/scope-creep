@@ -214,7 +214,7 @@ class Recording:
 
 class WebMic:
     """Audio frames arriving from the browser. The text `hangup` means the player cut the call and waits for the
-    result; any other text means "I finished playing", and may say how many milliseconds the player had waited for it."""
+    result, `send` that they have finished speaking; any other text means "I finished playing", and may say how many milliseconds the player had waited for it."""
 
     def __init__(self, ws):
         self.ws, self.frames, self.played = ws, queue.Queue(), threading.Event()
@@ -229,6 +229,8 @@ class WebMic:
                     self.left = True
                     self.frames.put(None)
                     self.played.set()
+                elif message == "send":
+                    self.frames.put(turns.SEND)
                 elif isinstance(message, str):
                     ms = message.removeprefix("played ")
                     self.waited = round(int(ms) / 1000, 2) if ms.isdecimal() and len(ms) < 7 else None

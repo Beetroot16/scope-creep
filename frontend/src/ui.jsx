@@ -15,6 +15,8 @@ export const Lock = ({ size = 18 }) => <Icon size={size} w={2.6}><rect x="5" y="
 export const Check = ({ size = 18 }) => <Icon size={size} w={3.4}><path d="M5 12.5l5 5L19 7" /></Icon>;
 export const Cross = ({ size = 18 }) => <Icon size={size} w={3.2}><path d="M6 6l12 12M18 6L6 18" /></Icon>;
 export const Mic = ({ size = 22 }) => <Icon size={size}><rect x="8.5" y="2.5" width="7" height="12" rx="3.500" fill="currentColor" stroke="none" /><path d="M5 11.500a7 7 0 0 0 14 0M12 18.500v3" /></Icon>;
+export const MicOff = ({ size = 22 }) => <Icon size={size}><path d="M8.500 6a3.500 3.500 0 0 1 7 0v5M8.500 9.500V11a3.500 3.500 0 0 0 5 3.150M5 11.500a7 7 0 0 0 10.800 5.900M19 11.500a7 7 0 0 1-.8 3.200M12 18.500v3M3.500 3.500l17 17" /></Icon>;
+export const Send = ({ size = 24 }) => <Icon size={size} fill="currentColor" w={1.6}><path d="M3.500 4.300 21 12 3.500 19.700 6.200 13.200 14 12 6.200 10.800z" /></Icon>;
 export const Quote = ({ size = 18 }) => <Icon size={size} fill="currentColor" w={0}><path d="M4 13c0-4 2-7 6-8l.8 1.800C8.600 7.600 7.800 9 7.700 10.400H10.500V17H4zm9.500 0c0-4 2-7 6-8l.8 1.800c-2.200.8-3 2.200-3.100 3.600H20V17h-6.500z" /></Icon>;
 export const Again = ({ size }) => <Icon size={size}><path d="M4 12a8 8 0 1 0 2.600-5.900M4 4v5h5" /></Icon>;
 export const Share = ({ size = 20 }) => <Icon size={size}><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></Icon>;

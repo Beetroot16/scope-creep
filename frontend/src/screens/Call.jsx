@@ -2,7 +2,7 @@ import CallBackdrop from "./CallBackdrop.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Character, heatFor, moodFor, spot } from "../cast.jsx";
 import { amount, clock, moodColour } from "../format.js";
-import { Flag, Mic, PhoneDown, Words } from "../ui.jsx";
+import { Flag, Mic, MicOff, PhoneDown, Send, Words } from "../ui.jsx";
 import Intro, { waiting } from "./Intro.jsx";
 
 /** What is on the table, where it started, and where it has to get to. */
@@ -48,12 +48,13 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const status = {
     connecting: "Connecting…",
     talking: `${who.name} is talking`,
-    listening: "Your turn. Speak.",
-    missed: "Missed that. Say it again.",
+    listening: call.muted ? "You are muted" : "Your turn. Speak.",
+    missed: call.muted ? "You are muted" : "Missed that. Say it again.",
+    sending: "Sending…",
     thinking: `${who.name} is thinking…`,
     leaving: "You hung up",
   }[call.phase] || "";
-  const state = before ? "ringing" : { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", thinking: "thinking" }[call.phase] || "idle";
+  const state = before ? "ringing" : { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", sending: "thinking", thinking: "thinking" }[call.phase] || "idle";
   const length = call.caption.length;
 
   return (
@@ -98,10 +99,11 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 
-      {!before && <div className="dock" data-mine={mine || undefined}>
-        <span className="dock-mic"><Mic /></span>
+      {!before && <div className="dock" data-mine={mine || undefined} data-muted={call.muted || undefined}>
+        <button className="dock-mic" aria-label={call.muted ? "Unmute your microphone" : "Mute your microphone"} title={call.muted ? "Unmute" : "Mute"} onClick={() => call.mute?.()}>{call.muted ? <MicOff /> : <Mic />}</button>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
+        {mine && <button className="dock-send" aria-label="Done speaking, send" title="Done speaking, send" onClick={() => call.send?.()}><Send /></button>}
         <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
       </div>}
     </main>

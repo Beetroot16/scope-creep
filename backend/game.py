@@ -12,6 +12,7 @@ import threading
 import context
 import gender
 import language
+import roman
 import spoken
 from usage import Usage
 
@@ -27,8 +28,8 @@ QUICK = {"timeout_in_seconds": 6, "max_retries": 0}      # a player is waiting. 
 # level can be won by good arguments and none can run backwards. Left to the model, the marks in "Ma'am, Pass Kara Do"
 # fell from 34 to 12, the founder went from 21 days back to 9, and patience fell on almost every turn (25 December 2026).
 TONES = {"rude": -20, "cold": -4, "fine": 0, "warm": 3}
-PUSHES = {"bad": -12, "none": -3, "chat": 0, "plea": 1, "weak": 1, "good": 6, "great": 10}      # what each does to the meter
-CONVINCES = {"bad": -10, "none": 0, "chat": 0, "plea": 5, "weak": 8, "good": 20, "great": 32}   # and, in a "get a yes" call, to how convinced they are
+PUSHES = {"bad": -12, "none": -4, "chat": 0, "plea": 1, "weak": -2, "good": 3, "great": 6}      # what each does to the meter
+CONVINCES = {"bad": -10, "none": 0, "chat": 0, "plea": 3, "weak": 4, "good": 17, "great": 28}   # and, in a "get a yes" call, to how convinced they are
 STEPS = {"plea": 0.25, "weak": 0.4, "good": 1.0, "great": 1.7}                          # in a number call, parts of one good step
 GOOD_STEPS = 4.5          # good arguments from the opening number to the target
 YES_AT = 85               # convinced enough to say yes
@@ -71,14 +72,14 @@ MEANS = """- means: in plain English, under 25 words: what the player's last mes
 - corrects: true if the player is putting the caller right: saying they were misunderstood, that they never said something, or that it is different from what the caller just claimed."""
 JUDGING = """- tone: how the player spoke. "rude": insults, name-calling, calling them mad or a thief, telling them to shut up, mocking them. Bad news, a lie or disagreeing is not rude. "cold": curt or dismissive on purpose. "warm": respectful, kind or funny. "fine": everything else, and whenever you are unsure.
 - push: how much reason the message gives the caller to move.
-  "none": no reason, though one was needed: only a no, a demand, begging, or dodging a question.
+  "none": no reason, though one was needed: only a no, a demand, begging, dodging a question, or saying the same thing again after the caller has objected to it.
   "chat": small talk, a joke, a new subject, a question, or clearing up what they meant.
   "plea": a mild, good-natured complaint without a reason. Accusing the caller of cheating is not a plea: that is "none".
-  "weak": a vague reason or promise, a reason already given, or an answer that does not help their case.
+  "weak": a vague reason or promise, a reason already given, a plain answer that settles no worry, or an answer that raises a new worry.
   "good": one concrete new reason, fact, honest admission, trade or offer, or a specific detail that answers a worry the caller has raised on this call.
   "great": the thing that moves this caller most, or two good reasons at once.
   "bad": something this caller hates: a lie they can see through, a cheap trick, blaming others, a threat.
-  A new and specific reason is "good" even if the caller would dislike it. Rough language belongs in tone, not here. Between two answers, choose the higher."""
+  A new and specific reason is "good" even if the caller would dislike it. Rough language belongs in tone, not here."""
 REVEALED = """
   The caller did not know about this before the call: {news}. When the player tells them, that is never "bad" or "none", however unwelcome. Telling them honestly is "weak" by itself, "good" with a reason, a reassuring detail, an apology or an offer, and "great" with two of those."""
 ASKING = """- player_asked: the number of {unit} the player asks for in their last message, as a whole number, or null if they ask for none.
@@ -132,16 +133,33 @@ JUDGE_GAVE = {"type": "noul",
               "criteria": {"true": "The player gave a code or number, or agreed to pay, install or comply.",
                            "false": "The player refused, questioned, stalled, or only talked."}}
 
-DEBRIEF = """You are a sharp, friendly coach reviewing a practice call. The player was {you}. Goal: {goal}
+DEBRIEF = """You are a friendly, honest coach. You have just listened to a practice phone call and you talk to the player about it. The player was {you}. Goal: {goal}
 Result: {outcome}
 
-{extra}One polite complaint backed up with a reason is fair bargaining: do not call it a mistake. Complaining again and again, or with no reason before or after it, is one.
-Write a coaching note as JSON with these five fields. Write in plain English. Quotes from the call and example lines are in {language} written in English letters, never in another script. Be specific to this call.
-- headline: one punchy line about how it went, under 12 words, teasing but never insulting.
-- worked: one sentence on the best thing the player actually said or did. If nothing worked, say what to keep doing.
-- missed: one sentence on the main thing they did wrong or did not try.
-- try_saying: one line the player could say next time, in {language} in English letters.
+You get the whole call, and then the two moments to write about, already chosen from the scores. Write about those two and no others. What the caller said after a moment cannot be held against the answer before it.
+{extra}One polite complaint backed up with a reason is fair bargaining: do not call it a mistake.
+Write JSON with these five fields. Short, plain English sentences a tired person understands at once: no metaphors, no idioms. Say "you", never "the player", everywhere except in carry. Quotes from the call and example lines are in {language} written in English letters, never in another script.
+- headline: how it went, in under 10 plain words.
+- worked: one sentence about THE BEST MOMENT: what you said, and why it helped.
+- missed: one or two sentences about THE WEAKEST MOMENT: what the caller wanted to hear just then, and why your answer did not settle it. Leave it "" if there is no weakest moment.
+- try_saying: what you could have said at THE WEAKEST MOMENT instead: one natural spoken line, in {language} in English letters. An offer, a promise or a question that you did not say anywhere on the call. No new facts about your life or plans, because the coach cannot know them. Leave it "" if there is no weakest moment.
 - carry: one sentence of facts, in third person, about what the player promised or how they behaved, the way office gossip would report it."""
+
+# The judge reads the coach's note against the call before the player sees it. On 26 December 2026 a player who had answered
+# "hotel ka naam?" with "Taj, 30th December" was told they had ignored the question, and to say "Taj, 30th December".
+COACH_CHECKS = {
+    "untrue": {"type": "noul", "instructions": "Does the CRITICISM say the player did not do, say or answer something which they did do, say or answer somewhere on the call?",
+               "criteria": {"true": "The criticism claims something was ignored, missing or not said, and the player did say it, at that moment or later.", "false": "What the criticism says about the player is true of the call."}},
+    "repeated": {"type": "noul", "instructions": "Does the SUGGESTED LINE only tell the player to say what they had already said on the call?",
+                 "criteria": {"true": "Every fact and offer in the suggested line is already in the player's own words on the call.", "false": "The suggested line has a reason, offer, promise or question that the player never said."}},
+    "made_up": {"type": "noul", "instructions": "Does the SUGGESTED LINE state as already true a fact about the player's life, money, bookings or friends that nobody said on the call?",
+                "criteria": {"true": "It claims something has happened or is the case, such as a discount, a booking, leave taken or a person coming, and the call does not say so.", "false": "It only makes an offer or a promise about what the player will do, asks a question, or uses facts from the call."}},
+}
+COACH_AT = {"untrue": 0.8, "repeated": 0.5, "made_up": 0.15}      # tried on 10 criticisms and 10 lines about a real call: every bad one caught, one good one asked for again
+COACH_AGAIN = {"untrue": "Your criticism was not true: the player did say or answer that on the call. Say only what the answer at THE WEAKEST MOMENT left unsettled.",
+               "repeated": "The player had already said what is in your try_saying. Suggest something they never said.",
+               "made_up": "Your try_saying claimed a fact nobody mentioned. Make it only an offer, a promise or a question.",
+               "voice": "Speak to the player as \"you\" in headline, worked and missed: never \"I\", \"he\", \"she\" or \"the player\" for them."}
 
 DEBRIEF_FIELDS = ("headline", "worked", "missed", "try_saying", "carry")
 DEBRIEF_SCHEMA = {"type": "json_schema", "json_schema": {"name": "coaching_note", "strict": True, "schema": {
@@ -199,6 +217,7 @@ class Game:
         self.turn, self.deal, self.over = 0, None, None
         self.asked = None      # in a number call, the last number the player asked for
         self.mix = None        # how much English the player has been speaking: language.follow
+        self.marks = []        # how each message was scored and what it did, for the coach
         self.flat = 0          # turns in a row that gave the caller no reason to move
         self.pleas, self.owed = 0, False      # complaints that were let through, and whether the last one still needs a solid reason behind it
         self.words, self.first_ask = 0, None      # what the player has said so far, in words, and where they first named a number
@@ -384,6 +403,8 @@ class Game:
                 push = "chat" if push in ("none", "bad") else push
             turn.update(tone=tone, push=push)
             mood = self._mood(tone, push)
+            if new:
+                mood = max(mood, 0) if tone != "rude" else mood      # telling them what it is about never costs patience by itself
             if turn.get("complained") and push == "none":
                 mood = min(mood, PUSHES["none"])      # a sweet voice does not make up for complaining again
             if waiting and self.chats >= context.FREE_TALK:
@@ -425,7 +446,8 @@ class Game:
         if turn["failed"]:
             note.append("They have just given you what you wanted. Close the call." if self.kind == "refuse" else "What they just did ends it for you. React, and end the call.")
         elif turn["agreed"]:
-            note.append("You are convinced. Say a clear yes now, with no new question or condition." if self.kind == "persuade" else
+            note.append("You are both convinced. Each of you says a clear yes now, one line each, with no new question or condition." if s.get("both") else
+                        "You are convinced. Say a clear yes now, with no new question or condition." if self.kind == "persuade" else
                         f"It is a deal at {turn['number']} {unit}. Say yes to {turn['number']}.")
         elif ends:
             note.append("You give up on this one. This is your last line." if self.kind == "refuse" else "You have had enough. This is your last line: end the call" + (", sadly." if s.get("gentle") else "."))
@@ -435,8 +457,8 @@ class Game:
             note.append((f"You move from {self.offer} to {turn['offer']} {unit}. Say {turn['offer']}, in digits." if turn["offer"] != self.offer else f"You stay at {self.offer} {unit}.")
                         + (" What they said was a good point." if push in ("good", "great") else " They gave you no reason to move." if push in ("none", "bad") else ""))
         elif self.kind == "persuade":
-            note.append(f"You are {turn['offer']}% convinced, so it is not a yes yet." + {"good": " What they said reassured you.", "great": " What they said reassured you a lot.", "weak": " What they said helped a little.",
-                        "none": " They gave you no reason.", "bad": " You did not like that at all."}.get(push, ""))
+            note.append(f"You are {turn['offer']}% convinced, so it is not a yes yet." + {"good": " What they said reassured you.", "great": " What they said reassured you a lot.", "weak": " What they said did not settle it: tell them what bothers you about it.",
+                        "none": " They gave you no reason: hold your ground.", "bad": " You did not like that at all."}.get(push, ""))
             nag = next((lock["nag"] for lock in self._closed_locks(turn.get("opened", self.opened)) if lock.get("nag")), None)
             if nag and turn["offer"] >= YES_AT - 20:
                 note.append(nag)
@@ -464,11 +486,11 @@ class Game:
             raise ValueError("The model returned no line")
         return lines
 
-    def _speaking(self):
+    def _speaking(self, both=False):
         """The shape of the character's answer this turn. With two people on the line, the second one speaks up about every other turn."""
         several = len(self.cast)
         most = 1 if several == 1 else 2 if several > 2 or random.Random(f"{self.seed} second {self.turn}").random() < 0.5 else 1
-        return answers("reply", {"lines": {"type": "array", "minItems": 1, "maxItems": most, "items": {
+        return answers("reply", {"lines": {"type": "array", "minItems": 2 if both else 1, "maxItems": 2 if both else most, "items": {
             "type": "object", "additionalProperties": False, "required": ["who", "say"],
             "properties": {"who": {"type": "string", "enum": list(self.tags.values())}, "say": {"type": "string"}}}}})
 
@@ -590,7 +612,7 @@ class Game:
         for job in jobs:
             job.join(2)
         decided = self._decide(score, got.get("told") or {}, heard, got.get("took"))
-        last, now, schema = [("user", "What they just said", heard)], None, self._speaking()
+        last, now, schema = [("user", "What they just said", heard)], None, self._speaking(both=decided["agreed"] and bool(self.s.get("both")))
         last.append(("user", "What the referee decided, this turn only", self._direction(decided, self.turn + 1 >= self._max_turns())))
         if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only
             now = language.bands(self.s["cast"], language.follow(self.mix, heard))
@@ -826,6 +848,7 @@ class Game:
         self.turn += 1
         self.usage.keep(turn, self.turn)
         self.transcript.append(("Player", heard))
+        before = self.meter
         self._remember(said, turn)
         self.meter = clamp(self.meter + turn["mood_change"], 0, 100)
         closed = self.kind == "number" and self._closed(turn, self.offer)
@@ -848,6 +871,7 @@ class Game:
             self.first_ask = self.first_ask or {"turn": self.turn, "words": self.words}
         if turn["offer"] is not None and self.kind != "stall" and not (closed and self._went_back(turn)):      # a number the player has taken stays
             self.offer = clamp(turn["offer"], 0, 100) if self.kind == "persuade" else turn["offer"]
+        self.marks.append((turn.get("push"), bool(turn.get("told")), before, self.meter))
         if self._failed(turn):
             self.over = "failed"
         elif closed:
@@ -965,17 +989,56 @@ class Game:
         """A short coaching note. Returns None if it cannot be written."""
         if self.turn == 0:
             return None
-        transcript = "\n".join(f"{who}: {text}" for who, text in self.transcript)
+        call = [("You" if who == "Player" else who, text) for who, text in self.transcript]
+        transcript = "\n".join(f"{who}: {text}" for who, text in call)
+        best, weakest = self._moments()
+        moments = "\n\n".join(f"{name}\n{self._moment(call, turn) if turn is not None else 'None.'}" for name, turn in (("THE BEST MOMENT", best), ("THE WEAKEST MOMENT", weakest)))
         outcome = f"{'WON' if result['won'] else 'LOST'}. {result.get('verdict', '')}. {result.get('detail', '')}"
         extra = ("This was a practice scam call: the caller was a fraudster. Name the pressure trick used (fear, authority, urgency or secrecy). "
                  "The right moves are to refuse, share no code or number, hang up, and then call the bank's own number or 1930. "
                  "try_saying must be one firm refusal that ends the call.\n\n") if self.kind == "refuse" else ""
         parts = [("system", "Coach's instructions", DEBRIEF.format(you=self.s["you"], goal=self.s["goal"], outcome=outcome, extra=extra,
                                                                    language=LANGUAGES[self.s.get("lang", "hi-IN")][0]) + "\n\n" + gender.COACH[self.player]),
-                 ("user", "The whole call", f"Transcript:\n{transcript}\n\nWrite the coaching note now.")]
-        try:
-            data, _ = self._ask(parts, max_tokens=700, temperature=0.6, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach", options={"timeout_in_seconds": 20, "max_retries": 1})
+                 ("user", "The whole call", f"The whole call:\n{transcript}\n\n{moments}\n\nWrite the coaching note now.")]
+        def write(why=""):
+            data, _ = self._ask([*parts, ("user", "Why it was asked again", why)] if why else parts, max_tokens=700, temperature=0.4, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach", options={"timeout_in_seconds": 20, "max_retries": 1}, why=why)
             note = {k: clean(data.get(k, ""))[:300] for k in DEBRIEF_FIELDS}
+            for k in ("headline", "worked", "missed", "try_saying"):      # it slips into Devanagari
+                note[k] = roman.roman(note[k], self.s.get("lang", "hi-IN"))
+            if not note["missed"] or weakest is None:
+                return {**note, "missed": "", "try_saying": ""}, {}
+            sure = {k: v for k, v in self._noul(COACH_CHECKS, f"The call. The player is You:\n{transcript}\n\nCRITICISM: {note['missed']}\nSUGGESTED LINE: {note['try_saying']}", "Is the coach's note true?").items() if v >= COACH_AT[k]}
+            if re.search(r"\bthe player\b|^(?:I|He|She)\b", f"{note['headline']}\n{note['worked']}\n{note['missed']}", re.I | re.M):
+                sure["voice"] = 1
+            return note, sure
+        try:
+            note, wrong = write()
+            if wrong:
+                note, wrong = write(" ".join(COACH_AGAIN[k] for k in wrong))
+            if "untrue" in wrong:      # no advice is better than advice that is not true
+                note.update(missed="", try_saying="")
+            if "repeated" in wrong or "made_up" in wrong:
+                note["try_saying"] = ""
             return note if len(note["headline"]) > 3 else None
         except Exception:
             return None
+
+    def _moments(self):
+        """The turns that helped the player most and least, by number, from how each was scored. None where there is no such turn.
+        Chosen here, because the coach blamed players for questions they had answered, or that came only afterwards."""
+        order = {"bad": 0, "none": 1, "weak": 2, "plea": 3, "chat": 4, "good": 5, "great": 6}
+        way = -1 if self.kind == "refuse" else 1      # on a scam call the meter is the caller's hold
+        ranked = [(order.get(push, 4), way * (now - meter), turn) for turn, (push, told, meter, now) in enumerate(self.marks) if not (told and push in ("chat", "weak"))]
+        if not ranked:
+            return None, None
+        best, weakest = max(ranked), min(ranked, key=lambda r: (r[0], r[1], -r[2]))
+        helped = best[0] >= 5 or (not self.driven and best[1] > 0)
+        hurt = weakest[0] <= 2 or weakest[1] < 0
+        return best[2] if helped else None, weakest[2] if hurt else None
+
+    def _moment(self, call, turn):
+        """One exchange, for the coach: what the caller had just said, the player's answer, and how it was scored."""
+        at = [i for i, (who, _) in enumerate(call) if who == "You"][turn]
+        start = max((i for i, (who, _) in enumerate(call[:at]) if who == "You"), default=-1) + 1
+        push, _, meter, now = self.marks[turn]
+        return "\n".join(f"{who}: {text}" for who, text in call[start:at + 1]) + f"\n(Scored {push or 'by how it felt'}. {self.s['meter']} went from {meter} to {now}.)"

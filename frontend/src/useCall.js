@@ -4,8 +4,8 @@ import { token } from "./auth.js";
 import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
 
-// Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), thinking, missed (your turn again).
-const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", problem: "", game: null, seconds: 0 };
+// Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), sending (you pressed send), thinking, missed (your turn again).
+const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", problem: "", game: null, seconds: 0, muted: false };
 /** A call that has not begun: who is calling, and the meter and the number it opens with. */
 const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scenario.cast[0].id, game: { meter: scenario.meter_start, offer: scenario.open ?? null } });
 
@@ -54,7 +54,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     stop();
     const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
                 turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
-                kind: scenario.kind, leaving: false, source: null,
+                kind: scenario.kind, leaving: false, source: null, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
                 spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
     const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
@@ -103,7 +103,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       for (const sample of wave) sum += (sample - 128) * (sample - 128);
       const now = Math.min(1, Math.sqrt(sum / wave.length) / 128 * 4.5);
       v += (now - v) * (now > v ? 0.6 : 0.22);
-      l += ((c.speaking ? 0 : c.loud) - l) * 0.35;
+      l += ((c.speaking || c.sent ? 0 : c.loud) - l) * 0.35;
       stage.current?.style.setProperty("--v", v.toFixed(3));
       stage.current?.style.setProperty("--l", l.toFixed(3));
       c.frame = requestAnimationFrame(levels);
@@ -163,7 +163,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         const line = c.pending.shift(), last = c.pending.length === 0;
         c.chain = c.chain.then(() => playLine(line, data)).then(() => {
           if (last && c.live && !c.finished && !c.leaving) {
-            c.speaking = false;
+            c.speaking = c.sent = false;
             c.frameAt = performance.now();
             patch({ phase: "listening", status: "Your turn. Speak." });
             if (socket.readyState === 1) socket.send(c.waited === null ? "played" : "played " + c.waited);
@@ -185,6 +185,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         c.speaking = true; c.pending.push(...m.lines); c.chain = c.chain.then(() => patch({ game: m.game }));
       }
       if (m.t === "heard") { c.said = m.text; patch({ phase: "thinking", heard: m.text, status: "Thinking" }); }
+      if (m.t === "again") c.sent = false;
       if (m.t === "again") patch({ phase: "missed", status: "Missed that. Say it again." });
       if (m.t === "result") {
         c.speaking = true;
@@ -197,7 +198,8 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     socket.onclose = () => c.chain.then(() => drop(why));
     mic.port.onmessage = ({ data }) => {
       c.frameAt = performance.now();
-      if (c.speaking || !c.live || socket.readyState !== 1) return;
+      if (c.speaking || c.sent || !c.live || socket.readyState !== 1) return;
+      if (c.muted) data = new ArrayBuffer(data.byteLength);      // silence, not nothing: what they said before muting still ends as a turn
       socket.send(data);
       let peak = 0;
       for (const sample of new Int16Array(data)) peak = Math.max(peak, Math.abs(sample));
@@ -226,5 +228,23 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     return false;
   }, [stop]);
 
-  return { ...view, stage, start, ready, hangUp };
+  /** Stop or start sending the player's voice. The caller hears silence meanwhile. Lasts until it is pressed again. */
+  const mute = useCallback(() => {
+    const c = call.current;
+    if (!c) return;
+    c.muted = !c.muted;
+    setView(v => ({ ...v, muted: c.muted }));
+  }, []);
+
+  /** "I have finished speaking." The server answers what it has heard so far, without waiting for a silence that a noisy room never gives. */
+  const send = useCallback(() => {
+    const c = call.current;
+    if (!c?.live || c.speaking || c.sent || c.socket?.readyState !== 1) return;
+    c.sent = true;
+    c.spokeAt = performance.now();
+    c.socket.send("send");
+    setView(v => ({ ...v, phase: "sending", status: "Sending" }));
+  }, []);
+
+  return { ...view, stage, start, ready, hangUp, mute, send };
 }

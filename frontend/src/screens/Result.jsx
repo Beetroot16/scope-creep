@@ -84,8 +84,8 @@ export const Note = ({ coach }) => (
     <h2>{coach.headline}</h2>
     <dl>
       <div className="worked"><dt><span><Check size={15} /></span>What worked</dt><dd>{coach.worked}</dd></div>
-      <div className="missed"><dt><span><Cross size={15} /></span>What you missed</dt><dd>{coach.missed}</dd></div>
-      <div className="say"><dt><span><Quote size={15} /></span>Next time, try saying</dt><dd>{coach.try_saying}</dd></div>
+      {coach.missed && <div className="missed"><dt><span><Cross size={15} /></span>What helped least</dt><dd>{coach.missed}</dd></div>}
+      {coach.try_saying && <div className="say"><dt><span><Quote size={15} /></span>You could have said</dt><dd>{coach.try_saying}</dd></div>}
     </dl>
   </>
 );

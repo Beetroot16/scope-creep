@@ -21,6 +21,7 @@ RESUME_FRAMES = 4    # this much new speech in a row cancels a prepared reply
 COMMIT_MS = 850      # treat the turn as finished after this much
 TRAILING_MS = 1500   # or after this much, when they stopped in the middle of a sentence
 TRAILING = set("and but so because or if the a to with that then और लेकिन मगर पर क्योंकि कि अगर या मतलब तो".split())
+SEND = object()      # among the microphone's frames: the player pressed send, so the turn ends here
 RETRY_S = 6          # a failed request is tried again only this long after the first try
 
 
@@ -180,10 +181,12 @@ class Reply:
 
 
 def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s, transcriber, think, say, on_reply, on_error=None):
-    """Run the call. on_reply(pcm, reply, stopped_at) plays it and returns False to hang up."""
+    """Run the call. on_reply(pcm, reply, stopped_at) plays it and returns False to hang up.
+
+    A turn ends after a silence, or when SEND arrives: in a noisy room the silence may never come."""
     before = []
     while True:
-        frames, voiced, quiet, started, resumed, full = [], 0, 0, False, 0, False
+        frames, voiced, quiet, started, resumed, full, sent = [], 0, 0, False, 0, False, False
         pieces, reply, stopped_at = [], None, 0.0
         waiting = fresh = time.monotonic()
         while True:
@@ -203,6 +206,16 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
                 if reply.heard and not reply.error:
                     on_reply(b"".join(frames), reply, stopped_at)
                 return
+            if frame is SEND:
+                sent, stopped_at = True, time.perf_counter()
+                if reply is None and frames:
+                    if not started:            # a word too short to be sure of: they say it was one
+                        transcriber.begin(frames)
+                    get_text, earlier = transcriber.finish(), " ".join(p for p in pieces if p)
+                    reply = Reply(lambda: f"{earlier} {get_text()}".strip(), think, say)
+                if reply:
+                    reply.ready.wait(20)
+                break
             loud = level(frame) > threshold
             if not frames:
                 before = (before + [frame])[-10:]
@@ -252,6 +265,12 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
                     pieces = []
             elif reply.ready.is_set() and quiet * frame_ms >= (TRAILING_MS if trailing(reply.heard) and not full else COMMIT_MS):
                 break
+        if reply is None:                      # they pressed send and nothing had been said
+            on_error and on_error()
+            continue
+        if not reply.ready.is_set():           # pressed send, and no answer in 20 seconds
+            reply.cancel()
+            reply.error = TimeoutError("no reply in time")
         if reply.error:
             print(f"  That turn failed, try again: {str(reply.error)[-200:]}", flush=True)
             mic.drop_backlog()
@@ -259,7 +278,7 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
                 on_error()
             continue
         if not reply.heard:                    # they spoke and no words came back: say so, or they wait for an answer that is not coming
-            if on_error and voiced * frame_ms >= 2 * min_speech_ms:
+            if on_error and (sent or voiced * frame_ms >= 2 * min_speech_ms):
                 on_error()
         elif not on_reply(b"".join(frames), reply, stopped_at):
             return
