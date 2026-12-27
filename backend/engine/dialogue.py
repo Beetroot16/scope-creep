@@ -25,6 +25,7 @@ YES_LINES = {
     "emptyseat": "Yes, sit with us for lunch today. Let's see how it goes.",
     "crush": "Yes, I'd like to get coffee with you this weekend.",
     "anime": "Okay, I'll watch the first episode tonight.",
+    "genshin": "Okay, I'll try it once. Just once.",
     "stranger": "Okay, I'll try it here. You've got two minutes.",
     "smoking": "Yes, you have one more chance. I'll be watching.",
     "exam": "I'll give you a fresh sheet and report only that I found the chit.",
@@ -37,7 +38,7 @@ YES_LINES = {
 UNITS = {
     "days": r"\bdays?\b|दिन", "minutes": r"\bminutes?\b|\bmins?\b|मिनट",
     "rupees": r"\brs\b|\brupees?\b|₹|रुप[यए]", "percent": r"%|\bper\s*cent\b|प्रतिशत",
-    "extra features": r"\bfeatures?\b|फीच[रर्स]", "sessions": r"\bsessions?\b|सेशन",
+    "extra features": r"\bfeatures?\b|फीच[रर्स]",
     "LPA": r"\blpa\b|\blakhs?\b|लाख", "marks": r"\bmarks?\b|मार्क्स|अंक",
     "other": r"\b(?:weeks?|months?|years?|hours?|seconds?|minus)\b|हफ़?्ते|सप्ताह|महीने|घंटे|साल|-\s*\d",
 }

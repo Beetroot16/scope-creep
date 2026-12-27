@@ -20,7 +20,7 @@ export const previews = {
   emptyseat: "Three girls everyone fears. One group call. One empty seat.",
   crush: "Three months of story replies. You finally called. Arya picked up.",
   anime: "Two years of asking. Can you get Kabir to watch one episode?",
-  genshin: "You need a co-op partner. Kabir has just 4 GB free.",
+  genshin: "Just one try. Kabir has only 4 GB free.",
   cafe: "Bandra on Christmas evening. You promised a table for two.",
   stranger: "You built it. She’s never met you. Can you get her to try it?",
   bank: "Your loan is approved at 14%. The bank next door offers less.",

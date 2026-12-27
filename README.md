@@ -46,7 +46,7 @@ Nineteen more calls were added on 25 December 2026 and **have not been played ye
 | Work | Get 4 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
 | Family | Tell Papa you are seeing someone. Get a gaming PC "for studies". Own up to the burnt milk. Come out to Mummy (a sincere practice call: nobody shouts) |
 | Campus | Get your KT paper from 34 to 37 marks, which 3 grace marks turn into a pass. "May I go to toilet." The Empty Seat, in English only: three on one call, win over Reeva without being mean |
-| Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir into Genshin co-op |
+| Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir to try Genshin once |
 | Everyday | A table in Bandra on Christmas evening. A lower loan rate from Mr. Iyer. Get Naina, a stranger in a café, to try the product you built (added 27 December 2026) |
 | Caught | Papa found your cigarettes. The invigilator found your chit. Mummy hears the flight announcement. Noor saw the messages |
 

@@ -560,23 +560,24 @@ Being convinced means he promises to watch the first episode tonight, and means 
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "genshin", "pack": "Friends", "kind": "number", "better": "high",
+        "id": "genshin", "pack": "Friends", "kind": "persuade",
         "title": "Bas Download Kar Le",
         "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels", "gender": "m"}],
-        "brief": "You need a co-op partner in Genshin Impact. Kabir has 4 GB free on his phone and strong opinions about gacha games.",
-        "goal": "Get him to promise at least 2 co-op sessions this week. Every extra one is bonus points.",
-        "you": "Kabir's best friend, trying to get him to download a game and play co-op",
-        "seen": "your best friend, who wants you to download Genshin Impact and play co-op",
-        "unit": "sessions", "open": 0, "target": 2, "stretch": 3, "limit": 5,
-        "meter": "Kabir's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
+        "brief": "You love Genshin Impact and Kabir has never tried it. He has 4 GB free on his phone and strong opinions about gacha games.",
+        "goal": "Get Kabir to promise he will try it, just once.",
+        "yes": "you will try it once, for a short while, and you promise nothing after that", "yes_at": 65,
+        "you": "Kabir's best friend, trying to get him to try a game they love, just once",
+        "seen": "your best friend, who wants you to try Genshin Impact",
+        "meter": "Kabir's patience", "meter_start": 60, "max_turns": 10, "limit_s": 240,
         "openings": [
-            [{"who": "friend", "say": "Genshin? यार, तीस GB का game है। मेरे phone में चार GB बची है। Zero sessions, final answer।"}],
-            [{"who": "friend", "say": "तेरा message देखा। Genshin। नहीं यार। Zero sessions। मेरा phone रो देगा।"}],
+            [{"who": "friend", "say": "Genshin? यार, तीस GB का game है। मेरे phone में चार GB बची है। नहीं हो पाएगा।"}],
+            [{"who": "friend", "say": "तेरा message देखा। Genshin। नहीं यार, मेरा phone रो देगा।"}],
         ],
         "knows": """Kabir is a lazy, loyal, stubborn, funny friend who only plays his cricket game. His phone is nearly full.""",
-        "views": """He is counting how many co-op sessions he will promise this week, starting from zero. His phone has no room for the game, so until they have an answer to the storage, nothing is better than weak.
-"It is so good", "please" and "everyone plays" are weak. Good reasons, each of them once: a real way around the storage (his laptop, what exactly to delete, theirs to play on), help through the slow first hours before co-op opens, a fixed short time on a fixed day, his cricket game in return, food. The best is the storage solved together with a fixed short time.
-Asking for more right after he has agreed cools him. Jokes are free. Contempt or "our friendship is over" costs a lot.""",
+        "views": """He is deciding whether to try the game one single time. His phone has no room for it, so until they have an answer to the storage, nothing is better than weak.
+"It is so good", "please" and "everyone plays" are weak. Good reasons, each of them once: a real way around the storage (his laptop, what exactly to delete, theirs to play on), a fixed short time on a fixed day, playing it together, no more asking if he does not like it, a game of his cricket in return, food. The best is the storage solved together with one short try and a real way out.
+Asking for regular play, or for more right after he has agreed, cools him. The same ask again does nothing, and from the third time it wears him out. Jokes are free. Contempt or "our friendship is over" costs a lot.
+Being convinced means he promises to try it once, and means it. A tired "haan, dekhte hain" is not a promise.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 
