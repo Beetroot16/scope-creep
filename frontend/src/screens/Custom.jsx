@@ -17,9 +17,12 @@ export default function Custom({ onMade, onSignIn }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [ear, setEar] = useState("off");                // off, on (listening), writing (the server is writing it down)
-  const hearing = useRef(null), bars = useRef(null);
+  const hearing = useRef(null), bars = useRef(null), active = useRef(false);
 
-  useEffect(() => () => { hearing.current?.stop(); }, []);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; hearing.current?.stop(); };
+  }, []);
 
   /** Say it instead of typing it: one press starts the microphone, the next one stops it and the words land in the box. */
   async function say() {
@@ -30,6 +33,7 @@ export default function Custom({ onMade, onSignIn }) {
     setEar("on");
     try {
       const heard = hearing.current = await listen(level => bars.current?.style.setProperty("--loud", level.toFixed(2)));
+      if (!active.current) return void heard.stop();
       const words = await heard.words;
       setText(was => ((was.trim() ? was.trim() + " " : "") + words).slice(0, 300));
     } catch (error) {
@@ -47,7 +51,8 @@ export default function Custom({ onMade, onSignIn }) {
     setBusy(true);
     setProblem("");
     try {
-      onMade(await makeCall(text.trim(), food));
+      const scenario = await makeCall(text.trim(), food);
+      if (active.current) onMade(scenario);
     } catch (error) {
       setProblem(error.message);
     } finally {

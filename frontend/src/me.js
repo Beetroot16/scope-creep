@@ -1,6 +1,11 @@
 // How callers should speak to the player, and who the either-or characters are. Hindi needs to know: "kar rahe ho" or
 // "kar rahi ho". The player says so once; it is never guessed from a name or a voice. Kept in this browser.
-const AS = "scopecreep.as", THEM = "scopecreep.them";
+let AS, THEM;
+export function setPreferenceOwner(owner) {
+  AS = "scopecreep.as." + (owner || "signed-out");
+  THEM = "scopecreep.them." + (owner || "signed-out");
+}
+setPreferenceOwner(null);
 
 export const WAYS = [["f", "A woman", "ma'am, kar rahi ho"], ["m", "A man", "sir, kar rahe ho"], ["n", "Keep it neutral", "aap, no sir or ma'am"]];
 export const wayName = as => ({ f: "a woman", m: "a man" })[as];

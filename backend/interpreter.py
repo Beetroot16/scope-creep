@@ -14,6 +14,7 @@ import unicodedata
 import language
 import roman
 import spoken
+from voice import work
 from game import HARM, REWRITER, answers, clean
 
 IN = """You translate what a player said on a practice phone call in India, from {tongue} into plain spoken English. It was written down by speech recognition.
@@ -75,7 +76,7 @@ class Interpreter:
     def _translated(self, text, source, target):
         """By Sarvam's translation API: slower, but it always answers in the language it is asked for."""
         return self.game.client.text.translate(input=text, source_language_code=source, target_language_code=target, model="mayura:v1", mode="modern-colloquial",
-                                               request_options={"timeout_in_seconds": 3, "max_retries": 0}).translated_text
+                                               request_options=work.options({"timeout_in_seconds": 3, "max_retries": 0})).translated_text
 
     # ---- what the caller says ----
 
@@ -121,7 +122,7 @@ class Interpreter:
         """One finished line of the caller's as the player hears it: {who, say, shown}. It never fails: a line in the wrong language is better than silence."""
         text, game = line["say"], self.game
         same = {**line, "shown": text}
-        if text == HARM.get(self.home):      # these words are never written by a model. Without them in the player's language, English is understood by more people
+        if draft.get("ending") == "harm" or text == HARM.get(self.home):      # these words are never written by a model. Without them in the player's language, English is understood by more people
             words = HARM.get(code, HARM["en-IN"])
             return {**line, "say": words, "shown": words}
         if not self._needed(text, code):
@@ -141,7 +142,8 @@ class Interpreter:
                 continue
             new = clean(data.get("say", ""))[:400]
             if self._fits(new, text, code, offer):
-                return {**line, "say": new, "shown": self._letters(data.get(shown), new, tongue)}
+                caption = self._letters(data.get(shown), new, tongue)
+                return {**line, "say": new, "shown": caption if self._same_numbers(caption, text, offer) else new}
         try:
             new = clean(self._translated(text, self.home, code))
             if self._fits(new, text, code, offer):

@@ -29,10 +29,11 @@ ISSUES = {
     "invented": "Character may have made something up about the player",
     "misread": "Character may have misunderstood the player",
 }
-ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
+ENDINGS = {"startup_failed": "Call did not start", "unverified": "Last answer could not be scored",
+           "deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
            "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "walked": "Player said goodbye", "cut": "Caller cut the call", "harm": "Stopped: player spoke of hurting themselves", "error": "Call failed"}
-# A scam call (kind refuse) ends the other way round: the caller giving up or the player hanging up is a win.
-SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up, as they should", "walked": "Player said goodbye, as they should", "left": "Gave nothing, stayed on the line"}
+# These endings describe the last action. The recorded result determines whether a refusal earned a win.
+SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up", "walked": "Player said goodbye", "left": "Gave nothing, stayed on the line"}
 
 
 def tokens(text):
@@ -54,7 +55,9 @@ def estimate_usage(data, scenario):
         else:
             said = t["heard"]
             llm("reply", game.system + "".join(m["content"] for m in game.history) + said, json.dumps(turn, ensure_ascii=False), t["turn"])
-            game.apply(t["heard"], turn, said)
+            # Recount the historical words without applying today's rules to an old recording.
+            game.transcript.append(("Player", t["heard"]))
+            game._remember(said, turn)
             events.append({"service": "stt", "purpose": "live", "seconds": t["reply_at_s"] - t["audio_at_s"], "used": True})
         events.append({"service": "tts", "purpose": "voice", "chars": sum(len(l["say"]) for l in t["lines"]), "turn": t["turn"], "used": True})
     if data["debrief"]:
@@ -174,7 +177,7 @@ def load(id, data, audio=None, has_audio=False, row=None):
             opened = [*opened, *(t.get("told") or {})]
         mine = [e for e in (recorded or {}).get("events", []) if e.get("turn") == t["turn"]]
         turns.append({"turn": t["turn"], "heard": t["heard"], "mood_change": t["mood_change"], "meter": t["meter"], "offer": t["offer"],
-                      "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "stages": t.get("stages_s"),
+                      "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "felt": t.get("felt_delay_s"), "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
                       # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
                       "means": t.get("means"), "corrects": t.get("corrects"), "misread": t.get("misread"), "invented": t.get("invented"), "asked": t.get("player_asked"), "accepts": t.get("player_accepts"), "judge": t.get("judge"), "took": t.get("took"), "moved": t.get("moved"), "reported": t.get("reported"), "push": t.get("push"), "tone": t.get("tone"), "told": t.get("told"), "opened": opened,
@@ -186,15 +189,18 @@ def load(id, data, audio=None, has_audio=False, row=None):
     ending = data.get("ended") or (result["reason"] if result else None)
     seconds = data.get("duration_s") or (result["elapsed"] if result else None)
     delays = [t["delay"] for t in turns if t["delay"]]
+    rated = result and ending not in ("harm", "unverified", "startup_failed")
+    outcome = "unrated" if result and not rated else "practice" if result and result.get("practice") else (
+        "won" if result["won"] else "lost") if result else "unfinished"
     return {
         "id": id, "tester": row["tester_name"] if row else data.get("tester"), "code": code, "logged": row and row["started_at"],
         "key_id": data.get("key_id"), "public": data.get("public_link", False), "words_kept": data.get("words_kept", True),
         "scenario": data["scenario"], "title": scenario.get("title", data["scenario"]),
         "caller": " and ".join(names.values()), "kind": scenario.get("kind"), "unit": scenario.get("unit"),
         "goal": scenario.get("goal"), "meter_name": scenario.get("meter", "Patience"), "started": data["started"],
-        "outcome": ("won" if result["won"] else "lost") if result else "unfinished",
+        "outcome": outcome,
         "ending": (scenario.get("kind") == "refuse" and result and SCAM_ENDINGS.get(ending)) or ENDINGS.get(ending, "No result saved"),
-        "score": result["score"] if result else None,
+        "score": result["score"] if rated else None,
         "verdict": result.get("verdict") if result else None,
         "seconds": seconds if seconds is not None else (audio_length(audio) if audio else 0) or 0, "seconds_estimated": seconds is None,
         "turns": turns, "meter_start": turns[0]["meter"] if turns else None, "meter_end": turns[-1]["meter"] if turns else None,

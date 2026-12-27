@@ -1,10 +1,11 @@
 // Google sign-in. The game server says which Supabase project to use.
-import { AuthClient } from "@supabase/auth-js";
 
 let project = null, client = null;
 
 /** Start using a project. Also finishes a sign-in when Google has just sent the browser back. */
-export function connect(signin) {
+export async function connect(signin) {
+  const { AuthClient } = await import("@supabase/auth-js");
+  if (client && project.url === signin.url) return;
   project = signin;
   client = new AuthClient({ url: signin.url + "/auth/v1", headers: { apikey: signin.key }, storageKey: "scope-creep-signin",
                             flowType: "pkce", detectSessionInUrl: true, persistSession: true, autoRefreshToken: true });
@@ -27,7 +28,7 @@ export async function whoAmI() {
 }
 
 /** The player's own calls, newest first. */
-export const myCalls = () => ask("my_calls");
+export const myCalls = () => ask("my_history");
 
 /** The global leaderboard, best first: [{ place, name, points, won, played, team, me }]. */
 export const leaderboard = () => ask("leaderboard");
@@ -64,3 +65,17 @@ export async function token() {
   if (session && session.expires_at - Date.now() / 1000 < 900) ({ data: { session } } = await client.refreshSession());
   return session?.access_token ?? null;
 }
+
+/** Observe sign-out and account changes in this or another tab. Never await a DB call inside the auth callback. */
+export function watchIdentity(onChange) {
+  let id;
+  const { data: { subscription } } = client.onAuthStateChange((event, session) => {
+    const next = session?.user?.id || null;
+    if (next === id) return;
+    id = next;
+    onChange(next);
+  });
+  return () => subscription.unsubscribe();
+}
+
+export const campaign = () => ask("my_campaign");

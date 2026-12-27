@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openCallSocket } from "./api.js";
+import { Playback } from "./playback.js";
+import { guestId, openCallSocket } from "./api.js";
 import { token } from "./auth.js";
 import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
@@ -12,12 +13,8 @@ const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scen
 /**
  * One voice call with the game server.
  *
- * The server sends a "lines" message, then one audio file per line. We play them in order,
- * tell the server when we are done ("played", and how many ms the player had waited for the reply),
- * and only then send microphone audio again.
- *
- * Phones pause a page's sound for a message or a switched app, and the microphone can stop without a word. Either one
- * used to leave the call hanging, so playing has a time limit and a microphone that goes quiet is opened again.
+ * Once a turn is validated the server sends its lines followed by PCM chunks.
+ * Starting, interrupting and finishing playback have separate acknowledgements.
  *
  * How loud the caller and the player are changes every frame, so it does not go through React:
  * attach `stage` to an element and it gets --v (the caller's voice) and --l (the player's), both 0 to 1.
@@ -37,6 +34,9 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     call.current = null;
     c.live = false;
     clearInterval(c.ticker);
+    clearTimeout(c.coachTimer);
+    clearTimeout(c.leaveTimer);
+    c.playback?.stop();
     cancelAnimationFrame(c.frame);
     clearInterval(c.watch);
     document.removeEventListener("visibilitychange", c.wake);
@@ -50,22 +50,30 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
   /** Show a call that is not being started yet: the screen is ready, and start() waits for the player. */
   const ready = useCallback(scenario => { stop(); setView(quiet(scenario)); }, [stop]);
 
-  const start = useCallback(async (scenario, carry) => {
+  const start = useCallback(async (scenario, options = {}) => {
     stop();
-    const c = { live: true, speaking: true, finished: false, pending: [], chain: Promise.resolve(), began: 0, loud: 0,
-                turns: [], said: null, meter: scenario.meter_start,       // turns: what the player said and what it did to the meter
-                leaving: false, source: null, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
+    const c = { live: true, speaking: true, finished: false, began: 0, loud: 0,
+                turns: [], said: null, game: quiet(scenario).game,       // turns: what the player said and what it did to the meter
+                leaving: false, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
                 spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
     call.current = c;
-    const patch = change => { if (c.live || c.finished) setView(v => ({ ...v, ...change })); };
+    const patch = change => { if (c.live && call.current === c) setView(v => ({ ...v, ...change })); };
     setView({ ...quiet(scenario), phase: "asking", status: "Microphone" });
+
+    const coach = note => {
+      if (!c.live || !c.finished || c.coached) return;
+      c.coached = true;
+      clearTimeout(c.coachTimer);
+      handlers.current.onCoach(note ?? null, c.result);
+    };
 
     const drop = message => {
       if (!c.live) return;
       const finished = c.finished, leaving = c.leaving;
+      if (finished) coach(null);
       stop();
       if (finished) return;
-      if (leaving) handlers.current.onLeft?.();      // they hung up, and there was nothing to score
+      if (leaving && !c.serverError) handlers.current.onLeft?.();      // they hung up, and there was nothing to score
       else handlers.current.onDropped(message);
     };
 
@@ -110,21 +118,6 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     };
     levels();
 
-    const playLine = async (line, bytes) => {
-      if (!c.live || c.leaving) return;
-      patch({ phase: "talking", speaker: line.name, who: line.who || "", caption: line.text, status: "Talking" });
-      try {
-        const source = c.context.createBufferSource();
-        source.buffer = await c.context.decodeAudioData(bytes);
-        source.connect(voice);
-        c.source = source;
-        if (c.context.state !== "running") await Promise.race([c.context.resume(), new Promise(done => setTimeout(done, 1500))]);
-        if (c.spokeAt) { c.waited = Math.round(performance.now() - c.spokeAt); c.spokeAt = 0; }
-        await new Promise(done => { source.onended = done; source.start(); setTimeout(done, source.buffer.duration * 1000 + 1500); });
-        c.source = null;
-      } catch (error) { console.error(error); }
-    };
-
     const mic = new AudioWorkletNode(c.context, "mic");
     c.input = c.context.createMediaStreamSource(c.stream);
     c.input.connect(mic);
@@ -156,46 +149,104 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     let why = "The call dropped. Pick up again.";
     socket.onopen = async () => {
       const proof = await token().catch(() => null);
-      if (socket.readyState === 1) socket.send(JSON.stringify({ scenario: scenario.id, carry, token: proof, page: __CODE__, as: spokenTo() || "n", them: themOf(scenario) || undefined }));
+      if (c.live && socket.readyState === 1) socket.send(JSON.stringify({
+        scenario: scenario.id, token: proof, guest: proof ? undefined : guestId(), page: __CODE__,
+        as: spokenTo() || "n", them: themOf(scenario) || undefined, retry: options.retry, hard: options.hard, again: options.again,
+      }));
     };
+    function exchange(game, lines) {
+      if (c.said !== null) {
+        c.turns.push({ said: c.said, before: c.game.meter, after: game.meter, offerBefore: c.game.offer,
+          offerAfter: game.offer, elapsed: game.elapsed, lines, reply: lines.map(l => l.text).join(" "),
+          from: lines.map(l => l.name).join(" & ") });
+      }
+      c.said = null;
+      c.game = game;
+      patch({ game });
+    }
+
+    function acknowledge(ok) {
+      if (!c.live || c.finished || c.leaving || socket.readyState !== 1) return;
+      c.interruptible = false;
+      c.playback = null;
+      socket.send(ok ? (c.waited === null ? "played" : "played " + c.waited) : "audio_error");
+      c.waited = null;
+      patch({ interruptible: false });
+    }
+
     socket.onmessage = ({ data }) => {
-      if (typeof data !== "string") {             // the audio for the next waiting line
-        const line = c.pending.shift(), last = c.pending.length === 0;
-        c.chain = c.chain.then(() => playLine(line, data)).then(() => {
-          if (last && c.live && !c.finished && !c.leaving) {
-            c.speaking = c.sent = false;
-            c.frameAt = performance.now();
-            patch({ phase: "listening", status: "Your turn. Speak." });
-            if (socket.readyState === 1) socket.send(c.waited === null ? "played" : "played " + c.waited);
-            c.waited = null;
-          }
-        });
+      if (!c.live) return;
+      if (typeof data !== "string") {
+        if (c.leaving || !c.playback) return;
+        try { c.playback.push(data, c.index); }
+        catch { c.playback.stop(); acknowledge(false); }
         return;
       }
       const m = JSON.parse(data);
       if (m.t === "start") {
-        c.began = Date.now();
-        c.ticker = setInterval(() => patch({ seconds: (Date.now() - c.began) / 1000 }), 250);
+        c.game = m.game;
+        c.turns = m.history || [];
+        patch({ game: m.game });
       }
       if (m.t === "lines") {
-        const meter = m.game?.meter;
-        if (c.said !== null && typeof meter === "number") c.turns.push({ said: c.said, before: c.meter, after: meter, reply: m.lines[0]?.text || "", from: m.lines[0]?.name || "" });
-        if (typeof meter === "number") c.meter = meter;
-        c.said = null;
-        c.speaking = true; c.pending.push(...m.lines); c.chain = c.chain.then(() => patch({ game: m.game }));
-      }
-      if (m.t === "heard") { c.said = m.text; patch({ phase: "thinking", heard: m.text, status: "Thinking" }); }
-      if (m.t === "again") c.sent = false;
-      if (m.t === "again") patch({ phase: "missed", status: "Missed that. Say it again." });
-      if (m.t === "result") {
+        if (c.said === null && !c.turns.length) c.opening = m.lines;
+        exchange(m.game, m.lines);
+        if (c.leaving) return;
         c.speaking = true;
-        clearInterval(c.ticker);
-        c.chain = c.chain.then(() => { c.finished = true; handlers.current.onResult(m.result, c.turns); });
+        c.interruptible = m.interruptible;
+        c.index = 0;
+        c.playback = new Playback(c.context, voice, m.rate, index => {
+          const line = m.lines[index];
+          if (c.spokeAt) { c.waited = Math.round(performance.now() - c.spokeAt); c.spokeAt = 0; }
+          patch({ phase: "talking", speaker: line.name, who: line.who, caption: line.text,
+            interruptible: c.interruptible, status: "Talking" });
+        });
+        if (c.context.state !== "running") c.context.resume().catch(() => {});
       }
-      if (m.t === "debrief") c.chain = c.chain.then(() => handlers.current.onCoach(m.debrief));
-      if (m.t === "end" && m.why) why = m.why;
+      if (m.t === "captions" && !c.leaving) patch({ caption: m.text, speaker: "Audio interrupted" });
+      if (m.t === "next_line") c.index = m.index;
+      if (m.t === "audio_end") c.playback?.finish(acknowledge);
+      if (m.t === "listening" && !c.leaving) {
+        if (!c.began) {
+          c.began = performance.now();
+          if (scenario.kind !== "stall") c.ticker = setInterval(() => patch({ seconds: (performance.now() - c.began) / 1000 }), 250);
+        }
+        c.game = m.game || c.game;
+        if (c.game.elapsed != null && c.turns.length) c.turns.at(-1).elapsed = c.game.elapsed;
+        c.frameAt = performance.now();
+        c.speaking = c.sent = false;
+        patch({ game: c.game, phase: "listening", status: "Your turn. Speak.", interruptible: false });
+      }
+      if (m.t === "heard") {
+        c.said = m.text;
+        c.sent = true;
+        if (m.game) exchange(m.game, []);
+        if (!c.leaving) patch({ phase: "thinking", heard: m.text, status: "Thinking" });
+      }
+      if (m.t === "again" && !c.leaving) {
+        c.sent = false;
+        patch({ phase: "missed", status: "Missed that. Say it again." });
+      }
+      if (m.t === "retry" && !c.leaving) {
+        c.sent = true;
+        patch({ phase: "retry", status: "Answer saved. Retry?" });
+      }
+      if (m.t === "result" && !c.finished) {
+        c.finished = c.speaking = true;
+        clearInterval(c.ticker);
+        clearInterval(c.watch);
+        clearTimeout(c.leaveTimer);
+        cancelAnimationFrame(c.frame);
+        c.playback?.stop();
+        c.stream.getTracks().forEach(track => track.stop());
+        c.result = { ...m.result, opening: c.opening, id: m.call_id, started_at: m.started_at };
+        handlers.current.onResult(c.result, c.turns);
+        c.coachTimer = setTimeout(() => { coach(null); socket.close(); }, 25000);
+      }
+      if (m.t === "debrief") coach(m.debrief);
+      if (m.t === "end" && m.why) { c.serverError = true; why = m.why; }
     };
-    socket.onclose = () => c.chain.then(() => drop(why));
+    socket.onclose = () => drop(why);
     mic.port.onmessage = ({ data }) => {
       c.frameAt = performance.now();
       if (c.speaking || c.sent || !c.live || socket.readyState !== 1) return;
@@ -214,14 +265,17 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
    */
   const hangUp = useCallback(() => {
     const c = call.current;
-    if (c?.turns.length && !c.finished && c.socket?.readyState === 1) {
+    if (c?.began && !c.finished && c.socket?.readyState === 1) {
       if (c.leaving) return true;
       c.leaving = c.speaking = true;
-      c.pending.length = 0;
-      try { c.source?.stop(); } catch { /* it had already ended */ }
+      c.playback?.stop();
+      c.playback = null;
+      c.stream.getTracks().forEach(track => track.stop());
       c.socket.send("hangup");
       setView(v => ({ ...v, phase: "leaving", status: "Hanging up", heard: "" }));
-      setTimeout(() => { if (call.current === c && !c.finished) { stop(); handlers.current.onLeft?.(); } }, 9000);     // no result came
+      c.leaveTimer = setTimeout(() => {
+        if (call.current === c && !c.finished) { stop(); handlers.current.onDropped("Could not confirm the last answer. Check My profile for the result."); }
+      }, 23000);
       return true;
     }
     stop();
@@ -246,5 +300,23 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     setView(v => ({ ...v, phase: "sending", status: "Sending" }));
   }, []);
 
-  return { ...view, stage, start, ready, hangUp, mute, send };
+  const interrupt = useCallback(() => {
+    const c = call.current;
+    if (!c?.live || !c.interruptible || c.leaving || c.socket?.readyState !== 1) return;
+    c.playback?.stop();
+    c.playback = null;
+    c.socket.send("interrupt");
+    c.speaking = c.sent = c.interruptible = false;
+    c.frameAt = performance.now();
+    setView(v => ({ ...v, phase: "listening", interruptible: false }));
+  }, []);
+
+  const retry = useCallback(() => {
+    const c = call.current;
+    if (!c?.live || c.leaving || c.socket?.readyState !== 1) return;
+    c.socket.send("retry");
+    setView(v => ({ ...v, phase: "sending" }));
+  }, []);
+
+  return { ...view, stage, start, ready, stop, hangUp, mute, send, interrupt, retry };
 }

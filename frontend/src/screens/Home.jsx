@@ -22,6 +22,7 @@ const NOTES = {
   Scams: "Fake police, fake bank. Give nothing, say no, hang up.",
   Caught: "You did it. Now talk. Honesty scores, excuses do not.",
   Marathi: "One call in Marathi.",
+  Yours: "Calls you made. Only you can open them.",
 };
 const rank = pack => (ORDER.indexOf(pack) + 1) || ORDER.length + 1;
 
@@ -140,7 +141,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
   const fresh = !Object.keys(progress).length;
   const next = (fresh && scenarios.find(s => s.id === "pm")) || nextUp(scenarios, progress);
   const today = Object.values(progress).some(p => p.won) ? callOfTheDay(scenarios, progress) : null;
-  const skill = skills();
+  const skill = skills(account.owner);
   const found = findCalls(scenarios,query);
   const quick = ["chai","goa","guitar","salary","arrest","kt","crush","cafe","smoking"].map(id => scenarios.find(s => s.id === id)).filter(Boolean);
   const picks = [...new Set([today,...quick])].filter(s => s && (s !== next || s.pack === "Warm-up"));

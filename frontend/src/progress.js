@@ -1,44 +1,53 @@
-// Best scores and what happened on earlier calls, kept in this browser.
-const KEY = "scopecreep";
+// A pre-account, browser-wide entry has no provable owner. Never import it.
+const key = owner => "scopecreep.v2." + owner;
 
-export function readProgress() {
-  try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; }
+export function readProgress(owner) {
+  if (!owner) return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key(owner)) || "{}");
+    return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+  } catch { return {}; }
 }
 
-export function writeProgress(progress) {
-  localStorage.setItem(KEY, JSON.stringify(progress));
+export function writeProgress(progress, owner) {
+  if (!owner) return;
+  try { localStorage.setItem(key(owner), JSON.stringify(progress)); } catch { /* Keep the in-memory result. */ }
 }
 
-/** Add what the account remembers to what this browser does, so levels won on another device are open here too. */
+export function countsForProgress(c) {
+  return c.saved && c.score != null && !c.practice && c.verified !== false &&
+    !["harm", "unverified", "startup_failed"].includes(c.reason);
+}
+
+/** Wins and high scores accumulate. Promises always come from a single, newest call. */
 export function mergeCalls(progress, calls) {
   const merged = { ...progress };
-  for (const c of calls) {                         // newest first, so the latest call is the one the next level hears about
-    if (!c.saved || c.score == null) continue;
+  for (const c of calls) {
+    if (!countsForProgress(c)) continue;
     const old = merged[c.scenario] || { best: 0, won: false, carry: "" };
-    merged[c.scenario] = { best: Math.max(old.best, c.score), won: old.won || Boolean(c.won), carry: old.carry || c.carry };
+    const at = Date.parse(c.started_at) || 0;
+    const latest = at > (old.at || 0) || (at === (old.at || 0) && (c.id || "") >= (old.id || ""));
+    merged[c.scenario] = {
+      ...old, best: Math.max(old.best, c.score), won: old.won || Boolean(c.won),
+      ...(latest ? { id: c.id, at, carry: c.carry || "" } : {}),
+    };
   }
   return merged;
 }
 
-/** A level opens once the level before it in the same pack is won. */
-export function unlocked(scenario, scenarios, progress) {
-  if (!scenario.level || scenario.level === 1) return true;
-  const before = scenarios.find(s => s.pack === scenario.pack && s.level === scenario.level - 1);
-  return !before || Boolean(progress[before.id]?.won);
+export function prerequisite(scenario, scenarios, progress) {
+  if (!scenario.level) return null;
+  return scenarios.find(s => s.pack === scenario.pack && s.level < scenario.level && !progress[s.id]?.won) || null;
 }
 
-/** What the earlier levels of this pack know about the player. */
-export function carryFor(scenario, scenarios, progress) {
-  if (!scenario.level) return [];
-  return scenarios.filter(s => s.pack === scenario.pack && s.level < scenario.level)
-    .map(s => progress[s.id]?.carry).filter(Boolean);
-}
+export const unlocked = (scenario, scenarios, progress) => !prerequisite(scenario, scenarios, progress);
 
 /* How the last calls went, for the skill card on the home screen. */
-const SKILLS = "scopecreep.skills", REMEMBER = 30;
+const REMEMBER = 30;
 
-function readCalls() {
-  try { const calls = JSON.parse(localStorage.getItem(SKILLS) || "[]"); return Array.isArray(calls) ? calls : []; } catch { return []; }
+function readCalls(owner) {
+  if (!owner) return [];
+  try { const calls = JSON.parse(localStorage.getItem(key(owner) + ".skills") || "[]"); return Array.isArray(calls) ? calls : []; } catch { return []; }
 }
 
 /**
@@ -54,15 +63,16 @@ export function directness(result) {
 }
 
 /** Remember how one call ended. */
-export function noteCall(scenario, result) {
-  const calls = [...readCalls(), { id: scenario.id, kind: scenario.kind, won: Boolean(result.won), meter: result.meter || 0, turns: result.turns || 0, score: result.score || 0,
+export function noteCall(scenario, result, owner) {
+  if (!owner || result.practice || ["harm", "unverified"].includes(result.reason)) return;
+  const calls = [...readCalls(owner), { id: scenario.id, kind: scenario.kind, won: Boolean(result.won), meter: result.meter || 0, turns: result.turns || 0, score: result.score || 0,
                                    direct: directness(result) }];
-  try { localStorage.setItem(SKILLS, JSON.stringify(calls.slice(-REMEMBER))); } catch { /* a full or blocked store: the card just stays as it was */ }
+  try { localStorage.setItem(key(owner) + ".skills", JSON.stringify(calls.slice(-REMEMBER))); } catch { /* a full or blocked store: the card just stays as it was */ }
 }
 
 /** How many calls are remembered, and five skills from 0 to 100. A skill is null until a call has tested it. */
-export function skills() {
-  const calls = readCalls();
+export function skills(owner) {
+  const calls = readCalls(owner);
   const share = list => (list.length ? Math.round(100 * list.filter(c => c.won).length / list.length) : null);
   const mean = list => (list.length ? Math.round(list.reduce((sum, n) => sum + n, 0) / list.length) : null);
   const wins = calls.filter(c => c.won);

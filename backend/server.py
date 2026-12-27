@@ -42,13 +42,12 @@ import sys
 import threading
 import time
 import wave
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
 from http import HTTPStatus
 from pathlib import Path
 
 import numpy as np
 import sherpa_onnx
-import soundfile
 from dotenv import load_dotenv
 from sarvamai import SarvamAI
 from websockets.datastructures import Headers
@@ -63,10 +62,14 @@ import nearby
 import scenarios
 from roman import roman_all
 import turns
+from voice import work
+from voice.playback import Speech, StreamError
 import version
+from engine.state import Replays
 from game import Game
 from interpreter import Interpreter
 from team import Team, TeamError
+from storage import Daily, Store
 from usage import cost, key_id
 
 ROOT = Path(__file__).resolve().parent
@@ -83,7 +86,6 @@ MAX_LIVE = int(os.environ.get("MAX_LIVE_CALLS", 3))      # calls at the same tim
 MAX_CALLS = int(os.environ.get("MAX_CALLS", 150))        # a day, so a shared link cannot use up the credits
 MAX_MADE = int(os.environ.get("MAX_MADE_CALLS", 30))     # calls players may make up, a day
 LAST_CALLS_S = 480                                        # on SIGTERM, how long calls in progress may take to finish
-KEEP_MADE = 200                                           # made-up calls remembered at once
 MAX_SAID = int(os.environ.get("MAX_SAID", 90))           # situations players may say out loud, a day
 EACH_MADE = int(os.environ.get("EACH_MADE_CALLS", 5))      # of those, for one player
 EACH_SAID = int(os.environ.get("EACH_SAID", 25))
@@ -98,7 +100,6 @@ FRAME_BYTES = MIC_RATE * FRAME_MS // 1000 * 2
 MIN_SPEECH_MS = 250       # ignore clicks and coughs
 MAX_TURN_S = 28           # the speech API accepts at most 30 seconds
 IDLE_LIMIT_S = 45         # end the call if nobody speaks
-VOICES = ThreadPoolExecutor(8)
 PUBLIC = "--public" in sys.argv
 SAVE = not PUBLIC or "--save" in sys.argv      # keep what was said, not only numbers
 
@@ -109,13 +110,6 @@ def wav_bytes(pcm, rate):
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(pcm)
-    return buffer.getvalue()
-
-
-def for_page(pcm):
-    """A line for the browser, as MP3: about a tenth of the size, so it does not wait on a slow connection."""
-    buffer = io.BytesIO()
-    soundfile.write(buffer, np.frombuffer(pcm, np.int16), VOICE_RATE, format="MP3")
     return buffer.getvalue()
 
 
@@ -146,14 +140,21 @@ class Recording:
         folder.mkdir(parents=True, exist_ok=True)
         self.scenario = scenario
         self.path = folder / f"{time.strftime('%Y-%m-%d_%H-%M-%S')}_{scenario['id']}_{secrets.token_hex(4)}.json"
-        self.audio = bytearray()
+        self.audio, self.samples = None, 0
         self.data = {"scenario": scenario["id"], "started": time.strftime("%Y-%m-%d %H:%M:%S"), "tester": tester, "tester_id": tester_id, "code": code,
                      "key_id": key_id(), "public_link": PUBLIC, "words_kept": SAVE, "carry": list(carry) if SAVE else [],
                      "turns": [], "ended": None, "duration_s": None, "result": None, "debrief": None, "usage": None, "context": None,
                      "complete": False}
 
     def _at(self):
-        return round(len(self.audio) / 2 / VOICE_RATE, 2)
+        return round(self.samples / VOICE_RATE, 2)
+
+    def _append(self, data):
+        if self.audio is None:
+            self.audio = wave.open(str(self.path.with_suffix(".wav")), "wb")
+            self.audio.setparams((1, 2, VOICE_RATE, 0, "NONE", "not compressed"))
+        self.audio.writeframesraw(data)
+        self.samples += len(data) // 2
 
     def add(self, game, turn, audio, heard=None, pcm=None, delay=None, stages=None):
         if not SAVE:
@@ -161,14 +162,16 @@ class Recording:
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
                  "lines": turn["lines"], **{k: turn[k] for k in ("language", "said", "spoken") if k in turn}, "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
-                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told", "means", "corrects", "misread", "unfair", "invented", "said_yes", "would_help", "ending", "reason", "gives", "shock") if k in turn}}
+                 **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told", "means", "corrects", "misread", "unfair", "invented", "said_yes", "would_help", "ending", "reason", "gives", "shock", "fallback", "fresh", "conflict", "skills", "engaged") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
             mic = np.frombuffer(pcm, np.int16).astype(np.float32)
             points = np.arange(len(mic) * VOICE_RATE // MIC_RATE) * (MIC_RATE / VOICE_RATE)
-            self.audio += np.interp(points, np.arange(len(mic)), mic).astype(np.int16).tobytes()
+            self._append(np.interp(points, np.arange(len(mic)), mic).astype(np.int16).tobytes())
             entry["reply_at_s"] = self._at()
         for part in audio:
-            self.audio += part + bytes(int(0.3 * VOICE_RATE) * 2)
+            if part:
+                self._append(part)
+                self._append(bytes(int(0.3 * VOICE_RATE) * 2))
         self.data["turns"].append(entry)
         self.data["usage"] = game.usage.saved()
         self.sent(game)
@@ -177,7 +180,7 @@ class Recording:
     def sent(self, game):
         """Every request made to a model so far, for the developer dashboard. The player never gets it."""
         if SAVE:
-            self.data["context"] = {"seed": game.seed, "spoken_to_as": game.player, **game.trace.saved()}
+            self.data["context"] = {"seed": game.seed, "variation": game.variation, "hard": game.hard, "spoken_to_as": game.player, **game.trace.saved()}
 
     def felt(self, seconds):
         """How long the player waited, by their own clock: from their last word to the first sound of the reply."""
@@ -194,7 +197,7 @@ class Recording:
         """What the page showed the player, in English letters: all they can open again under My profile."""
         s, names = self.scenario, {c["id"]: c["name"] for c in self.scenario["cast"]}
         said = [{"heard": t.get("said", t["heard"]), "meter": t["meter"], "offer": t["offer"],
-                 "lines": [] if t["reply_delay_s"] == 0 else [{"name": names[l["who"]], "text": l.get("shown", l["say"])} for l in t.get("spoken", t["lines"])]}      # 0: they cut the call before the reply
+                 "lines": [{"name": names[l["who"]], "text": l.get("shown", l["say"])} for l in t.get("spoken", t["lines"])]}
                 for t in self.data["turns"]]
         return roman_all({"title": s["title"], "caller": " & ".join(names.values()), "cast": list(names), "goal": s["goal"], "kind": s["kind"],
                           "unit": s.get("unit"), "meter": s["meter"], "turns": said, "result": self.data["result"], "debrief": self.data["debrief"]},
@@ -202,6 +205,9 @@ class Recording:
 
     def close(self):
         """Nothing more will change, so it may be uploaded."""
+        if self.audio is not None:
+            self.audio.close()
+            self.audio = None
         if SAVE:
             self.data["shown"] = self.shown()
         events = (self.data["usage"] or {"events": []})["events"]
@@ -210,58 +216,91 @@ class Recording:
         self.write()
 
     def write(self):
-        self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1))
-        if self.audio:
-            self.path.with_suffix(".wav").write_bytes(wav_bytes(bytes(self.audio), VOICE_RATE))
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.data, ensure_ascii=False, indent=1))
+        temp.replace(self.path)
 
 
 class WebMic:
-    """Audio frames arriving from the browser. The text `hangup` means the player cut the call and waits for the
-    result, `send` that they have finished speaking; any other text means "I finished playing", and may say how many milliseconds the player had waited for it."""
+    """Receive microphone frames and explicit playback acknowledgements in wire order."""
 
     def __init__(self, ws):
-        self.ws, self.frames, self.played = ws, queue.Queue(), threading.Event()
-        self.closed = self.left = False
+        self.ws, self.frames = ws, queue.Queue()
+        self.played, self.departure = threading.Event(), threading.Event()
+        self.closed = self.left = self.speaking = self.interruptible = False
+        self.acknowledged = self.interrupted = self.audio_error = False
         self.waited = None
         threading.Thread(target=self._read, daemon=True).start()
+
+    def begin_playback(self, interruptible):
+        self.played.clear()
+        self.waited = None
+        self.acknowledged = self.interrupted = self.audio_error = False
+        self.interruptible, self.speaking = interruptible, True
+        if self.departure.is_set():
+            self.played.set()
 
     def _read(self):
         try:
             for message in self.ws:
+                if self.left:
+                    continue
                 if message == "hangup":
                     self.left = True
+                    self.departure.set()
                     self.frames.put(None)
                     self.played.set()
-                elif message == "send":
+                elif message == "send" and not self.speaking:
                     self.frames.put(turns.SEND)
-                elif isinstance(message, str):
-                    ms = message.removeprefix("played ")
-                    self.waited = round(int(ms) / 1000, 2) if ms.isdecimal() and len(ms) < 7 else None
+                elif message == "retry" and not self.speaking:
+                    self.frames.put(turns.RETRY)
+                elif isinstance(message, str) and self.speaking:
+                    if message == "interrupt" and self.interruptible:
+                        self.interrupted = True
+                    elif message == "audio_error":
+                        self.audio_error = True
+                    elif re.fullmatch(r"played(?: [0-9]{1,6})?", message):
+                        self.acknowledged = True
+                        self.waited = round(int(message[7:]) / 1000, 2) if " " in message else None
+                    else:
+                        continue
+                    self.speaking = False
                     self.played.set()
-                elif len(message) == FRAME_BYTES and self.frames.qsize() < 2000:
+                elif not self.speaking and isinstance(message, bytes) and len(message) == FRAME_BYTES and self.frames.qsize() < 2000:
                     self.frames.put(message)
         except ConnectionClosed:
             pass
-        self.closed = True
-        self.frames.put(None)
-        self.played.set()
+        finally:
+            self.closed = True
+            self.departure.set()
+            self.frames.put(None)
+            self.played.set()
 
     def drop_backlog(self):
-        while not self.frames.empty():
-            if self.frames.get() is None:
+        # Only before a reply, never after an interruption, which may already have new speech queued.
+        while True:
+            try:
+                frame = self.frames.get_nowait()
+            except queue.Empty:
+                return
+            if frame is None:
                 self.frames.put(None)
                 return
 
 
 class Call:
     """One player on one call."""
+    TRANSLATIONS = ThreadPoolExecutor(8, thread_name_prefix="interpret")
 
-    def __init__(self, client, ws, scenario, carry, recording, player="n", them=None):
+    def __init__(self, client, ws, scenario, carry, recording, player="n", them=None, campaign=None, hard=False, replay=None):
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
-        self.game = Game(client, scenario, carry, player, them)
+        if replay and not hard:
+            self.game = replay.checkpoint.resume(client)
+        else:
+            self.game = Game(client, scenario, carry, player, them, seed=replay.seed if replay else None,
+                             campaign=campaign, hard=hard)
         self.recording = recording
         self.language = scenario.get("lang", "hi-IN")      # the game's own, for the whole call
-        self.speaking = language.Speaking(self.language)      # the player's: the caller answers in it
         self.interpreter = Interpreter(self.game, self.language)
         self.sighed = -9      # the turn of the caller's last sigh
 
@@ -272,14 +311,14 @@ class Call:
     def transcribe(self, pcm):
         code = {} if self.language != "mr-IN" else {"language_code": self.language}      # Hinglish is heard as before
         return self.client.speech_to_text.transcribe(
-            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", request_options={"timeout_in_seconds": 8, "max_retries": 0}, **code
+            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", request_options=work.options({"timeout_in_seconds": 8, "max_retries": 0}), **code
         ).transcript.strip()
 
     def words(self, first, second):
         """What was heard, from the ear that expects Hindi and English and the one that listens for any language. The second
         counts only for a third language, and only for more than a word or two, unless they are speaking that language already."""
         code, shown = language.of(second)
-        if code in (None, "hi-IN", "en-IN") or (code != self.speaking.now and shown < language.ENOUGH):
+        if code in (None, "hi-IN", "en-IN") or (code != self.game.speaking.now and shown < language.ENOUGH):
             return first
         return second
 
@@ -287,17 +326,26 @@ class Call:
         """The game's reply, and the same reply in the player's language. Changes nothing: the reply may be dropped."""
         plain, shown, used = self.interpreter.hear(heard)
         turn, said = self.game.think(plain)
-        speaking = self.speaking.after(heard, plain)
+        speaking = self.game.speaking.after(heard, plain)
         if used:
             used["draft"] = turn
-        lines = list(VOICES.map(lambda line: self.interpreter.line(line, speaking.now, turn), turn["lines"]))
+        work.check()
+        lines = []
+        if not work.leaving() and turn["lines"]:
+            if len(turn["lines"]) == 1:
+                lines.append(self.interpreter.line(turn["lines"][0], speaking.now, turn))
+            else:
+                jobs = [self.TRANSLATIONS.submit(work.bound(self.interpreter.line, line, speaking.now, turn))
+                        for line in turn["lines"]]
+                lines = [job.result(timeout=work.remaining(work.TURN_SECONDS)) for job in jobs]
+        work.check()
         turn.update(speaking=speaking, language=speaking.now, said=shown, spoken=lines)
         return turn, said
 
     def feeling(self, turn):
         """The tag that makes the voice match the meter, or nothing. Only the tags the model acts out reliably."""
         game = self.game
-        if game.s.get("gentle") or turn["agreed"] or turn["failed"]:
+        if turn.get("ending") == "harm" or game.s.get("gentle") or turn["agreed"] or turn["failed"]:
             return ""
         meter = game.meter + turn["mood_change"]      # voiced before the turn counts, so the meter has not moved yet
         if meter < 18:                                # the same levels at which the face turns furious, then angry
@@ -310,35 +358,54 @@ class Call:
         return ""
 
     def _speak(self, text, speaker, model, code):
-        audio = b"".join(self.client.text_to_speech.convert_stream(
-            text=text, speaker=speaker, model=model, request_options={"timeout_in_seconds": 8, "max_retries": 0},
-            language_code=code if re.search(r"[^\x00-\x7f]", text) else "en-IN",      # a line all in English letters is English
-            output_audio_codec="linear16", speech_sample_rate=VOICE_RATE,
-        ))
-        return audio[:len(audio) // 2 * 2]
+        carry = b""
+        stream = self.client.text_to_speech.convert_stream(
+            text=text, speaker=speaker, model=model, request_options=work.options({"timeout_in_seconds": 8, "max_retries": 0}),
+            language_code=code if re.search(r"[^\x00-\x7f]", text) else "en-IN",
+            output_audio_codec="linear16", speech_sample_rate=VOICE_RATE)
+        try:
+            for chunk in stream:
+                work.check()
+                if self.mic.departure.is_set():
+                    return
+                block = carry + chunk
+                size = len(block) // 2 * 2
+                if size:
+                    yield block[:size]
+                carry = block[size:]
+        finally:
+            if hasattr(stream, "close"):
+                stream.close()
 
     def voice(self, line, draft):
-        """One line as speech, with the caller's feeling in it when the voice model can act it."""
         speaker, text = self.game.cast[line["who"]]["voice"], line["say"]
-        audio, code = None, language.of(text)[0]      # a line that could not be translated is still read as what it is
-        code = draft.get("language", self.language) if code in (None, "en-IN") else code
-        if speaker not in PLAIN_ONLY:
+        code = language.of(text)[0]
+        if code in (None, "en-IN"):
+            code = draft.get("language", self.language)
+        feeling = self.feeling(draft)
+        if feeling == "[SIGH] " and line is not self._aloud(draft)[0]:
+            feeling = ""
+        models = [PLAIN_VOICE_MODEL] if speaker in PLAIN_ONLY or VOICE_MODEL == PLAIN_VOICE_MODEL else [VOICE_MODEL, PLAIN_VOICE_MODEL]
+        for model in models:
+            work.check()
+            started = False
             try:
-                feeling = self.feeling(draft)
-                if feeling == "[SIGH] ":
-                    if line is not self._aloud(draft)[0]:      # only the one who names the number sighs, and not at every step
-                        feeling = ""
-                    else:
-                        self.sighed = self.game.turn
-                audio = self._speak(feeling + text, speaker, VOICE_MODEL, code)
+                tag = "" if model == PLAIN_VOICE_MODEL else feeling
+                for part in self._speak(tag + text, speaker, model, code):
+                    if not started:
+                        self.game.usage.tts(len(text), draft)
+                        started = True
+                    yield part
+                if started or self.mic.departure.is_set():
+                    return
+                raise ValueError("The voice returned no sound.")
+            except CancelledError:
+                raise
             except Exception as error:
-                if "not recognized" in str(error):      # this voice exists only on the older model
+                if started or model == PLAIN_VOICE_MODEL:
+                    raise  # never replay the beginning of a partially heard sentence
+                if "not recognized" in str(error):
                     PLAIN_ONLY.add(speaker)
-                print(f"    {VOICE_MODEL} could not say a line as {speaker}, using {PLAIN_VOICE_MODEL}: {str(error)[-120:]}", flush=True)
-        if not audio:
-            audio = self._speak(text, speaker, PLAIN_VOICE_MODEL, code)
-        self.game.usage.tts(len(text), draft)
-        return audio
 
     @staticmethod
     def _aloud(turn):
@@ -346,128 +413,162 @@ class Call:
         return turn.get("spoken", turn["lines"])
 
     def say(self, turn, _said=None):
-        """Voice every line of a turn at the same time."""
-        return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line, turn)), self._aloud(turn)))
+        return Speech(self._aloud(turn), lambda line: self.voice(line, turn))
 
     def play(self, turn, audio, save):
-        """Send lines to the browser, save the turn, and wait until the page has played them. Saving comes after sending:
-        it writes the whole recording again, which takes longer the longer the call has been."""
+        """Forward validated PCM as it arrives. Playback, interruption and failure are distinct."""
+        mic, game = self.mic, self.game
+        can_interrupt = bool("decision" in turn and not game.over)
+        mic.begin_playback(can_interrupt)
+        mic.drop_backlog()
+        last = 0
         try:
-            self._send_lines(turn, audio)
+            if mic.departure.is_set():
+                return False
+            self.send(t="lines", game=game.state(), format="pcm16", rate=VOICE_RATE, interruptible=can_interrupt,
+                      lines=[{"who": l["who"], "name": game.cast[l["who"]]["name"], "text": l.get("shown", l["say"])} for l in self._aloud(turn)])
+            began = time.monotonic()
+            partial = False
+            try:
+                for index, block in audio.chunks(mic.played):
+                    if mic.played.is_set():
+                        break
+                    if index != last:
+                        self.send(t="next_line", index=index)
+                        last = index
+                    self.ws.send(block)
+            except StreamError:
+                # The player has already heard part of the reply. Never repeat it, or discard
+                # their turn. The browser has the full validated words for every speaker.
+                partial = True
+                if "decision" not in turn:
+                    return False
+            if not mic.played.is_set():
+                self.send(t="audio_end")
+            seconds = sum(map(len, audio.parts)) / 2 / VOICE_RATE
+            mic.played.wait(seconds + 6)
+            if mic.acknowledged and not partial:
+                game.credit_playback(min(seconds, time.monotonic() - began))
+            if (partial or mic.audio_error) and not mic.departure.is_set() and "decision" in turn:
+                self.send(t="captions", text=" ".join(line.get("shown", line["say"]) for line in self._aloud(turn)))
+                return True
+            return mic.acknowledged or mic.interrupted
+        except CancelledError:
+            if not mic.departure.is_set():
+                raise
+            return False
         finally:
+            audio.cancel()
             save()
-        self.mic.played.wait(sum(len(part) for part in audio) / 2 / VOICE_RATE + 6)
-        self.recording.felt(self.mic.waited)
-        self.mic.drop_backlog()
-
-    def _send_lines(self, turn, audio):
-        cast = self.game.cast
-        self.mic.played.clear()
-        self.mic.waited = None
-        self.send(t="lines", game=self.game.state(),
-                  lines=[{"who": l["who"], "name": cast[l["who"]]["name"], "text": l.get("shown", l["say"])} for l in self._aloud(turn)])
-        for part in audio:
-            self.ws.send(for_page(part))
+            self.recording.felt(mic.waited)
 
     def on_reply(self, pcm, reply, stopped_at):
-        if self.mic.left:      # they cut the call while this was being prepared: it was never heard, so it does not count
-            if self.game.kind == "refuse" and self.game._failed(reply.text):      # unless the last thing they said gave the scammer what he wanted
-                self.game.apply(reply.mood, reply.text, reply.mood)
-                self.recording.add(self.game, reply.text, [], reply.mood, pcm, 0, {})
+        turn, said = reply.text, reply.mood
+        if self.mic.departure.is_set():
+            turn = self.game.unanswered(turn)
+            self.game.apply(said, turn, said, reply.speech_s)
+            self.recording.add(self.game, turn, [], said, pcm, 0, {})
+            if not self.mic.closed:
+                self.send(t="heard", text=turn.get("said", reply.heard), game=self.game.state())
             return False
-        turn, said = reply.text, reply.mood      # said: the player's words as the game was told them
-        self.game.apply(said, turn, said)
-        self.speaking = turn["speaking"]
-        self.send(t="heard", text=turn["said"])
-        audio, delay = reply.audio[0].result(), round(time.perf_counter() - stopped_at, 2)
+
+        audio = reply.audio[0].result()
+        if self.feeling(turn) == "[SIGH] ":
+            self.sighed = self.game.turn
+        self.game.apply(said, turn, said, reply.speech_s)
+        self.send(t="heard", text=turn.get("said", reply.heard))
+        delay = round(time.perf_counter() - stopped_at, 2)
         m = reply.marks
         stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
                   "voice": round(m["voiced"] - m["thought"], 2)}
-        self.play(turn, audio, lambda: self.recording.add(self.game, turn, audio, said, pcm, delay, stages))
-        words = f"{reply.heard!r} -> {turn['spoken'][0]['say']!r} " if SAVE else ""
-        print(f"    {words}["
-              f"{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
-        return self.game.over is None
+        played = self.play(turn, audio, lambda: self.recording.add(self.game, turn, audio.parts, said, pcm, delay, stages))
+        if not played and not self.mic.departure.is_set():
+            raise ConnectionError("Playback failed")
+        if self.game.over is None and not self.mic.departure.is_set():
+            self.send(t="listening", game=self.game.state())
+            return True
+        return False
 
-    def run(self):
+    def run(self, on_open=lambda: None, on_result=lambda result, note: None):
         game, scenario = self.game, self.game.s
         timed_out = threading.Event()
         timer = threading.Timer(scenario["limit_s"], lambda: (timed_out.set(), self.mic.frames.put(None)))
         timer.daemon = True
-        first = turns.LiveTranscriber(self.transcribe, game.usage.stt, "mr-IN" if self.language == "mr-IN" else "hi-IN")      # the Hindi one hears English just as well
+        first = turns.LiveTranscriber(self.transcribe, game.usage.stt, "mr-IN" if self.language == "mr-IN" else "hi-IN")
         second = turns.LiveTranscriber(lambda pcm: "", lambda seconds, live: live and game.usage.stt(seconds, live), "auto", sure=0.8)
         transcriber = turns.TwoEars(first, second, self.words)
-        began, ended = time.monotonic(), "error"
+        began, ended = time.monotonic(), "startup_failed"
+
+        def unverified():
+            game.over = game.over or "unverified"
+
         try:
             opening = game.opening()
-            audio = self.say(opening)
+            audio = work.Budget(departure=self.mic.departure).run(self.say, opening)
+            self.send(t="start", game=game.state(), history=game.history_for_page())
+            if not self.play(opening, audio, lambda: self.recording.add(game, opening, audio.parts)):
+                raise ConnectionError("Opening audio did not play")
             game.usage.keep(opening, 0)
-            self.send(t="start", game=game.state())
-            self.play(opening, audio, lambda: self.recording.add(game, opening, audio))
-            began = time.monotonic()
+            on_open()
+            began, ended = time.monotonic(), "error"
             timer.start()
-            self.send(t="listening")
-            turns.converse(self.mic, 0.5, nearby.near(speech_detector(), FRAME_MS), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
-                           transcriber, self.think, self.say, self.on_reply, lambda: self.send(t="again"))
-            ended = "hung_up" if self.mic.closed else game.over or ("hung_up" if self.mic.left else "timeout" if timed_out.is_set() else "left")
+            self.send(t="listening", game=game.state())
+            turns.converse(self.mic, .5, nearby.near(speech_detector(), FRAME_MS), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
+                           transcriber, self.think, self.say, self.on_reply, lambda: self.send(t="again"),
+                           on_retry=lambda: self.send(t="retry"), on_unverified=unverified)
+            ended = game.over or ("hung_up" if self.mic.left or self.mic.closed else "timeout" if timed_out.is_set() else "left")
         except (ConnectionClosed, ConnectionError):
-            ended = "hung_up"
-            raise
+            ended = game.over or ("hung_up" if ended == "error" else ended)
+            if not self.mic.closed:
+                raise
         finally:
             timer.cancel()
             transcriber.close()
-            self.recording.finish(game, ended, time.monotonic() - began)
-        if self.mic.closed or (ended == "hung_up" and not game.turn):
-            return                       # they left before saying anything, or closed the page: nothing to score
-        result = game.result(ended, time.monotonic() - began)
-        self.send(t="result", result=result)
-        print(f"    result: {result}", flush=True)
-        debrief = self.interpreter.note(game.debrief(result), self.speaking.now)
-        self.recording.data.update(result=result, debrief=debrief if SAVE else None, usage=game.usage.saved())
+            elapsed = time.monotonic() - began
+            self.recording.finish(game, ended, elapsed)
+        if ended == "startup_failed" or (ended == "hung_up" and game.turn == game.initial_turn):
+            return
+        result = game.result(ended, elapsed)
+        actions = on_result(result, None) or {}
+        self.recording.data["result"] = result if SAVE else {
+            k: v for k, v in result.items() if k in ("score", "points", "won", "reason", "elapsed", "meter",
+                                                     "turns", "deal", "words", "ask", "hard", "practice", "skills")}
+        if SAVE:
+            actions["timings"] = [{"turn": t["turn"], "at": t["audio_at_s"]}
+                                  for t in self.recording.data["turns"] if t["heard"]]
+        if self.mic.closed:
+            return
+        self.send(t="result", result={**result, **actions}, call_id=self.recording.path.stem, started_at=self.recording.data["started_at"])
+        debrief = work.Budget(20).run(lambda: self.interpreter.note(game.debrief(result), game.speaking.now))
+        if debrief:
+            on_result(result, debrief)
+        self.recording.data.update(debrief=debrief if SAVE else None, usage=game.usage.saved())
         self.recording.sent(game)
         self.send(t="debrief", debrief=debrief)
-
-
-class Daily:
-    """A limit that starts again each day."""
-
-    def __init__(self, most):
-        self.most, self.day, self.used, self.lock = most, None, 0, threading.Lock()
-
-    def full(self):
-        with self.lock:
-            if self.day != time.strftime("%Y-%m-%d"):
-                self.day, self.used = time.strftime("%Y-%m-%d"), 0
-            return self.used >= self.most
-
-    def take(self):
-        """Use one. False if none are left."""
-        if self.full():
-            return False
-        with self.lock:
-            self.used += 1
-        return True
-
-
-class Each:
-    """A daily limit for each player."""
-
-    def __init__(self, most):
-        self.most, self.players, self.lock = most, {}, threading.Lock()
-
-    def take(self, player):
-        with self.lock:
-            limit = self.players.setdefault(player, Daily(self.most))
-        return limit.take()
 
 
 class Server:
     def __init__(self, client, code, team):
         self.client, self.code, self.team = client, code, team
-        self.live, self.calls = threading.Semaphore(MAX_LIVE), Daily(MAX_CALLS)
-        self.custom, self.made, self.making = {}, Daily(MAX_MADE), threading.Lock()      # calls players made up, by id
-        self.said = Daily(MAX_SAID)
-        self.each_made, self.each_said = Each(EACH_MADE), Each(EACH_SAID)
+        self.live = threading.Semaphore(MAX_LIVE)
+        self.replays = Replays()
+        folder = ROOT / "private"
+        folder.mkdir(parents=True, exist_ok=True)
+        self.store = Store(folder / "game.sqlite3")
+        # Public guests never leave personal scenarios or promises on the host.
+        self.personal = Store() if PUBLIC else self.store
+        self.calls = Daily(MAX_CALLS, self.store)
+        self.made = Daily(MAX_MADE, self.store, "make")
+        self.said = Daily(MAX_SAID, self.store, "say")
+
+    @staticmethod
+    def owner(who, hello):
+        if not PUBLIC:
+            return who["id"]
+        guest = hello.get("guest")
+        if not isinstance(guest, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{20,80}", guest):
+            raise TeamError("Reload the page to start a guest session.")
+        return "guest-" + guest
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -510,7 +611,11 @@ class Server:
             asked = json.loads(ws.recv(timeout=10))
             text, food = str(asked.get("text", "")).strip()[:custom.TEXT_LIMIT], str(asked.get("food", ""))
             who = self.account(asked.get("token"))
-            answer = self.written(text, food, who)
+            owner = self.owner(who, asked)
+            if asked.get("list") is True:
+                answer = {"calls": [roman_all(custom.public(s)) for s in self.personal.scenarios(owner)]}
+            else:
+                answer = self.written(text, food, who, owner)
         except (ConnectionClosed, TimeoutError):
             return
         except TeamError as error:
@@ -522,26 +627,19 @@ class Server:
         except ConnectionClosed:
             pass
 
-    def written(self, text, food, who):
+    def written(self, text, food, who, owner=None):
         if len(text) < 4:
             return {"error": "Describe the situation in a few words first."}
         if who["tokens"] == 0:
             return {"error": "You have no tokens left, so a new call could not be played."}
-        if self.made.full():
+        if not self.made.take(who["id"], None if who["admin"] else EACH_MADE):
             return {"error": "No more made-up calls today. Play one from the list."}
-        if not who["admin"] and not self.each_made.take(who["id"]):
-            return {"error": f"You have made {EACH_MADE} calls today, which is the limit. Play one from the list."}
-        self.made.take()
         try:
             scenario = custom.make(self.client, text, food)
         except Exception as error:
             print(f"Made-up call failed: {str(error)[-200:]}", flush=True)
             return {"error": str(error) if isinstance(error, custom.Unusable) else "Could not write that call. Try again."}
-        with self.making:
-            while len(self.custom) >= KEEP_MADE:
-                del self.custom[next(iter(self.custom))]
-            self.custom[scenario["id"]] = scenario
-        print(f"Made-up call {scenario['id']}: {scenario['title']}", flush=True)
+        self.personal.save_scenario(owner or who["id"], scenario)
         return {"call": roman_all(custom.public(scenario))}
 
     def frontend_file(self, path):
@@ -600,9 +698,8 @@ class Server:
             who = self.account(token)
         except TeamError as error:
             return answer(error=str(error))
-        if self.said.full() or not (who["admin"] or self.each_said.take(who["id"])):
+        if not self.said.take(who["id"], None if who["admin"] else EACH_SAID):
             return answer(error="No more listening today.")
-        self.said.take()
         try:
             words = self.client.speech_to_text.transcribe(
                 file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="translit" if spoken.get("language_code") in language.SCRIPTS else "codemix", **spoken).transcript.strip()      # shown in English letters
@@ -629,46 +726,99 @@ class Server:
             return self.make_call(ws)
         try:
             hello = json.loads(ws.recv(timeout=10))
-            scenario = scenarios.BY_ID.get(hello["scenario"]) or self.custom[hello["scenario"]]      # a call from the list, or one a player made up
-            carry = [c for c in hello.get("carry", []) if isinstance(c, str)]
-            player_as, them = gender.choice(hello.get("as")), hello.get("them") if hello.get("them") in ("f", "m") else None
+            name = hello["scenario"]
+            if not isinstance(name, str) or len(name) > 100:
+                raise ValueError()
+            player_as = gender.choice(hello.get("as"))
+            them = hello.get("them") if hello.get("them") in ("f", "m") else None
         except ConnectionClosed:
             return
         except (TimeoutError, ValueError, KeyError, TypeError, AttributeError):
             return self.end(ws, "That call does not exist. Go back and pick another.")
-        if self.calls.full():
-            return self.end(ws, "The lines are closed for today. Try again tomorrow.")
         if not self.live.acquire(blocking=False):
             return self.end(ws, "All lines are busy. Try again in a minute.")
-        name, why, recording, player = scenario["id"], "", None, None
-        print(f"Call: {name}", flush=True)
+        why, recording, player, slot, confirmed = "", None, None, None, False
+        ticket = secrets.token_urlsafe(32)
         try:
             version.still(self.code)
             code = {**self.code, "page": version.page(self.code, hello.get("page"), ws.request.headers.get("Origin"))}
             player = self.team if PUBLIC else self.team.player(hello.get("token"))
-            new = Recording(scenario, carry, code, player.account()["name"], player.session()["user"])
-            player.start(new.path.stem, scenario["id"], code, PUBLIC)
+            who = player.account()
+            owner = self.owner(who, hello)
+            scenario = scenarios.BY_ID.get(name) or self.personal.scenario(owner, name)
+            if not scenario:
+                return self.end(ws, "That call is unavailable. Pick another one.")
+            retry, hard = hello.get("retry"), hello.get("hard") is True
+            handle = hello.get("again") if hard else retry
+            replay = self.replays.get(owner, name, handle) if handle is not None else None
+            if handle is not None and (not replay or not hard and not replay.checkpoint):
+                return self.end(ws, "That replay expired. Start a fresh call instead.")
+            history, carry = {}, []
+            if scenario.get("level", 1) > 1:
+                synced = self.personal.campaign(owner, [] if PUBLIC else player.campaign())
+                for earlier in scenarios.SCENARIOS:
+                    if earlier["pack"] != scenario["pack"] or earlier.get("level", 0) >= scenario["level"]:
+                        continue
+                    row = synced.get(earlier["id"])
+                    if not row or not row["won"]:
+                        return self.end(ws, f"Win the call with {earlier['cast'][0]['name']} first.")
+                    history[earlier["id"]] = row
+                    if row.get("carry"):
+                        carry.append(row["carry"])
+            new = Recording(scenario, carry, code, who["name"], who["id"])
+            if not self.calls.take(ticket=new.path.stem):
+                return self.end(ws, "The lines are closed for today. Try again tomorrow.")
+            slot = new.path.stem
+            new.data["started_at"] = player.start(slot, name, code, PUBLIC, ticket)
             recording = new
-            self.calls.take()              # only calls that really start count, not visitors who were turned away
-            print(f"    {new.data['tester']}", flush=True)
-            Call(self.client, ws, scenario, carry, recording, player_as, them).run()
+
+            def confirm():
+                nonlocal confirmed
+                player.settle(slot, ticket, True)
+                confirmed = True
+
+            def remember(result, note):
+                if scenario.get("level") and result["reason"] not in ("harm", "unverified") and not result.get("practice"):
+                    self.personal.remember(owner, {
+                        "scenario": name, "id": slot, "started_at": new.data["started_at"],
+                        "score": result["score"], "won": result["won"], "deal": result.get("deal"),
+                        "carry": " ".join(filter(None, [result.get("carry"), (note or {}).get("carry")])),
+                        "commitments": result.get("commitments", [])})
+
+                if note or result["reason"] in ("harm", "unverified") or result.get("practice"):
+                    return {}
+                index = result.get("weakest") if SAVE else None
+                handle = self.replays.save(owner, call.game, index)
+                return {"again": handle, **({"retry": handle} if index is not None else {})}
+
+            call = Call(self.client, ws, scenario, carry, recording, player_as, them, campaign=history, hard=hard, replay=replay)
+            call.run(on_open=confirm, on_result=remember)
         except (ConnectionClosed, ConnectionError):
-            pass
+            why = "The audio stopped. Please try again."
         except (version.Blocked, TeamError) as error:
             why = f"This call was not started. {error}"
-            print(f"    {why}", flush=True)
         except Exception as error:
             why = "The call dropped on our side. Call again."
             print(f"    failed: {str(error)[-300:]}", flush=True)
         finally:
             try:
+                if slot and not confirmed:
+                    self.calls.release(slot)
+                    # The reservation can have committed even if its HTTP response was lost.
+                    try:
+                        player.settle(slot, ticket, False)
+                    except TeamError:
+                        if recording:
+                            # A disconnected hold expires and is returned by my_account.
+                            why = "The call could not start. Check your token balance again in three minutes."
+                    if recording:
+                        recording.data["ended"] = "startup_failed"
                 if recording:
                     recording.close()
-                    threading.Thread(target=player.upload_waiting, daemon=False).start()      # the process waits for it before exiting
+                    threading.Thread(target=player.upload_waiting, daemon=False).start()
             finally:
                 self.live.release()
         self.end(ws, why)
-        print(f"Call ended: {name}", flush=True)
 
     def drain(self):
         """Take every line, so no new call can start, and wait for the ones in progress."""

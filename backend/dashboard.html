@@ -149,7 +149,7 @@ async function planPage() {
         h("p", { class: "small soft" }, [k.sure && `Counts at once on: ${k.sure}`, k.words && `If the judge does not answer, counts on: ${k.words}`, k.leak && `Until then the character may not say: ${k.leak}`, k.opens.length && `Also counts as: ${k.opens.join(", ")}`, k.free ? "Small talk before this costs nothing for the first 5 messages." : "Keeping quiet about this costs the player."].filter(Boolean).join(" | "))))
       : h("p", { class: "soft" }, "Nothing. The character already knows what this call is about.")));
 }
-const OUTCOME = { won: "Won", lost: "Lost", unfinished: "Unfinished" };
+const OUTCOME = { won: "Won", lost: "Lost", unfinished: "Unfinished", practice: "Practice", unrated: "Unscored" };
 const change = c => c.meter_end == null ? null : c.meter_end - c.meter_start;
 const open = (c, turn) => { location.hash = "call=" + encodeURIComponent(c.id) + (turn != null ? "&turn=" + turn : ""); };
 const hover = text => ({
@@ -221,16 +221,18 @@ function overview() {
   const calls = filtered();
   const box = [];
   if (!calls.length) return [h("section", null, h("p", null, state.calls.length ? "No calls match these filters." : "No saved calls yet. Play one with the game server running and it will appear here."))];
-  const done = calls.filter(c => c.outcome !== "unfinished"), won = calls.filter(c => c.outcome === "won"), cost = sum(calls, c => c.usage.total_cost), guess = calls.filter(c => c.usage.estimated).length;
+  const done = calls.filter(c => c.outcome === "won" || c.outcome === "lost"), won = calls.filter(c => c.outcome === "won"), cost = sum(calls, c => c.usage.total_cost), guess = calls.filter(c => c.usage.estimated).length;
+  const waits = calls.flatMap(c => c.turns.map(t => t.felt)).filter(Number.isFinite).sort((a,b) => a - b);
   const delays = calls.flatMap(c => c.turns.map(t => t.delay)).filter(Boolean).sort((a, b) => a - b), minutes = sum(calls, c => c.seconds) / 60, metered = calls.filter(c => !c.usage.estimated);
   const replies = sum(metered, c => c.usage.replies), unused = sum(metered, c => c.usage.unused_replies);
   box.push(h("section", null, h("div", { class: "tiles" },
     tile("Total cost", (guess ? "~" : "") + rs(cost), `${rs(cost / calls.length)} per call, ${rs(minutes ? cost / minutes : 0)} per minute`, "hero"),
     tile("Tokens", (guess ? "~" : "") + num(sum(calls, c => c.usage.tokens)), `${num(sum(calls, c => c.usage.tokens) / calls.length)} per call`),
-    tile("Calls", num(calls.length), `${done.length} finished, ${calls.length - done.length} unfinished`),
-    tile("Won", done.length ? Math.round(won.length / done.length * 100) + "%" : "-", `${won.length} of ${done.length} finished`),
+    tile("Calls", num(calls.length), `${done.length} scored, ${calls.length - done.length} other`),
+    tile("Won", done.length ? Math.round(won.length / done.length * 100) + "%" : "-", `${won.length} of ${done.length} scored`),
     tile("Typical length", clock(median(calls.map(c => c.seconds))), `${clock(sum(calls, c => c.seconds))} in total`),
-    tile("Typical reply wait", secs(median(delays)), delays.length ? `slowest ${secs(delays.at(-1))}` : null),
+    tile("Median server wait", secs(median(delays)), delays.length ? `slowest ${secs(delays.at(-1))}` : null),
+    tile("Median player wait", secs(median(waits)), waits.length ? `95th percentile ${secs(waits[Math.ceil(waits.length * .95) - 1])} · ${waits.length} replies` : "No browser timings"),
     tile("Spent on unused replies", metered.length ? rs(sum(metered, c => c.usage.unused_cost)) : "-", metered.length ? `${unused} of ${replies} drafts never played` : "Known for new calls only")),
     money(calls),
     guess > 0 && h("p", { class: "soft small", style: "margin-top:10px" }, `~ means estimated. ${guess === calls.length ? "All" : guess} of these calls ${guess === 1 ? "was" : "were"} saved before usage was recorded, so tokens and cost are worked out from the transcript. Unused replies and cache savings are not in those figures. Prices exclude GST.`)));
@@ -361,7 +363,7 @@ function detail(c, at) {
       t.asked != null && h("span", null, `Player asked for ${num(t.asked)} ${c.unit || ""}`), t.accepts && h("span", null, "Model: player accepted"),
       t.judge != null && h("span", null, c.kind === "refuse" ? `Judge: gave in ${t.judge.toFixed(2)}` : `Judge: deal ${t.judge.toFixed(2)}${t.took != null ? `, player accepted ${t.took.toFixed(2)}` : ""}${t.moved != null ? `, caller's new number ${t.moved.toFixed(2)}` : ""}`),
       t.reported != null && h("span", null, `Model reported ${t.reported}, the line said otherwise`),
-      t.delay && h("span", null, `Reply wait ${secs(t.delay)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
+      t.delay && h("span", null, `Server wait ${secs(t.delay)}`), t.felt != null && h("span", null, `Player wait ${secs(t.felt)}`), t.stages && h("span", null, `hear ${t.stages.hear}, think ${t.stages.think}, voice ${t.stages.voice}`),
       !u.estimated && h("span", null, `${t.tokens ? num(t.tokens) + " tokens, " : ""}${rs(t.cost)} to answer`),
       t.means && h("span", null, h("b", { style: "color:var(--ink)" }, "Understood as: "), t.means, t.misread != null && ` (reply: ${Math.round(t.misread * 100)}% likely misread${t.invented != null ? `, ${Math.round(t.invented * 100)}% likely made something up` : ""})`), t.push && h("span", null, `Judged ${t.push}, ${t.tone}${t.corrects ? ", correcting the caller" : ""}`), t.told && Object.entries(t.told).map(([id, how]) => h("span", null, h("b", { style: "color:var(--ink)" }, `Unlocked: ${id}`), ` (${how})`)),
       audio && h("button", { class: "link", onclick: () => { audio.currentTime = t.at; audio.play(); } }, "Play from here")),

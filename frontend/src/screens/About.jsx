@@ -7,10 +7,10 @@ const STEPS = [
   ["Pick a call", "Browse the categories or search for a caller. Pick a card to see the situation."],
   ["Read the brief", "Read what happened and what you need to achieve. Sign in when you’re ready to pick up."],
   ["Pick up and talk", "The caller speaks first. You reply out loud. They push back, guilt-trip, stall and bargain like the real person would."],
-  ["Get your result", "Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time."],
+  ["Get your result", "Replay each exchange, see where you gained ground and practise the turn that cost you most."],
 ];
 const RULES = [
-  ["One meter", "Every caller has a patience meter from 100 to 0, and you can read it on their face. Rudeness and vague excuses drain it: the red rises and the eyebrows drop. Owning a mistake, or giving something back, refills it. A good reason moves their answer, not their mood. At zero they hang up and you lose."],
+  ["One meter", "You can see patience on the caller’s face. Rudeness and vague excuses drain it. At zero, the negotiation ends. On a scam call the meter shows the caller’s hold on you. Refuse their request and hang up."],
   ["One baseline", "A number or a yes. Thirty days from a manager who wants it in two. Rs 28,000 for a guitar listed at Rs 32,000. A yes from both parents."],
   ["Giving in is losing", "Agree to a number on the wrong side of the baseline and the call ends there."],
   ["Beating the baseline is bonus", "Every extra day, or every rupee less, adds points."],
@@ -23,7 +23,7 @@ const CALLS = [
   ["client", "Mrs. Kapoor, the client", "Six \"small changes\", same deadline, no extra money. Leave with three or fewer."],
   ["it", "Pandey ji, IT", "\"Ticket raise karo.\" Get admin access on this call."],
   ["rep", "Rohit, guitar store sales", "The price is \"already discounted\". Get it for Rs 28,000 or less."],
-  ["agent", "Priya, insurance telecaller", "Waste her time for a change: keep her on the line for 2 minutes without her catching on."],
+  ["agent", "Priya, insurance telecaller", "Keep her talking for 2 active minutes. Silence earns nothing."],
   ["papa", "Papa and Mummy", "Your friends booked Goa for New Year. Get a yes from both."],
 ];
 const SARVAM = [

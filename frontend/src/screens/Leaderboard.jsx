@@ -25,7 +25,7 @@ export default function Leaderboard({ account, notice, onSignIn, onBack }) {
       <div className="account-grid">
         <div>
           <h1 className="display">Leaderboard</h1>
-          <p className="soft-line">Your best score on each call counts toward your total. Custom calls don’t count.</p>
+          <p className="soft-line">Each call is worth up to 100 points. Your best attempt counts. Custom calls and practice retries are excluded.</p>
           {mine ? <section className="rank">
             <div><small>Your rank</small><b className="display">#{mine.place}</b></div>
             <div><small>Points</small><b className="display">{mine.points.toLocaleString("en-IN")}</b></div>

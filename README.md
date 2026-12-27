@@ -16,16 +16,16 @@ Most people know what they should have said about ten minutes after the call end
 
 1. **Pick a call.** The home screen is a call log: who is calling and what they want.
 2. **Read the brief.** Two sentences on the situation, and the baseline you must beat, float over the call for a few seconds. You always know it before the talking starts.
-3. **Talk.** The call begins by itself. The character speaks first. You reply by voice. They guilt-trip, stall and bargain.
-4. **Get your result.** Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time.
+3. **Talk.** Pick up to start. The caller speaks first. Reply by voice, tap Send to finish, or tap Talk now to interrupt a reply.
+4. **Get your result.** Review your strongest or weakest turn, try the coach’s line out loud, replay the conversation or try the call again.
 
 **The rules**
 
-- **One meter.** Every character has a patience meter from 100 to 0, and you can read it on their face: the red rises from their feet and the eyebrows drop. Rudeness, repeating yourself and vague excuses drain it. Owning a mistake, or giving something back, refills it. A good reason moves their answer, not their mood. At zero they hang up and you lose.
+- **One visible meter.** Rudeness, repetition and vague excuses can drain patience. Giving something back can restore it. Zero patience ends the negotiation. In scam calls, the meter shows the caller’s hold on you. Getting that down to zero after refusing is a win.
 - **One baseline.** A number or a yes: 30 days from a manager who wants it in 2, Rs 28,000 for a guitar listed at Rs 32,000, a yes from both parents.
 - **Giving in is losing.** Agree to a number on the wrong side of the baseline and the call ends there.
 - **Beating the baseline is bonus.** Every extra day, or every rupee less, adds points.
-- **Levels remember.** In the Office pack each caller knows what you promised the last one, and uses it against you.
+- **Levels remember.** Each Office win unlocks the next call. Later callers know about earlier commitments. Vikram’s opening deadline depends on your most recent deal with Mehta.
 
 **The calls**
 
@@ -59,18 +59,28 @@ In the Caught pack and the crush call the character is written to reward honesty
 - **Saaras** (`saaras:v4`) hears the player: real-time speech to text in code-mixed Hindi and English.
 - **Sarvam 105B** (`sarvam-105b`, `sarvam-105b-conversations`) plays every character, tracks the negotiation, and writes the coaching note.
 - **Bulbul** (`bulbul:v4-pro`, with `bulbul:v4-flash` as the fallback) speaks, with a different voice for each character. The v4-pro model acts: an angry caller sounds angry.
-- **Sarvam Prism** (`sarvam-prism`) is the judge: a second, fast opinion on whether a deal was struck, whether the player gave in to a scam, and whether they said the coach's line.
+- **Sarvam Prism** (`sarvam-prism`) gives an independent opinion on the player’s intent, checks drafts against the rules and checks coaching advice.
 
 One request scores the player's message, the game works out what that is worth, and another request speaks as the character. The game server owns the meter, the baseline, the result and the score, so the model cannot hand out a win.
 
-**Where it stands.** An early build. Voice calls, scoring, level memory and the coaching note work today. Next: talking over the character to interrupt, playing with a friend against one character, and sending a friend your score to beat.
+## How a turn works
+
+The referee and a separate intent check evaluate the player in parallel. Python settles the meter, offer and ending before asking the character to speak. The wording must fit that decision. A conflicting draft gets one rewrite and then a fixed line for the scenario. Both parents have to give permission on Goa. Distress ends play with a calm, fixed response and skips scoring, coaching and challenges.
+
+A turn counts once. An abandoned draft cannot create a promise or change the meter. Hanging up finalizes pending speech. A disclosure still counts, and a player can accept the existing offer. An unheard counteroffer does not count. On a number-call timeout, the last committed offer stands.
+
+**What callers remember.** The referee identifies promises, open questions and concrete tactics. Broken promises cost trust. Apologising can recover patience. Alternatives and trades can put pressure on the caller. Ask Mehta what matters to uncover one of five seeded circumstances. A staged plan, an estimate, immediate payment and a change in scope matter differently to Mehta, Vikram, Rohit and Mrs. Kapoor. Goa needs both a practical plan and reassurance.
+
+**Scam and insurance scoring.** A scam win requires an explicit refusal and an exit or the caller giving up. Recognition, refusal, independent verification and a prompt exit earn separate credit. Insurance needs 120 active seconds and at least three meaningful exchanges. Each counts voiced time up to 28 seconds and 1.5 seconds per word, plus up to 15 seconds of acknowledged caller audio. The browser displays the server’s time after each exchange. Silence, repeated filler, setup and model latency earn nothing.
+
+**Practice and replay.** Replay steps through the transcript, offers and meter without starting a new call. When a recording is available, seeking also selects the matching exchange. Retry restores the state before the weakest answer on a recorded call. Practice stays in your history and is excluded from best scores, level unlocks and rankings. Hard mode starts a fresh scored call with the same seed and a tougher caller. Picking up either version costs the usual token. Retry handles are private to the player and scenario, expire after 30 minutes, and can be evicted on restart or after 128 more handles.
 
 ## Added on 25 December 2026
 
 - **Warm-up call.** Raju the chaiwala charges Rs 15 for a Rs 10 chai. It is the first thing a new player sees and is meant to be won.
 - **Make your own call.** Type a situation or press "Say it" and say it out loud (Saaras writes it down), pick a food for the caller, and Sarvam 105B writes the call.
 - **The moment it turned.** The result screen shows the line that moved the call most (the number, how convinced they were, or the meter), and what to say instead.
-- **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
+- **Challenge link.** “Send this to a friend” shares `/?call=<id>&beat=<score>`. A challenge respects the same Office prerequisites as the catalogue. The server checks them again before reserving a token.
 - **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
 
 ### Callers who know only what you told them (26 December 2026)
@@ -86,23 +96,23 @@ One request scores the player's message, the game works out what that is worth, 
 - **A stuck player is told what would help.** After two answers that did not move them, the caller says what they still need to hear. The judge also looks for a real reason in each message (`Game._reason`), because the referee scored "my current job pays the same, and I get two days at home" as weak: it saw the demand and missed the reason.
 - **Send and mute.** A turn ends after a short silence, which a noisy room never gives: with voices in the background it ran to the 28 second limit and the caller answered the background too. The paper plane ends the turn at once (the page sends the text `send` on `WS /call`, `turns.SEND` on the server). The microphone button mutes the player: the caller hears silence, so whatever was said before muting is still answered.
 - **Voices in the background.** `backend/nearby.py` learns how loud the player is from the first three seconds they speak, and leaves out speech at least 16 dB quieter: a television, the next room. It keeps one loudness number for the call and nothing about the voice itself. After 5 seconds of nothing but quiet speech it starts learning again, in case they moved away from the microphone. It cannot tell apart two people at the same distance. Recognising the player's voice was tried on 58 saved calls (27 December 2026) and left out: set so that it loses almost none of the player's answers, it stops only about a third of other people's.
-- **A yes out loud is a yes.** Mehta said "plan in 12 days, end to end in 35, fine" to a player who asked for 35, the game kept 12, and they lost a call they had won. A caller is now told when they have not agreed to the player's number, and a line that says yes to it is written again. If it still says yes, and the player has already moved them with a real reason, it is a deal.
+- **Consistent agreements.** The character can confirm only the offer or permission chosen by the rules. A misplaced yes in a draft triggers a rewrite.
 - **Inside Instagram.** Google often blocks signing in inside another app's browser. There, "Sign in" first shows how to open the game in Chrome or Safari (`frontend/src/screens/Elsewhere.jsx`).
 - **Man, woman or neutral.** The page asks once, before the first call, how callers should talk to the player, and who Arya and Noor are. It is never guessed from a name or a voice. `backend/gender.py` puts it in the instructions and corrects the common slips (sir/ma'am, rahe ho/rahi ho) in code. My profile and the call card can change it.
-- **Only the words are remembered.** Every line of the call is sent each time, but scores and notes are sent for one turn and dropped.
+- **Conversation history.** The spoken transcript travels with the structured promises and concerns. Private game variables stay off the player’s screen.
 
 ### Later the same day (25 December)
 
-- **Scam calls**, a new pack: a "digital arrest" by a fake inspector, a fake bank asking for an OTP, a fake electricity office. The player wins by giving nothing and getting off the line, so on these calls hanging up is scored.
+- **Scam calls.** Refuse the fake inspector, bank or electricity office and get off the line. A greeting alone earns no victory.
 - **Callers that sound angry.** The caller's voice follows the meter: a sigh when giving ground, anger below 38, shouting below 18, the same levels at which the face changes.
-- **A judge.** Sarvam Prism answers yes or no questions each turn: is it a deal, did the player accept the number on the table, did the player give in to the scam. It stops a counter-offer being counted as a deal.
+- **A judge.** Player-only questions run in one batch. A second batch checks the final wording, including each parent’s reply in Goa.
 - **Callers that react like people.** A caller used to grow happier with every discount given (a guitar went from Rs 32,000 to Rs 26,000 while the patience rose from 70 to 90, 26 December 2026). `reports/human-research/` has a report on each level: how a real person would react, and what a good player could really get. `reports/Our callers against real people.md` compares that with the old engine. Mood (the meter) and position (the number, or how convinced they are) now move separately: giving ground never cheers a caller up, politeness lifts the mood twice at most, and bad news hurts first (`shock`). Winning means getting what a strong player usually gets from a real person: `target`, and for a smaller yes `yes` and `yes_at`. `stretch` keeps the size of the steps when a target moves. The research gives estimates, not measured rates.
 - **A caller under pressure says so.** With `guarded`, someone pressed for a yes gets firm instead of explaining what would change their mind, and a threat ends the call (`fail`). A line that misunderstands the player twice is written a third time, away from the point it got wrong.
 - **Levels that move by rule.** The model only judges how the player spoke (`tone`) and how much of a reason they gave (`push`: bad, none, weak, good, great). `backend/game.py` works out what that is worth for this level and this moment: the next number, how convinced the caller is, and the patience it costs. Each reason counts once, and each step is smaller than the one before. A player who is stuck gets a hint from the caller, in character. `ease` in `scenarios.py` makes a level easier or harder. A draft that goes backwards, leaps, says yes too early or repeats an earlier line is written again once.
 - **One fair complaint.** "Bhaiya bahut mehenga hai, thoda toh kam kar do" is part of bargaining, so a mild complaint (`push`: plea) helps a little. It stops helping, and costs patience, when it is rude, when it comes again before a solid reason, or when the last two turns had no reason in them. A complaint said together with a reason is judged by the reason.
 - **Long answers.** Sarvam's live transcriber sends an answer longer than about 18 seconds in pieces. `turns.py` waits for the last one; taking the first for the whole answer once left the caller replying one turn behind.
 - **A price you accept is yours.** A player said "Done." to Rohit's Rs 25,000 and Rohit answered "Rs 28,000 is final" (25 December 2026). A caller can never put the price back up, least of all in reply to the player taking it: the call ends as a deal at the accepted number. Accepting never costs patience, and a caller cannot hang up in a rage in the same breath as a better offer.
-- **The number on screen is the number you heard.** The model acts the line and reports its number in a separate field, and the two drift apart. Raju said "ab das rupaye kar do na" while the game showed Rs 12. Mrs. Kapoor said "do features abhi kar do" three times while the game kept her at 5, so the player agreed to two and the call never ended (both 25 December 2026). Now the line wins. `backend/spoken.py` reads the numbers in the caller's line (digits, Hindi words, English words) and the judge says which of them the caller put forward as their own ("kal das thi" is only a mention, "ek hazaar kam kar dunga" is a step to a new number). A number the model reported and said stands. A number it reported and nobody could hear is asked for once more and then dropped. When the player repeats the number on the table ("haan, 2 features daal deta hoon"), that is taking it, whatever the model reported. Callers in a `number` call are told to write their number in digits, because the model garbles Hindi number words ("dhaai saat hazaar" for 27,000).
+- **Spoken amounts.** `backend/spoken.py` reads digits, Hindi number words and English number words. `backend/engine/dialogue.py` checks amounts and units against the decided offer after any language rewrite.
 - **Say it back.** On the result screen, say the coach's better line out loud and see whether you said it.
 - **Gets to the point.** The result says how many words the player spent before naming a number. Two new skill bars: "Gets to the point" and "Spots a scam".
 - **Salary call** with two people on the line (HR and the hiring manager), in the Work pack.
@@ -125,6 +135,17 @@ docs/       The PRD
 
 The two are separate. The frontend only needs to know the backend's address.
 
+## Offline regression checks
+
+With the project dependencies installed, run these from the repository root. They use fake model responses, simulated microphone frames and temporary storage. They do not contact Sarvam or charge an account.
+
+```sh
+(cd backend && .venv/bin/python -m unittest discover -s tests)
+(cd frontend && npm test && npm run build)
+```
+
+To test the database contract, apply the migrations in order to a disposable local Supabase database, then run `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/call_integrity.sql` against it. The test transaction rolls back its fixtures.
+
 ## The testing rule
 
 **No test call unless your code is on GitHub.** The hosted game server runs what is on `main`: push there, wait for the deploy, and play at https://scope-creep-three.vercel.app.
@@ -141,9 +162,9 @@ On your own machine the check stops mistakes, not somebody determined to get aro
 
 **Signing in.** Click "Sign in with Google" on the game page, and once on the dashboard. Each call is logged under the account signed in on the page. The page must also be the same code as the server: an old tab, build or Vercel deployment is refused.
 
-**Players and tokens.** Anyone with a Google account can play. A new player gets 5 tokens and each call that starts uses one; the database takes it as the call is logged. Under "My profile" players see their tokens, levels and past calls, with only what the game showed them: never cost or model usage. A player may also make up `EACH_MADE_CALLS` (5) calls and be listened to outside calls `EACH_SAID` (25) times a day.
+**Players and tokens.** A new player gets 5 tokens. The database reserves one atomically at startup. The server confirms it after the browser finishes the opening audio. Failed starts return the token and daily slot. If a server disappears, the player’s next account read after three minutes returns any expired hold. The daily limits on creating calls and speech outside calls are `EACH_MADE_CALLS` (5) and `EACH_SAID` (25).
 
-**Leaderboard.** Each player's best score on every call, added up; made-up calls do not count. Only results sent by a server whose key is in the `game_servers` table count (`Team.proof` in `backend/team.py`).
+**Leaderboard.** Add each player’s best normalized score per built-in scenario, up to 100 points each. Profiles keep raw scores. Historical records without ranking points use their old scenario range at read time. Only verified, non-public calls count. Practice, custom calls, distress endings and unscored attempts stay off the board.
 
 **Language.** The caller answers in the language the player speaks: Hinglish, English, Marathi, Bengali, Punjabi, Gujarati, Odia, Tamil, Telugu, Kannada or Malayalam. The first line is in the call's own language, because nobody has spoken yet. After that at least three words in another language switch the caller to it. Asking for a language ("I don't understand Hindi", "Tamil mein bolo") switches at once and holds: it then takes two messages in a row in another language to change it. The game itself never changes language: `backend/interpreter.py` puts what the player says into English for it, and puts the finished, checked line into the player's language just before it is voiced. So the score, the numbers and the coach work the same for everyone. Hinglish and English are heard as before; a second transcriber listens for any other language (`TwoEars` in `backend/turns.py`).
 
@@ -155,6 +176,10 @@ update players set tokens = tokens + 5 where email = 'person@example.com';      
 ```
 
 ## Hosting
+
+Apply [the call integrity migration](supabase/migrations/20261227000000_call_integrity.sql) after the existing migrations and before rolling out the backend and frontend together. Keep `backend/private/` on persistent storage. The `game.sqlite3` file holds daily limits, signed-in custom scenarios and recent Office outcomes. Workers sharing that file share reservations. Independent hosts do not share those local counters or custom scenarios. The hosted campaign sync uses verified Supabase results and the latest timestamp followed by call ID. Each account keeps its prior wins and best scores.
+
+Private calls use an incrementally written WAV and a JSON file. Public guest scenarios and progress live in memory on the host. Without `--save`, guest call logs omit transcripts, promises and recordings, and no practice checkpoint is retained after the call.
 
 **Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
 
@@ -224,17 +249,22 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | Route | What it returns |
 |---|---|
 | `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
-| `WS /make` | A call the player described, written by Sarvam 105B. The browser sends `{"text": ..., "food": ..., "token": sign-in}`; the answer is `{"call": one scenario in the same shape as the list}` or `{"error": ...}`. `food` is one of the pantry foods and becomes the caller. Kept in memory until the server restarts; at most `MAX_MADE_CALLS` (30) a day |
+| `WS /make` | Send `{text, food, token}` to create a scenario or `{list: true, token}` for the player’s saved scenarios. Public guests send a temporary `guest` id. |
 | `WS /say` | Say a situation instead of typing it. The browser sends `{"token": sign-in}`, then the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. With `"target": "a line"` (and optionally `"lang": "mr-IN"`) beside the token it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
 | `GET /health` | `ok` and the running commit |
-| `WS /call` | One call. The browser sends `{"scenario": id, "carry": [...], "token": sign-in, "page": commit, "as": "f", "m" or "n", "them": "f" or "m"}` (how to speak to the player, and who Arya or Noor is), then 30 ms frames of 16 kHz 16-bit mono audio, and the text `played` after it finishes playing each reply. The server sends JSON messages (`start`, `lines`, `heard`, `again`, `result`, `debrief`, `end`) and one WAV per spoken line |
+| `WS /call` | Send `{scenario, token, page, as, them}` plus optional `retry` or `hard` and `again`. Public guests send a temporary `guest` id. The server loads progression and earlier promises. |
+
+After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
 
 ## How it works
 
 | File | What it does |
 |---|---|
 | `backend/scenarios.py` | Every call: who is calling, what they want, the baseline to beat, the character's instructions |
-| `backend/game.py` | One call. Asks the model for the character's next line, then applies the rules: meter, deal, result, score, coaching note |
+| `backend/game.py` | Coordinates player evidence, the decision, character drafts and a single commit |
+| `backend/engine/` | Referee instructions, rules, tactics, memory, dialogue checks, safety, scoring, coaching and practice checkpoints |
+| `backend/voice/` | Adaptive pauses, cancellation, shared deadlines and streaming playback |
+| `backend/storage.py` | Host-local SQLite reservations, custom scenarios and campaign progress awaiting sync |
 | `backend/context.py` | What the character is told, checks for leaks, and a record of every request for the dashboard |
 | `backend/gender.py` | How to speak to the player and how a character speaks of themselves |
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
@@ -246,7 +276,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
 | `frontend/src/sounds.js` | The ring and the small sounds, made in code |
 | `frontend/src/styles.css` | Every colour, size and animation. Phone first; the wide layout for laptops is the block at the end |
-| `frontend/src/progress.js` | Scores, level memory and the skill bars, kept in the browser |
+| `frontend/src/progress.js` | Account-specific best scores, skill history, prerequisites and timestamped campaign progress. Old unowned browser entries are ignored. |
 | `backend/custom.py` | Writes a call from the player's own description ("Make your own call") |
 | `backend/interpreter.py` | Stands between the game and a player who speaks another language than the game does |
 | `backend/roman.py` | Writes Devanagari in English letters for everything shown on the page and in the dashboard |
@@ -311,7 +341,7 @@ Open the page at `/#cast` to see every caller in every mood. Add `?try=landlord,
 
 `VOICE_MODEL` (default `bulbul:v4-pro`) is the voice. It is a beta model that acts out `<angry>`, `<shout>` and `[SIGH]` at the start of a line. If it refuses a line or a speaker, that line is spoken by `bulbul:v4-flash` with no tag, because v4-flash reads tags out loud. Set `VOICE_MODEL=bulbul:v4-flash` to turn the acting off.
 
-The judge is asked on every turn of a `number` or `refuse` call, with a two second limit (it answers in about 0.1 seconds). If it does not answer, the game goes by the main model alone. It can stop a deal the main model reported, and it can close one the main model missed only when it is sure and the player has reached their target. Its opinions are saved with each turn and shown in the developer dashboard. In the client, the hang-up button on a scam call sends the text `hangup` on the call socket and waits for the result.
+Referee and intent requests run in parallel. A turn has a shared 16-second budget across retries, dialogue validation and synthesis. Reply workers and voice generators run on separate pools. Only validated words enter the audio stream. If a stream breaks mid-reply, the player can read the complete caption. The fixed distress response never receives an emotion tag.
 
 ## Limits
 

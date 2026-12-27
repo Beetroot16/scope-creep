@@ -6,10 +6,12 @@ prepared in the background, and it is dropped if the speaker carries on.
 import json
 import os
 import queue
-import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import CancelledError, ThreadPoolExecutor
+
+from voice import work
+from voice.endpointing import Pauses
 
 import websockets.sync.client as ws_client
 
@@ -18,17 +20,9 @@ URL = ("wss://api.sarvam.ai/speech-to-text-realtime/ws?language_code={language}&
 PREPARE_MS = 300     # start preparing a reply after this much silence
 BYTES_PER_S = 32000  # 16 kHz, 16 bit
 RESUME_FRAMES = 4    # this much new speech in a row cancels a prepared reply
-COMMIT_MS = 850      # treat the turn as finished after this much
-TRAILING_MS = 1500   # or after this much, when they stopped in the middle of a sentence
-TRAILING = set("and but so because or if the a to with that then और लेकिन मगर पर क्योंकि कि अगर या मतलब तो".split())
+RETRY = object()     # process the retained audio/text again, without asking the player to repeat it
 SEND = object()      # among the microphone's frames: the player pressed send, so the turn ends here
 RETRY_S = 6          # a failed request is tried again only this long after the first try
-
-
-def trailing(text):
-    """Whether what was heard so far stops in the middle of a sentence: "I need thirty days because"."""
-    words = re.findall(r"[\w\u0900-\u097f']+", (text or "").lower())
-    return bool(words) and not re.search(r"[?!\u0964]\s*$", text) and words[-1] in TRAILING
 
 
 class LiveTranscriber:
@@ -51,7 +45,7 @@ class LiveTranscriber:
     def _connect(self):
         self.close()
         self.ws = ws_client.connect(
-            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=3)
+            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=3, close_timeout=.3)
         self.fed = 0
 
     def begin(self, frames):
@@ -106,7 +100,7 @@ class LiveTranscriber:
         def text():
             if ws:
                 try:
-                    deadline, pieces = time.monotonic() + 2.5, []
+                    deadline, pieces = time.monotonic() + work.remaining(2.5), []
                     while (left := deadline - time.monotonic()) > 0:
                         message = json.loads(ws.recv(timeout=left))
                         if message.get("event") == "transcript.final":
@@ -120,11 +114,15 @@ class LiveTranscriber:
                             break
                 except Exception:
                     pass
-                self.close()
-            if self.on_audio:
-                self.on_audio(len(audio) / BYTES_PER_S, False)
-            return twice(lambda: self.fallback(audio))
+                if self.ws is ws:
+                    self.close()
+            return self.recover(audio)
         return text
+
+    def recover(self, audio):
+        if self.on_audio:
+            self.on_audio(len(audio) / BYTES_PER_S, False)
+        return twice(lambda: self.fallback(audio))
 
     def close(self):
         if self.ws:
@@ -155,14 +153,28 @@ class TwoEars:
 
     def finish(self):
         first, second, got = self.first.finish(), self.second.finish(), []
-        other = threading.Thread(target=lambda: got.append(second()), daemon=True)
-        other.start()
+
+        def listen():
+            try:
+                got.append(second())
+            except Exception:
+                pass  # The primary transcript is enough when auto-detection fails.
 
         def text():
-            words = first()
-            other.join(self.LATE_S)
-            return self.choose(words, got[0] if got else "")
+            other = threading.Thread(target=work.bound(listen), daemon=True)
+            other.start()
+            try:
+                words = first()
+                other.join(work.remaining(self.LATE_S))
+                return self.choose(words, got[0] if got else "")
+            finally:
+                if other.is_alive():
+                    self.second.close()  # Never reuse a socket with a pending read.
         return text
+
+    def recover(self, audio):
+        # Only the primary transcriber has a batch fallback.
+        return self.first.recover(audio)
 
     def close(self):
         self.first.close()
@@ -170,125 +182,188 @@ class TwoEars:
 
 
 def twice(job):
-    """Run job, and up to twice more if the connection blips, unless the first tries already took long."""
+    """Retry transient failures within the original time budget."""
     until = time.monotonic() + RETRY_S
-    for wait in (0.3, 0.8):
+    for delay in (.3, .8, None):
+        work.check()
         try:
             return job()
+        except CancelledError:
+            raise
         except Exception:
-            if time.monotonic() > until:
+            if delay is None or time.monotonic() + delay > until:
                 raise
-            time.sleep(wait)
-    return job()
+            work.pause(delay)
 
 
 class Reply:
-    """A reply being prepared. Harmless to abandon."""
-    WORKERS = ThreadPoolExecutor(8)
+    """Speculation may be discarded; only the call thread can commit a reply."""
+    WORKERS = ThreadPoolExecutor(8, thread_name_prefix="reply")
+    SPEECH = ThreadPoolExecutor(8, thread_name_prefix="synthesis")
 
-    def __init__(self, get_text, think, say):
-        self.cancelled = threading.Event()
-        self.ready = threading.Event()
+    def __init__(self, get_text, think, say, departure=None, prepared=None):
+        self.budget = work.Budget(departure=departure)
+        self.cancelled = self.budget.cancelled
+        self.ready, self.transcribed = threading.Event(), threading.Event()
         self.heard = self.text = self.mood = self.error = None
         self.audio = []
+        self.speech_s = 0
         self.marks = {"asked": time.perf_counter()}
-        self.job = self.WORKERS.submit(self._run, get_text, think, say)
+        self.job = self.WORKERS.submit(self.budget.run, self._run, get_text, think, say, prepared)
+        self.job.add_done_callback(self._finished)
 
-    def _run(self, get_text, think, say):
-        try:
-            self.heard = get_text()
-            self.marks["heard"] = time.perf_counter()
-            if self.cancelled.is_set() or not self.heard:
-                return
-            self.text, self.mood = twice(lambda: think(self.heard))
-            self.marks["thought"] = time.perf_counter()
-            if self.cancelled.is_set():
-                return
-            self.audio = [self.WORKERS.submit(twice, lambda: say(self.text, self.mood))]
-            self.audio[0].result()
-            self.marks["voiced"] = time.perf_counter()
-        except Exception as error:
+    def _finished(self, job):
+        error = CancelledError() if job.cancelled() else job.exception()
+        if error or not self.audio:
             self.error = error
-        finally:
             self.ready.set()
+        self.transcribed.set()
+
+    def _run(self, get_text, think, say, prepared):
+        self.heard = (get_text() or "").strip()
+        self.marks["heard"] = time.perf_counter()
+        self.transcribed.set()
+        if not self.heard:
+            return
+        work.check()
+        self.text, self.mood = prepared or twice(lambda: think(self.heard))
+        self.marks["thought"] = time.perf_counter()
+        work.check()
+        if work.leaving():
+            return
+
+        def voice():
+            def start():
+                if work.leaving():
+                    raise CancelledError()
+                return say(self.text, self.mood)
+            audio = twice(start)
+            self.marks["voiced"] = time.perf_counter()
+            return audio
+
+        self.audio = [self.SPEECH.submit(self.budget.run, voice)]
+        self.audio[0].add_done_callback(self._voiced)
+
+    def _voiced(self, future):
+        if future.cancelled():
+            self.error = CancelledError()
+        elif future.exception():
+            self.error = future.exception()
+        self.ready.set()
 
     def cancel(self):
         self.cancelled.set()
+        for job in self.audio:
+            job.cancel()
 
-
-def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s, transcriber, think, say, on_reply, on_error=None):
-    """Run the call. on_reply(pcm, reply, stopped_at) plays it and returns False to hang up.
-
-    A turn ends after a silence, or when SEND arrives: in a noisy room the silence may never come."""
-    before = []
-    while True:
-        frames, voiced, quiet, started, resumed, full, sent = [], 0, 0, False, 0, False, False
-        pieces, reply, stopped_at = [], None, 0.0
-        waiting = fresh = time.monotonic()
-        while True:
-            try:
-                frame = mic.frames.get(timeout=1)
-            except queue.Empty:                # the microphone or the network stopped: do not wait for it for ever
-                if reply and reply.ready.is_set():
-                    break
-                if time.monotonic() - fresh > idle_s:
-                    return
-                continue
-            fresh = time.monotonic()
-            if frame is None:
-                if reply is None or not reply.job:
-                    return
-                reply.ready.wait(20)
-                if reply.heard and not reply.error:
-                    on_reply(b"".join(frames), reply, stopped_at)
+    def wait(self):
+        while not self.ready.wait(min(.05, self.budget.remaining())):
+            if self.text is not None and self.budget.departure and self.budget.departure.is_set():
+                self.cancel()
                 return
-            if frame is SEND:
-                sent, stopped_at = True, time.perf_counter()
-                if reply is None and frames:
-                    if not started:            # a word too short to be sure of: they say it was one
-                        transcriber.begin(frames)
-                    get_text, earlier = transcriber.finish(), " ".join(p for p in pieces if p)
-                    reply = Reply(lambda: f"{earlier} {get_text()}".strip(), think, say)
+            if not self.budget.remaining():
+                self.cancel()
+                self.error = TimeoutError("No reply in time")
+                self.ready.set()
+                return
+
+
+def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
+             transcriber, think, say, on_reply, on_error=None, on_retry=None, on_unverified=None):
+    """Consume whole utterances, including the one in flight when the line ends.
+
+    A resumed utterance reuses the first transcript. A retried utterance reuses
+    its transcript and any completed decision. Neither commits a second turn.
+    """
+    before, pauses = [], Pauses()
+    departure = getattr(mic, "departure", None)
+    while True:
+        frames, voiced, quiet, resumed = [], 0, 0, 0
+        started = full = sent = final = recover = False
+        earlier, reply, stopped_at = "", None, 0.
+        waiting = fresh = time.monotonic()
+
+        def resume():
+            nonlocal reply, earlier, recover, voiced, quiet, resumed, stopped_at
+            pauses.resumed(quiet * frame_ms)
+            # Keep the words, discard the uncommitted decision and all of its speech.
+            reply.transcribed.wait(reply.budget.remaining())
+            reply.cancel()
+            recover = recover or reply.heard is None
+            earlier = reply.heard or ""
+            reply = None
+            voiced += resumed
+            transcriber.begin(frames[-(resumed + 5):])
+            quiet, resumed, stopped_at = 0, 0, time.perf_counter()
+
+        def prepare():
+            if not started:
+                transcriber.begin(frames)
+            finish, prefix = transcriber.finish(), earlier
+            if recover:
+                # Drain the last segment before reusing the live socket.
+                def complete():
+                    try:
+                        finish()
+                    finally:
+                        transcriber.close()
+                    return transcriber.recover(b"".join(frames))
+            else:
+                def complete():
+                    return f"{prefix} {finish()}".strip()
+            return Reply(complete, think, say, departure)
+
+        while True:
+            if reply and not reply.budget.remaining() and mic.frames.empty():
+                reply.wait()
+                break
+            try:
+                frame = mic.frames.get(timeout=.2 if reply else 1)
+            except queue.Empty:
+                if reply and reply.ready.is_set() and (time.perf_counter() - stopped_at) * 1000 >= pauses.wait(reply.heard):
+                    break
+                if time.monotonic() - fresh < idle_s:
+                    continue
+                frame = None
+            fresh = time.monotonic()
+            if frame is RETRY:
+                continue
+            if frame is None or frame is SEND:
+                sent, final = frame is SEND, frame is None
+                if reply and resumed:
+                    resume()  # even the last 30–90 ms can complete a word or number
+                if not reply and frames:
+                    reply = prepare()
                 if reply:
-                    reply.ready.wait(20)
+                    reply.wait()
                 break
             loud = level(frame) > threshold
             if not frames:
                 before = (before + [frame])[-10:]
                 if loud:
-                    frames, voiced, quiet, before = list(before), 1, 0, []
+                    frames, voiced, before = list(before), 1, []
                     stopped_at = time.perf_counter()
                 elif time.monotonic() - waiting > idle_s:
                     return
                 continue
-            frames.append(frame)
+            if not full:
+                frames.append(frame)
             if reply and loud and not full:
                 resumed += 1
-                if resumed < RESUME_FRAMES:    # one click is not someone talking
-                    quiet += 1
+                if resumed < RESUME_FRAMES:
                     continue
-            elif reply:
-                resumed = 0
-            if full:
-                quiet += 1
-            elif loud:
+                resume()
+                continue
+            resumed = 0
+            if loud and not full:
                 voiced += 1
                 quiet, stopped_at = 0, time.perf_counter()
-                if reply:                      # they carried on, so the draft is stale
-                    resumed = 0
-                    reply.cancel()
-                    if reply.heard is None:
-                        reply.job.result()
-                    pieces.append(reply.heard or "")
-                    reply = None
-                    transcriber.begin(frames[-(RESUME_FRAMES + 5):])
-                    continue
             else:
                 quiet += 1
             if reply is None:
                 if started:
                     transcriber.feed(frame)
-                elif voiced * frame_ms >= min_speech_ms:   # surely speech, not a click
+                elif voiced * frame_ms >= min_speech_ms:
                     transcriber.begin(frames)
                     started = True
                 full = started and len(frames) * frame_ms >= max_turn_s * 1000
@@ -296,25 +371,53 @@ def converse(mic, threshold, level, frame_ms, min_speech_ms, max_turn_s, idle_s,
                     if not started:
                         before, frames, voiced, quiet = frames[-10:], [], 0, 0
                         continue
-                    get_text, earlier = transcriber.finish(), " ".join(p for p in pieces if p)
-                    reply = Reply(lambda: f"{earlier} {get_text()}".strip(), think, say)
-                    pieces = []
-            elif reply.ready.is_set() and quiet * frame_ms >= (TRAILING_MS if trailing(reply.heard) and not full else COMMIT_MS):
+                    reply = prepare()
+            elif reply.ready.is_set() and (full or mic.frames.empty() and quiet * frame_ms >= pauses.wait(reply.heard)):
                 break
-        if reply is None:                      # they pressed send and nothing had been said
-            on_error and on_error()
-            continue
-        if not reply.ready.is_set():           # pressed send, and no answer in 20 seconds
-            reply.cancel()
-            reply.error = TimeoutError("no reply in time")
-        if reply.error:
-            print(f"  That turn failed, try again: {str(reply.error)[-200:]}", flush=True)
-            mic.drop_backlog()
+
+        if not reply:
+            if final:
+                return
             if on_error:
                 on_error()
             continue
-        if not reply.heard:                    # they spoke and no words came back: say so, or they wait for an answer that is not coming
-            if on_error and (sent or voiced * frame_ms >= 2 * min_speech_ms):
+        # Don't put model wait time into the recording or resend it to STT.
+        end = len(frames) - max(0, quiet - PREPARE_MS // frame_ms)
+        pcm = b"".join(frames[:min(end, max_turn_s * 1000 // frame_ms)])
+        def departing():
+            return bool(departure and departure.is_set())
+
+        while reply.error and not final and not departing() and on_retry:
+            reply.cancel()
+            on_retry()
+            until = time.monotonic() + idle_s
+            while True:
+                try:
+                    choice = mic.frames.get(timeout=max(0, until - time.monotonic()))
+                except queue.Empty:
+                    choice = None
+                if choice is None or choice is RETRY:
+                    break
+            final = choice is None
+            # A hang-up still needs the final decision, even after TTS failed.
+            if final and reply.text is None and not reply.heard:
+                break
+            words = reply.heard
+            prepared = (reply.text, reply.mood) if reply.text is not None else None
+            reply = Reply(lambda: words or transcriber.recover(pcm), think, say, departure, prepared)
+            reply.wait()
+        # TTS is irrelevant after hang-up. Keep an already completed assessment.
+        if (reply.error and not (departing() and reply.text is not None)) or not reply.heard:
+            if (final or departing() or getattr(mic, "left", False)) and (reply.error or voiced * frame_ms >= min_speech_ms):
+                if on_unverified:
+                    on_unverified()
+                return
+            if on_error and (reply.error or sent or voiced * frame_ms >= 2 * min_speech_ms):
                 on_error()
-        elif not on_reply(b"".join(frames), reply, stopped_at):
+        else:
+            reply.speech_s = voiced * frame_ms / 1000
+            pauses.spoke(reply.heard, reply.speech_s)
+            if not on_reply(pcm, reply, stopped_at):
+                return
+        if final:
             return

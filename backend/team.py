@@ -131,8 +131,26 @@ class Team:
 
     # ---- calls ----
 
-    def start(self, id, scenario, code, public):
-        self.ask("POST", "/rest/v1/calls", json={"id": id, "scenario": scenario, "code": code, "public_link": public})
+    def start(self, id, scenario, code, public, ticket):
+        """Return the database timestamp. The hold ticket never goes to the browser or recording."""
+        return self.ask("POST", "/rest/v1/rpc/reserve_call", json={
+            "call_id": id, "scenario_id": scenario, "version_info": code, "is_public": public, "ticket": ticket},
+            timeout=10).json()
+
+    def settle(self, id, ticket, played):
+        for attempt in range(2):
+            try:
+                ok = self.ask("POST", "/rest/v1/rpc/settle_call",
+                              json={"held_id": id, "ticket": ticket, "played": played}, timeout=5).json()
+                if not ok:
+                    raise TeamError("The call reservation has expired.")
+                return
+            except TeamError:
+                if attempt:
+                    raise
+
+    def campaign(self):
+        return self.ask("POST", "/rest/v1/rpc/my_campaign", json={}, timeout=8).json()
 
     @staticmethod
     def proof():

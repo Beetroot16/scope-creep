@@ -15,8 +15,8 @@ function goalOf(scenario, game, seconds) {
     };
   }
   if (scenario.kind === "persuade") return { label: "Convinced", now: `${game.offer || 0}%`, need: "a yes", done: (game.offer || 0) / 100 };
-  if (scenario.kind === "refuse") return { label: "You have given", now: "Nothing", need: "to say no, then hang up", done: 1 - game.meter / scenario.meter_start };
-  return { label: "Time on the line", now: clock(seconds), need: clock(scenario.target_s), done: seconds / scenario.target_s };
+  if (scenario.kind === "refuse") return { label: "Status", now: game.disclosed ? "Gave in" : "On guard", need: "to say no, then hang up", done: 1 - game.meter / scenario.meter_start };
+  return { label: "Active time", now: clock(seconds), need: clock(scenario.target_s), done: seconds / scenario.target_s };
 }
 
 /**
@@ -26,7 +26,9 @@ function goalOf(scenario, game, seconds) {
 export default function Call({ scenario, call, onHangUp, intro = null }) {
   const before = waiting(intro, call);
   const game = call.game || { meter: scenario.meter_start, offer: scenario.open };
-  const goal = goalOf(scenario, game, call.seconds);
+  const seconds = scenario.kind === "stall" ? game.elapsed || 0 : call.seconds;
+  const goal = goalOf(scenario, game, seconds);
+  const action = call.phase === "retry" || (call.phase === "talking" && call.interruptible && !call.muted);
   const done = Math.max(0, Math.min(1.18, goal.done || 0));
   const who = scenario.cast.find(c => c.id === call.who) || scenario.cast.find(c => c.name === call.speaker) || scenario.cast[0];
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
@@ -51,6 +53,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
     listening: call.muted ? "You are muted" : "Your turn. Speak.",
     missed: call.muted ? "You are muted" : "Missed that. Say it again.",
     sending: "Sending…",
+    retry: "Answer saved",
     thinking: `${who.name} is thinking…`,
     leaving: "You hung up",
   }[call.phase] || "";
@@ -58,9 +61,9 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const length = call.caption.length;
 
   return (
-    <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
+    <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !game.safety && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
       <div className="call-place"><CallBackdrop scenario={scenario} /></div>
-      <header className="call-top"><span>{scenario.title}</span>{!before && <span className="clock">{clock(call.seconds)}</span>}</header>
+      <header className="call-top"><span>{scenario.title}</span>{!before && scenario.kind !== "stall" && <span className="clock">{clock(seconds)}</span>}</header>
 
       <div className="meter" data-jolt={kick}>
         <div className="meter-label">
@@ -90,7 +93,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
         {scenario.cast.map((c, i) => {
           const active = c.id === who.id;
           return <Character key={c.id} id={c.id} size={three ? (i ? 132 : 164) : two ? 214 : 318} tall={560} eyes={three ? (i ? 132 : 112) : two ? 124 + i * 16 : 150}
-                            mood={moodFor(game.meter, scenario.gentle)} heat={heatFor(game.meter, scenario.gentle)} speaking={active && call.phase === "talking"} state={active ? state : "idle"}
+                            mood={moodFor(game.meter, game.safety || scenario.gentle)} heat={heatFor(game.meter, game.safety || scenario.gentle)} speaking={active && call.phase === "talking"} state={active ? state : "idle"}
                             className={`${spot(scenario.cast, i)} ${two && !active ? "aside" : ""}`} />;
         })}
       </div>
@@ -99,10 +102,13 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 
-      {!before && <div className="dock" data-mine={mine || undefined} data-muted={call.muted || undefined}>
+      {!before && <div className="dock" data-action={action || undefined} data-mine={mine || undefined} data-muted={call.muted || undefined}>
         <button className="dock-mic" aria-label={call.muted ? "Unmute your microphone" : "Mute your microphone"} title={call.muted ? "Unmute" : "Mute"} onClick={() => call.mute?.()}>{call.muted ? <MicOff /> : <Mic />}</button>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
+        {action && (call.phase === "retry"
+          ? <button className="dock-action" onClick={call.retry}>Retry</button>
+          : <button className="dock-action" onClick={call.interrupt}>Talk now</button>)}
         {mine && <button className="dock-send" aria-label="Done speaking, send" title="Done speaking, send" onClick={() => call.send?.()}><Send /></button>}
         <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
       </div>}

@@ -3,6 +3,7 @@ import { sayBack } from "../api.js";
 import { Character, sceneOf, spot } from "../cast.jsx";
 import { together } from "../format.js";
 import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
+import Replay from "./Replay.jsx";
 import "../result-extras.css";
 
 /** The moment the game says decided the call (Game._moments): the best thing the player said if they won, the weakest if they lost. */
@@ -88,13 +89,13 @@ export const Note = ({ coach }) => (
 
 const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1f"];
 
-export default function Result({ scenario, result, coach, next, turns = [], beat = 0, tokens, onNext, onAgain, onBack }) {
+export default function Result({ scenario, result, coach, next, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
-  const stopped = result.reason === "harm";      // the player spoke of hurting themselves: no score, no stamp, only where to find help
+  const stopped = ["harm", "unverified"].includes(result.reason);      // the player spoke of hurting themselves: no score, no stamp, only where to find help
   const gentle = scenario.gentle || stopped;       // a sincere call: nobody gloats and nobody fumes
   const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" || result.reason === "cut" ? "furious" : "smug";
-  const record = result.won && result.score > result.before;
+  const record = !result.practice && result.won && result.score > result.before;
   const turned = turningPoint(turns, result.turned);
 
   async function share() {
@@ -126,18 +127,28 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
       <p className="who dots"><span>{together(scenario)}</span><span>{scenario.title}</span></p>
       <h1 className="display verdict">{result.verdict || (result.won ? "You won" : "You lost")}</h1>
       <p className="detail">{result.detail}</p>
-      {result.ask?.words > 0 && (
+      {result.practice && <p className="asked"><b>Practice</b> · Your best score and campaign stay the same.</p>}
+      {!stopped && result.ask?.words > 0 && (
         <p className="asked">You named your number after <b>{result.ask.words} words</b>{result.ask.turn > 1 ? `, on your turn ${result.ask.turn}` : ""}. {result.ask.words <= 25 ? "Straight to it." : result.ask.words >= 70 ? "Get there sooner." : ""}</p>
       )}
 
       {!stopped && <p className="score">
         <b className="display"><Count to={result.score} /></b>
-        <span>points{record && <em>New best</em>}{!record && result.before > 0 && <small>Your best: {result.before}</small>}</span>
+        <span>points{record && <em>New best</em>}{!record && !result.practice && result.before > 0 && <small>Your best: {result.before}</small>}</span>
       </p>}
 
-      {typeof tokens === "number" && <p className="asked">This call used <b>1 token</b>. You have <b>{tokens} left</b>. The call is saved in My profile.</p>}
+      {!stopped && !result.practice && scenario.pack !== "Yours" && typeof result.points === "number" && tokens !== undefined &&
+        <p className="asked">Leaderboard score <b>{result.points} / 100</b></p>}
+      {result.skills && <ul className="scam-skills" aria-label="Scam skills">
+        {[["recognised", "Spotted the scam"], ["refused", "Refused the request"], ["verified", "Chose an independent check"], ["prompt", "Ended the call promptly"]].map(([key, label]) =>
+          <li key={key} data-earned={result.skills[key] || undefined}>
+            <span aria-label={result.skills[key] ? "Earned" : "Missed"}>{result.skills[key] ? <Check size={15}/> : <Cross size={15}/>}</span>{label}
+          </li>)}
+      </ul>}
 
-      {beat > 0 && (
+      {!stopped && typeof tokens === "number" && <p className="asked">This call used <b>1 token</b>. You have <b>{tokens} left</b>. The call is saved in My profile.</p>}
+
+      {!stopped && !result.practice && beat > 0 && (
         <p className="dared" data-won={result.score > beat || undefined}>
           {result.score > beat ? `You beat the challenge of ${beat}.` : result.score === beat ? `You matched the challenge of ${beat}. One more point.` : `The challenge was ${beat}. You were ${beat - result.score} short.`}
         </p>
@@ -145,33 +156,43 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
 
       {turned && !stopped && (
         <section className="turned" aria-label="The moment it turned">
-          <h2>The moment it turned</h2>
+          <h2>{turned.good ? "What changed their mind" : "Where you lost ground"}</h2>
           <div className="turned-said">
             <p><small>You</small>{turned.said}</p>
             <b className={turned.good ? "up" : "down"}>{turned.text}</b>
           </div>
           {turned.reply && <p className="turned-reply"><small>{turned.from || scenario.cast[0].name}</small>{turned.reply}</p>}
+          {turned.why && <p className="turned-why">{turned.why}</p>}
           {!result.won && coach?.try_saying && <p className="turned-try"><small>Try instead</small>{coach.try_saying}</p>}
         </section>
       )}
 
-      {coach !== null && (
+      {!stopped && <aside className="lesson">
         <section className="coach" aria-live="polite">
-          {coach === undefined ? <p className="writing">Your coach is writing notes<i>.</i><i>.</i><i>.</i></p> : (
+          {coach === null ? <p role="status">Coaching is unavailable for this call.</p> : coach === undefined ? <p className="writing">Your coach is writing notes<i>.</i><i>.</i><i>.</i></p> : (
             <>
               <Note coach={coach} />
               {coach.try_saying && <SayIt line={coach.try_saying} lang={coach.lang || scenario.lang} />}
             </>
           )}
         </section>
-      )}
 
-      <div className="more">
-        <button className="soft" onClick={share}><Share />{shared ? "Copied. Paste it anywhere." : "Send this to a friend"}</button>
+        {onRetry && <div className="review-actions">
+          {result.retry && Number.isInteger(result.weakest) && (
+            <button className="soft practice" onClick={onRetry}><Again size={21} />Retry turn {result.weakest + 1}<Arrow size={21}/></button>
+          )}
+          {!scenario.gentle && !result.hard && !result.practice && result.again && onHarder &&
+            <button className="soft" onClick={onHarder}>Try a harder version<Arrow size={21}/></button>}
+          <Replay scenario={scenario} turns={turns} result={result} me={me} />
+        </div>}
+      </aside>}
+
+      {!stopped && <div className="more">
+        {!result.practice && scenario.pack !== "Yours" && <button className="soft" onClick={share}><Share />{shared ? "Copied. Paste it anywhere." : "Send this to a friend"}</button>}
         <button className="soft" onClick={onBack}>All calls</button>
-      </div>
+      </div>}
 
-      {next
+      {stopped ? <Go className="stick" onClick={onBack}>All calls</Go> : next
         ? <Go className="stick" onClick={onNext}>Next call: {next.cast[0].name}</Go>
         : <Go className="stick" onClick={onAgain} icon={<Again />}>{gentle ? "Try it again" : result.won ? "Call again, beat your score" : "Call again"}</Go>}
     </main>

@@ -1,0 +1,134 @@
+"""Run the real microphone queue, streaming, recording and scoring with local speech doubles."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import threading
+import unittest
+from unittest.mock import patch
+
+import server
+from scenarios import BY_ID
+from test_playback import Socket
+from test_rules import Script
+from test_voice import Transcript
+
+LOUD = b"\x10\x00" * (server.FRAME_BYTES // 2)
+QUIET = bytes(server.FRAME_BYTES)
+
+
+class SimulatedCall(unittest.TestCase):
+    def run_call(self, actions, *words, scenario="kyc", score=None, fail_after=None, save=True, ack="played"):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        scenario = BY_ID[scenario]
+        client = Script(score)
+        socket, transcriber = Socket(), Transcript(*words)
+        client.text_to_speech = self
+        socket.ack = ack
+        self.lines = 0
+        self.fail_after = fail_after
+        events, open_calls = iter(actions), []
+        send = socket.send
+
+        def received(message):
+            send(message)
+            if isinstance(message, bytes):
+                return
+            if json.loads(message)["t"] in ("listening", "retry"):
+                for m in next(events, ("hangup",)):
+                    socket.inbox.put(m)
+
+        socket.send = received
+        with patch.object(server, "ROOT", Path(folder.name)), patch.object(server, "SAVE", save), \
+             patch.object(server.turns, "LiveTranscriber", side_effect=[transcriber, Transcript(*([""] * len(words)))]), \
+             patch.object(server, "speech_detector", return_value=None), \
+             patch.object(server.nearby, "near", return_value=lambda frame: frame == LOUD):
+            record = server.Recording(scenario, [], {}, "Local", "owner")
+            record.data["started_at"] = "2026-12-27T00:00:00Z"
+            call = server.Call(client, socket, scenario, [], record)
+            try:
+                call.run(on_open=lambda: open_calls.append(True))
+            finally:
+                socket.inbox.put(None)
+                record.close()
+        return [m for m in socket.sent if isinstance(m, dict)], open_calls, record.data
+
+    def convert_stream(self, **kwargs):
+        self.lines += 1
+        yield b"\x20\x00" * 480
+        if self.fail_after and self.lines >= self.fail_after:
+            raise OSError("stream dropped after the first audio chunk")
+        yield bytes(960)
+
+    def test_original_scam_timing_repro(self):
+        for end in ([LOUD] * 12 + ["hangup"], [LOUD] * 12 + [QUIET] * 15 + ["hangup"],
+                    [LOUD] * 12 + ["send", "hangup"], [LOUD] * 12 + ["send"]):
+            with self.subTest(frames=len(end)):
+                messages, opened, data = self.run_call([[LOUD] * 12 + ["send"], end], "Hello", "My OTP is 765432.")
+                result = next(m["result"] for m in messages if m["t"] == "result")
+                self.assertEqual((result["reason"], result["score"], result["turns"]), ("failed", 0, 2))
+                self.assertEqual(len(opened), 1)
+                self.assertEqual(data["turns"][-1]["heard"], "My OTP is 765432.")
+                self.assertEqual(data["result"]["won"], False)
+                self.assertTrue(data["complete"])
+
+    def test_hangup_after_first_spoken_answer_gets_scored(self):
+        messages, _, _ = self.run_call([[LOUD] * 12 + ["hangup"]], "No, I won't tell you.", score={"refused": True})
+        result = next(m["result"] for m in messages if m["t"] == "result")
+        self.assertTrue(result["won"])
+        self.assertEqual(result["turns"], 1)
+        self.assertEqual(self.lines, 1)
+
+    def test_interrupted_stream_cannot_lose_a_terminal_outcome(self):
+        messages, _, data = self.run_call([[LOUD] * 12 + ["send"]], "My OTP is 123456.", fail_after=2)
+        self.assertEqual(data["result"]["reason"], "failed")
+        self.assertTrue(any(m["t"] == "result" for m in messages))
+
+    def test_no_save_keeps_no_coaching_or_promise_text(self):
+        _, _, data = self.run_call([[LOUD] * 12 + ["send"]], "I promise the puzzle by Friday.",
+                                   scenario="pm", score={"commitment_item": "puzzle", "deadline": "Friday"}, save=False)
+        self.assertEqual(data["turns"], [])
+        self.assertNotIn("puzzle", json.dumps(data))
+        self.assertNotIn("shown", data)
+        self.assertIsNone(data["context"])
+
+    def test_silent_hangup_never_wins(self):
+        messages, _, data = self.run_call([[QUIET] * 5 + ["send", "hangup"]], scenario="insurance")
+        self.assertFalse(any(m["t"] == "result" for m in messages))
+        self.assertIsNone(data["result"])
+
+    def test_opening_playback_must_succeed(self):
+        with self.assertRaises(ConnectionError):
+            self.run_call([], ack="audio_error")
+
+    def test_no_save_does_not_keep_character_or_scenario_text(self):
+        _, _, data = self.run_call([[LOUD] * 12 + ["hangup"]], "Please reconsider.", scenario="pm", save=False)
+        self.assertNotIn("Mehta", json.dumps(data))
+
+    def test_dashboard_reads_current_and_legacy_turns_without_rescoring(self):
+        import insights
+        _, _, data = self.run_call([[LOUD] * 16 + ["send"]], "I need the client demo.", scenario="pm",
+                                   score={"push": "good"})
+        data["turns"][1]["felt_delay_s"] = 1.04
+        data["turns"][1]["reply_delay_s"] = .58
+        dashboard = insights.load("new", data)
+        self.assertEqual(dashboard["turns"][1].get("felt"), 1.04)
+        self.assertFalse(dashboard["usage"]["estimated"])
+        self.assertEqual(dashboard["score"], data["result"]["score"])
+        data.pop("usage")
+        data.pop("context")
+        data["turns"][1].pop("felt_delay_s")
+        old = insights.load("old", data)
+        self.assertTrue(old["usage"]["estimated"])
+        self.assertEqual(old["turns"][-1]["offer"], dashboard["turns"][-1]["offer"])
+        self.assertEqual(old["turns"][-1]["delay"], .58)
+
+    def test_dashboard_distinguishes_startup_failures_and_unrated_calls(self):
+        import insights
+        _, _, data = self.run_call([[LOUD] * 12 + ["hangup"]], "I am in distress.", score={"harm": True})
+        shown = insights.load("safety", data)
+        self.assertNotEqual(shown["outcome"], "lost")
+        self.assertIsNone(shown["score"])
+        data.update(result=None, ended="startup_failed")
+        shown = insights.load("failed", data)
+        self.assertIn("start", shown["ending"].lower())

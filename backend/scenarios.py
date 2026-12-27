@@ -181,7 +181,7 @@ Asking about EMI or stock is only a question. Running the guitar down or calling
         "title": "Sir, Ek Minute",
         "cast": [{"id": "agent", "name": "Priya", "role": "Insurance telecaller", "voice": "ritu_hi_insurance", "gender": "f"}],
         "brief": "An insurance telecaller has you on the line. Today, you waste her time for a change.",
-        "goal": "Keep her on the call for 2 minutes without her realising. Sound interested. Every extra second is points.",
+        "goal": "Keep her talking for 2 active minutes. The clock counts your answers and her replies after each exchange. Silence earns nothing.",
         "you": "a person who picked up a sales call",
         "seen": "someone from your list of numbers who picked up",
         "target_s": 120,

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { myCall, myCalls, myRecording } from "../auth.js";
 import { Character, sceneOf } from "../cast.jsx";
-import { clock, together } from "../format.js";
+import { countsForProgress } from "../progress.js";
+import { amount, clock, together } from "../format.js";
 import { WAYS, setSpokenTo, spokenTo } from "../me.js";
 import { Arrow, Check, Tokens } from "../ui.jsx";
 import { Note } from "./Result.jsx";
@@ -48,6 +49,7 @@ function PastCall({ me, call, scenarios, onBack }) {
   useEffect(() => () => { if (sound.startsWith("blob:")) URL.revokeObjectURL(sound); }, [sound]);
 
   const turns = shown?.turns || [], result = shown?.result;
+  const stopped = ["harm", "unverified"].includes(result?.reason);
   const losses = turns.map((t, i) => ({ ...t, i, by: i ? t.meter - turns[i - 1].meter : 0 })).filter(t => t.by < 0 && t.heard).sort((a, b) => a.by - b.by).slice(0, 3);
   const listen = () => { setSound("loading"); myRecording(me, call.id).then(setSound).catch(() => setSound("none")); };
 
@@ -62,21 +64,22 @@ function PastCall({ me, call, scenarios, onBack }) {
         {shown === null && <p className="empty">The details of this call were not kept. Calls from before profiles existed only have a score.</p>}
         {shown && (
           <>
+            {result?.practice && <p className="soft-line">Practice · This attempt doesn’t affect your progress.</p>}
             <section className="ended" data-won={result?.won || undefined}>
               <div><b>{result ? result.verdict || (result.won ? "You won" : "You lost") : "You hung up"}</b><p>{result ? result.detail : "The call ended before there was a result."}</p></div>
-              {result && <span className="display">{result.score}</span>}
+              {result && !stopped && <span className="display">{result.score}</span>}
             </section>
 
-            {turns.length > 1 && <section><h2>{shown.meter}</h2><Patience turns={turns} name={shown.meter} picked={picked} onPick={setPicked} /></section>}
+            {!stopped && turns.length > 1 && <section><h2>{shown.meter}</h2><Patience turns={turns} name={shown.meter} picked={picked} onPick={setPicked} /></section>}
 
-            {losses.length > 0 && (
+            {!stopped && losses.length > 0 && (
               <section>
                 <h2>{shown.kind === "refuse" ? "Where the caller lost their grip" : "Where you lost them"}</h2>
                 <ul className="losses">{losses.map(t => <li key={t.i}><b>{t.by}</b><p>{t.heard}{t.lines?.[0] && <small>{t.lines[0].name}: {t.lines[0].text}</small>}</p></li>)}</ul>
               </section>
             )}
 
-            {shown.debrief && <section className="coach"><Note coach={shown.debrief} /></section>}
+            {!stopped && shown.debrief && <section className="coach"><Note coach={shown.debrief} /></section>}
 
             {turns.length > 0 && (
               <section>
@@ -89,7 +92,9 @@ function PastCall({ me, call, scenarios, onBack }) {
                     <li key={i}>
                       {t.heard && <p className="you"><small>You</small>{t.heard}</p>}
                       {t.lines?.map((l, n) => <p key={n}><small>{l.name}</small>{l.text}</p>)}
-                      <em>{shown.meter}: {t.meter}</em>
+                      {!stopped && <em>{shown.meter} {t.meter}
+                        {t.offer != null && shown.kind === "number" && " · " + amount(shown, t.offer)}
+                        {t.offer != null && shown.kind === "persuade" && " · " + t.offer + "% convinced"}</em>}
                     </li>
                   ))}
                 </ol>
@@ -118,7 +123,7 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
     const load = () => myCalls().then(all => {
       if (gone) return;
       setCalls(all);
-      if (all[0] && !all[0].saved && tries++ < 6) timer = setTimeout(load, 5000);      // the last call is still being saved
+      if (all[0] && !all[0].saved && all[0].reason !== "startup_failed" && tries++ < 6) timer = setTimeout(load, 5000);      // the last call is still being saved
     }).catch(() => { if (!gone) setProblem("Could not load your calls."); });
     load();
     return () => { gone = true; clearTimeout(timer); };
@@ -128,7 +133,7 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
   if (open) return <PastCall me={me} call={open} scenarios={scenarios} onBack={() => setOpen(null)} />;
 
   const best = new Map();
-  for (const c of calls || []) if (c.score != null) {
+  for (const c of calls || []) if (countsForProgress(c)) {
     const old = best.get(c.scenario) || { score: 0, won: false };
     best.set(c.scenario, { score: Math.max(old.score, c.score), won: old.won || c.won });
   }
@@ -175,8 +180,8 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
                   <button disabled={!c.saved} onClick={() => setOpen(c)}>
                     {scenario && <div className="past-face" style={sceneOf(scenario)}><Character id={scenario.cast[0].id} size={62} tall={92} eyes={42}/></div>}
                     <span><b>{titleOf(c, scenarios)}</b><small>{[callerOf(c, scenarios), when(c.started_at), paid(c.play_tokens)].filter(Boolean).join(" / ")}</small>
-                      <small>{c.saved ? c.verdict || "You hung up" : "Not saved yet"}</small></span>
-                    {c.score != null && <em data-won={c.won || undefined}>{c.won ? "Won" : "Lost"} {c.score}</em>}
+                      <small>{c.practice && "Practice · "}{c.reason === "startup_failed" ? "Call didn’t start" : c.saved ? c.verdict || "You hung up" : "Saving…"}</small></span>
+                    {c.score != null && !["harm", "unverified", "startup_failed"].includes(c.reason) && <em data-won={c.won || undefined}>{c.won ? "Won" : "Lost"} {c.score}</em>}
                   </button>
                 </li>;
               })}

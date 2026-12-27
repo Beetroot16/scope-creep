@@ -12,6 +12,18 @@ export async function loadCalls() {
   return response.json();
 }
 
+// Public-link guests have no login. Isolate their temporary server data per tab session.
+let guest;
+export function guestId() {
+  if (guest) return guest;
+  try { guest = sessionStorage.getItem("scopecreep.guest"); } catch { /* private window */ }
+  if (!guest) {
+    guest = crypto.randomUUID();
+    try { sessionStorage.setItem("scopecreep.guest", guest); } catch { /* memory only */ }
+  }
+  return guest;
+}
+
 export function openCallSocket() {
   const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/call");
   socket.binaryType = "arraybuffer";
@@ -103,16 +115,24 @@ export async function sayBack(target, onLevel = () => {}, lang) {
 }
 
 /** A call the player described: the server writes the caller and returns the call, ready to play. */
-export async function makeCall(text, food) {
+async function customRequest(request) {
   const proof = await token().catch(() => null);
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/make");
-    socket.onopen = () => socket.send(JSON.stringify({ text, food, token: proof }));
+    const timer = setTimeout(() => socket.close(), request.list ? 10000 : 130000);
+    socket.onopen = () => socket.send(JSON.stringify({ ...request, token: proof, guest: proof ? undefined : guestId() }));
     socket.onmessage = ({ data }) => {
-      const { call, error } = JSON.parse(data);
-      call ? resolve(call) : reject(new Error(error));
+      const { call, calls, error } = JSON.parse(data);
+      call || calls ? resolve(call || calls) : reject(new Error(error));
       socket.close();
     };
-    socket.onclose = () => reject(new Error("The game server is not answering. Try again in a moment."));      // ignored once there is an answer
+    socket.onclose = () => {
+      clearTimeout(timer);
+      reject(new Error("The game server is not answering. Try again in a moment."));
+    };
   });
 }
+
+
+export const makeCall = (text, food) => customRequest({ text, food });
+export const customCalls = () => customRequest({ list: true });

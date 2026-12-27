@@ -17,6 +17,7 @@ export const waiting = (intro, call) => Boolean(intro) && BEFORE.includes(call.p
  */
 export default function Intro({ scenario, call, intro }) {
   const up = waiting(intro, call);
+  const { retry, turn, hard } = intro.options || {};
   const blocked = call.phase === "blocked";
   const mic = useMic();
   // Ask for the microphone before the call can be picked up. Signing in reloads the page, so that comes first.
@@ -24,7 +25,7 @@ export default function Intro({ scenario, call, intro }) {
   // Callers speak Hindi, which needs to know who it is speaking to. Asked once, before the first call.
   const [change, setChange] = useState("");             // the player wants to answer one of them again
   const [, answered] = useState(0);
-  const ask = intro.quiet || call.phase === "asking" ? "" : change || unknown(scenario);
+  const ask = retry || intro.quiet || call.phase === "asking" ? "" : change || unknown(scenario);
   const [slow, setSlow] = useState(false);              // the browser has been asking for the microphone for a while
   const latest = useRef(null), main = useRef(null), card = useRef(null);
   latest.current = intro;
@@ -77,10 +78,11 @@ export default function Intro({ scenario, call, intro }) {
   const many = scenario.cast.length;
   return (
     <section className="intro" ref={card} aria-label="Incoming call" data-gone={!up || undefined} inert={!up} aria-hidden={!up || undefined}>
-      <p className="ringing"><i />{many > 2 ? "Incoming group call" : many > 1 ? "Incoming situation" : "Incoming call"}</p>
+      <p className="ringing"><i />{retry ? "Practice · Turn " + turn : hard ? "Hard mode" : many > 2 ? "Incoming group call" : many > 1 ? "Incoming situation" : "Incoming call"}</p>
       <h2 className="intro-who"><b className="display">{together(scenario)}</b><span className="dots">{scenario.cast.map(c => <span key={c.id}>{c.role}</span>)}</span></h2>
-      {intro.beat > 0 && <p className="dare"><b>Challenge</b>Beat {intro.beat} points</p>}
-      <p className="situation">{scenario.brief}</p>
+      {!retry && intro.beat > 0 && <p className="dare"><b>Challenge</b>Beat {intro.beat} points</p>}
+      <p className="situation">{retry ? "Pick up where you left off. You’ll hear the last line again, with your earlier promises intact. Practice doesn’t change your score or unlock calls." : scenario.brief}</p>
+      {hard && <p className="asked">Same situation, less room to manoeuvre.</p>}
       <p className="mission"><small>To win this call</small>{scenario.goal}</p>
       {blocked && !needsMic && !ask && <p className="intro-problem" role="alert">{call.problem}</p>}
       {intro.notice && <p className="intro-problem" role="alert">{intro.notice}</p>}
@@ -98,7 +100,7 @@ export default function Intro({ scenario, call, intro }) {
         {intro.needsSignIn && " Sign in with Google to play. Each call uses 1 token."}
         {typeof intro.tokens === "number" && ` This call uses 1 of your ${intro.tokens} ${intro.tokens === 1 ? "token" : "tokens"}.`}
         {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}
-        {!intro.quiet && !ask && <WhoLine scenario={scenario} onChange={setChange} />}
+        {!retry && !intro.quiet && !ask && <WhoLine scenario={scenario} onChange={setChange} />}
         {intro.recording && " This call is recorded (voice and text) so the team can improve the game. Your speech is processed by Sarvam AI."}
       </p>
     </section>
