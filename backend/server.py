@@ -58,6 +58,7 @@ from websockets.sync.server import serve
 
 import custom
 import gender
+import nearby
 import scenarios
 from roman import roman_all
 import turns
@@ -374,7 +375,7 @@ class Call:
             began = time.monotonic()
             timer.start()
             self.send(t="listening")
-            turns.converse(self.mic, 0.5, speech_detector(), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
+            turns.converse(self.mic, 0.5, nearby.near(speech_detector(), FRAME_MS), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
                            transcriber, game.think, self.say, self.on_reply, lambda: self.send(t="again"))
             ended = "hung_up" if self.mic.closed else game.over or ("hung_up" if self.mic.left else "timeout" if timed_out.is_set() else "left")
         except (ConnectionClosed, ConnectionError):

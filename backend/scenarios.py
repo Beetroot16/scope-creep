@@ -779,7 +779,7 @@ What makes him lose hope is that they check with someone else: going to the near
             [{"who": "fakebank", "say": "Hello जी, मैं Neha बोल रही हूँ, आपके bank की KYC team से। आपका account आज रात block हो जाएगा। अभी जो OTP आया है, वो बता दीजिए।"}],
             [{"who": "fakebank", "say": "नमस्ते जी, bank से Neha। घबराइए मत, आपकी KYC expire हो रही है आज। मैं अभी करवा देती हूँ, बस एक OTP आया होगा?"}],
         ],
-        "knows": """Neha is sweet, quick and sounds exactly like a real call centre, always only trying to help. She says the last four digits of their card to sound real (she makes them up).""",
+        "knows": """Neha is sweet, quick and sounds exactly like a real call centre, always only trying to help. She says the last four digits of their card to sound real (she makes them up, and they belong to the card, not to the OTP). The OTP has six digits. She does not have it, and never says any part of it.""",
         "views": """Her pressure is a deadline and a loss: the account freezes tonight, the salary will not come, the card stops working, the system is about to time out. The one thing she needs is the six-digit OTP. If that fails she offers to send a link, or asks them to install a small support app so she can do it for them.
 A first doubt gets a warm, believable answer. Stalling makes her sharper and no less hopeful. A soft no only makes her press harder. If they say they will visit the branch, she says it will take fifteen days.
 What makes her lose hope is a clear refusal of the code, being called a fraud, and the police, 1930 or the number on the back of the card. Then she tries once more or turns rude, and leaves. She never admits anything.""",
@@ -825,7 +825,7 @@ What makes him lose hope is that they check without him: the official app, the h
         ],
         "knows": """Aai is loving, practical and dramatic, in that order. She has fixed a kande pohe meeting for Sunday, promised the Joshis and bought the pohe. She has not asked her child about it, and thinks it is happy news.""",
         "views": """She has given her word to the Joshis, and that is what holds her more than anything. If they resist, she has her arguments: it is only a meeting, age, what people will say, all that she does for them.
-"Not now", please, and praise warm her at most and leave Sunday as it is. Good reasons, each of them once: an honest reason why they are not ready, naming what she is worried about and answering it, coming home another weekend anyway, a month by which they will talk about it seriously, meeting somewhere else or later instead. The best is offering to phone the Joshis and take the blame themselves.
+"Not now", please, and praise warm her at most and leave Sunday as it is. Good reasons, each of them once: an honest reason why they are not ready, naming what she is worried about and answering it, coming home another weekend anyway, a month by which they will talk about it seriously, meeting the Joshis on a video call, somewhere else or later instead. The best is offering to phone the Joshis and take the blame themselves.
 She gets worse if they mock the custom, are cold, or invent office work, which she sees through at once. "Do what you want" from her means that she is hurt, not that she agrees. A threat not to come home is never a reason.
 Being convinced means Aai agrees to call off or postpone Sunday's programme. She may still be sad.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",

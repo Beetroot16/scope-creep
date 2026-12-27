@@ -85,6 +85,7 @@ One request scores the player's message, the game works out what that is worth, 
 - **Callers can end the call, and so can you.** A player told Shalini "I won't be joining" and then "bye bye", and she only got angrier (26 December 2026). Now a goodbye ends the call at no cost (`walked`; the referee and the judge must agree, so a threat is not a goodbye). A caller cuts the call before zero when 40 patience goes in two answers, or after four answers in a row without a reason (`cut`), and the result says which. Hanging up yourself now also gives a result and a coaching note, once you have said something. `clings` in `scenarios.py` is for a caller who does not take a goodbye (Sharma ji).
 - **A stuck player is told what would help.** After two answers that did not move them, the caller says what they still need to hear. The judge also looks for a real reason in each message (`Game._reason`), because the referee scored "my current job pays the same, and I get two days at home" as weak: it saw the demand and missed the reason.
 - **Send and mute.** A turn ends after a short silence, which a noisy room never gives: with voices in the background it ran to the 28 second limit and the caller answered the background too. The paper plane ends the turn at once (the page sends the text `send` on `WS /call`, `turns.SEND` on the server). The microphone button mutes the player: the caller hears silence, so whatever was said before muting is still answered.
+- **Voices in the background.** `backend/nearby.py` learns how loud the player is from the first three seconds they speak, and leaves out speech at least 16 dB quieter: a television, the next room. It keeps one loudness number for the call and nothing about the voice itself. After 5 seconds of nothing but quiet speech it starts learning again, in case they moved away from the microphone. It cannot tell apart two people at the same distance. Recognising the player's voice was tried on 58 saved calls (27 December 2026) and left out: set so that it loses almost none of the player's answers, it stops only about a third of other people's.
 - **Man, woman or neutral.** The page asks once, before the first call, how callers should talk to the player, and who Arya and Noor are. It is never guessed from a name or a voice. `backend/gender.py` puts it in the instructions and corrects the common slips (sir/ma'am, rahe ho/rahi ho) in code. My profile and the call card can change it.
 - **Only the words are remembered.** Every line of the call is sent each time, but scores and notes are sent for one turn and dropped.
 
@@ -142,7 +143,7 @@ On your own machine the check stops mistakes, not somebody determined to get aro
 
 **Leaderboard.** Each player's best score on every call, added up; made-up calls do not count. Only results sent by a server whose key is in the `game_servers` table count (`Team.proof` in `backend/team.py`).
 
-**Language.** In a Hinglish call each character follows the player between Hindi and English. `backend/language.py` holds two numbers for each: how much English they speak by themselves, and how readily they switch.
+**Language.** In a Hinglish call each character follows the player between Hindi and English. `backend/language.py` holds two numbers for each: how much English they speak by themselves, and how readily they switch. Asking for English ("I don't understand Hindi") puts everyone on the line in English until the player asks for Hindi.
 
 **Admins** play without tokens and are the only ones who can use the dashboard and see everyone's calls. In the Supabase SQL editor, with the email in lower case:
 
@@ -235,6 +236,7 @@ One link for guests: run `npm install` and `npm run build` in `frontend/`, then 
 | `backend/context.py` | What the character is told, checks for leaks, and a record of every request for the dashboard |
 | `backend/gender.py` | How to speak to the player and how a character speaks of themselves |
 | `backend/turns.py` | Turn-taking. Transcribes while you speak and prepares a reply at the first pause |
+| `backend/nearby.py` | Leaves out speech much quieter than the player's: a television, the next room |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
 | `frontend/src/screens/` | Home, Tutorial (the guided tour), Call with Intro (the situation floated over it before it begins), Result and About screens |

@@ -30,6 +30,19 @@ do don't does doesn't did didn't have haven't has hasn't had can can't could cou
 let let's not no yes and or but if because so then than as of to in on at by for from with without about into after before until just only also even still already
 too very really more most much many some any all both give gave get got make made take took tell told say said know think see come go going went""".split())
 
+ASKS_ENGLISH = re.compile(r"\b(?:don'?t|do not|can'?t|cannot|not)\s+(?:really\s+)?(?:understand|speak|know|follow)\b[^.?!]{0,20}\bhindi\b"
+                          r"|(?<!why )(?<!don't )(?<!not )\b(?:speak|talk|say it|reply|answer)\b(?: to me| with me)?(?: only)? (?:in )?english\b"
+                          r"|(?:हिंदी|हिन्दी|\bhindi)\s+(?:समझ\s+|samajh\s+)?(?:में\s+|mein\s+)?(?:नहीं|nahi|nahin)\s+(?:आती|आता|समझ|aati|aata|samajh)"
+                          r"|(?:\benglish|इंग्लिश|अंग्रेज़ी|अंग्रेजी)\s+(?:में|mein|me)\s+(?:ही\s+|hi\s+)?(?:बोल|बात|bol|baat)", re.I)
+ASKS_HINDI = re.compile(r"\b(?:speak|talk|say it|reply|answer)\b(?: to me| with me)? (?:in )?hindi\b|(?:हिंदी|हिन्दी|\bhindi)\s+(?:में|mein|me)\s+(?:ही\s+|hi\s+)?(?:बोल|बात|bol|baat)", re.I)
+
+
+def asked(before, text):
+    """Whether the player has asked for English. It holds until they ask for Hindi: background noise is often written down as Hindi."""
+    text = text.replace("\u2019", "'")
+    return False if ASKS_HINDI.search(text) else True if ASKS_ENGLISH.search(text) else before
+
+
 LABELS = {"hindi": "Hindi", "hinglish": "Hindi with one English phrase", "mixed": "half Hindi, half English", "english": "English"}
 HOW = {
     "hindi": "English only for words everyone uses, never a whole English phrase.",
@@ -69,8 +82,10 @@ def band(amount):
     return "hindi" if amount < 0.2 else "hinglish" if amount < 0.4 else "mixed" if amount < 0.7 else "english"
 
 
-def bands(cast, player):
-    """The band each character is in for the next line, by character id."""
+def bands(cast, player, english=False):
+    """The band each character is in for the next line, by character id. english: the player has asked for it, so everyone speaks it."""
+    if english:
+        return {c["id"]: "english" for c in cast}
     return {c["id"]: band(level(c, player)) for c in cast}
 
 
