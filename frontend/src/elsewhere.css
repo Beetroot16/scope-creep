@@ -1,0 +1,14 @@
+/* The page is open inside Instagram or another app, where Google will not sign anyone in. */
+.elsewhere { position: absolute; inset: 0; z-index: 60; display: grid; place-items: end center; padding: 14px; background: color-mix(in srgb, var(--ink) 62%, transparent); overflow: auto; }
+.elsewhere-box { width: 100%; max-width: 400px; padding: 20px 18px 10px; border-radius: 28px; background: var(--cream); color: var(--ink); outline: 0; animation: intro-in .4s var(--out) both; }
+.elsewhere h2 { font-size: 23px; line-height: 1.12; }
+.elsewhere p { margin-top: 7px; font-size: 15.5px; line-height: 1.3; }
+.elsewhere ol { margin: 11px 0 15px; padding-left: 21px; list-style: decimal; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.elsewhere li + li { margin-top: 4px; }
+.elsewhere-go, .elsewhere-copy { display: grid; place-items: center; width: 100%; min-height: 52px; padding: 0 14px; border-radius: 28px; background: var(--mint); color: var(--ink); font-size: 17px; font-weight: 750; text-decoration: none; }
+.elsewhere-copy { margin-top: 8px; background: var(--gold); }
+.elsewhere .elsewhere-link { margin-top: 8px; font-size: 14px; text-align: center; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.elsewhere .elsewhere-link:empty { display: none; }
+.elsewhere-more { display: flex; justify-content: space-between; margin-top: 4px; }
+.elsewhere-more button { min-height: 46px; padding: 0 10px; font-size: 14.5px; font-weight: 700; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .elsewhere-box { animation: none; } }

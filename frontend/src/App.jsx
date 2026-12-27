@@ -14,6 +14,7 @@ import Profile from "./screens/Profile.jsx";
 import Leaderboard from "./screens/Leaderboard.jsx";
 import Landing from "./screens/Landing.jsx";
 import Tutorial from "./screens/Tutorial.jsx";
+import Elsewhere, { insideApp } from "./screens/Elsewhere.jsx";
 
 const PAGES = { "#calls": "home", "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
 const RETURN_PAGE = "scopecreep.returnPage";
@@ -132,7 +133,9 @@ export default function App() {
     },
   });
 
-  function startSignIn() {
+  const [elsewhere, setElsewhere] = useState(false);
+  function startSignIn(anyway) {
+    if (insideApp && anyway !== true) return setElsewhere(true);      // a tap passes its event here
     try {
       if (screen === "profile" || screen === "leaderboard") sessionStorage.setItem(RETURN_PAGE, screen);
       else sessionStorage.removeItem(RETURN_PAGE);
@@ -240,5 +243,5 @@ export default function App() {
                    onNext={() => open(next)} onAgain={() => open(scenario)} onBack={home} />;
   } else page = <Home scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onLeaderboard={() => move(() => setScreen("leaderboard"))} onProfile={() => move(() => setScreen("profile"))} onPick={open} onTour={tour} onAbout={() => move(() => setScreen("about"))} />;
 
-  return <div className="phone" ref={phone}>{page}</div>;
+  return <div className="phone" ref={phone}>{page}{elsewhere && <Elsewhere onClose={() => setElsewhere(false)} onAnyway={() => { setElsewhere(false); startSignIn(true); }} />}</div>;
 }

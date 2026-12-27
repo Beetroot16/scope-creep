@@ -74,7 +74,7 @@ Saying his costs have not gone up, running down the tea, or threatening to go el
         "goal": "Get at least 30 days. Every extra day is bonus points.",
         "you": "a developer on Mehta's team",
         "seen": "a developer on your team",
-        "unit": "days", "open": 2, "target": 30, "limit": 60,
+        "unit": "days", "counts": "until the whole dashboard is finished", "open": 2, "target": 30, "limit": 60,
         "meter": "Mehta's patience", "meter_start": 65, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "pm", "say": "Hello, सुन। Client को नया dashboard चाहिए, परसों demo है। दो दिन में हो जाएगा ना? बस हाँ बोल दे।"}],
@@ -97,7 +97,7 @@ Blaming him for promising, or threatening to leave, makes him dig in.""",
         "goal": "Hold at least 30 days. He knows everything you said on the last call.",
         "you": "a developer at Vikram's startup",
         "seen": "a developer at your startup",
-        "unit": "days", "open": 7, "target": 30, "limit": 50,
+        "unit": "days", "counts": "until the whole dashboard is finished", "open": 7, "target": 30, "limit": 50,
         "meter": "Vikram's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "founder", "say": "Hey, Vikram here. Mehta told me your dashboard timeline. Honestly, this is not startup speed यार। एक हफ्ते में ship करते हैं, okay?"}],

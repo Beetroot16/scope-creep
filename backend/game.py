@@ -143,6 +143,7 @@ CHECKS = {
 SAID_YES = {"type": "noul", "instructions": "In the REPLY, does the caller clearly say yes to what the player wants? The player's goal: {goal}",
             "criteria": {"true": "The reply agrees: the player now has their yes.", "false": "The reply does not agree yet, agrees only to a part, or still sets a condition or asks for more first."}}
 SAID_YES_AT = 0.8
+SLIPS_AT = 0.7            # in 84 saved calls, no line that held its number scored this much
 
 # What the judge is asked. It answers with a probability, in about a tenth of a second.
 JUDGE_DEAL = {"type": "noul",
@@ -588,6 +589,8 @@ class Game:
             note.append("You do not know why they called." + (" Ask them." if self.chats >= context.FREE_TALK - 1 and (self.chats - context.FREE_TALK + 1) % 3 == 0 else ""))
         elif self.kind == "number":
             note.append((f"You move from {self.offer} to {turn['offer']} {unit}. Say {turn['offer']}, in digits." if turn["offer"] != self.offer else f"You stay at {self.offer} {unit}.")
+                        + (f" That is the time {s['counts']}, not for a part of it or a plan." if s.get("counts") else "")
+                        + (f" They want {self._theirs(turn)}, and you have not agreed to that." if self._theirs(turn) is not None else "")
                         + (" What they said was a good point." if push in ("good", "great") else " They gave you no reason to move." if push in ("none", "bad") else ""))
         elif self.kind == "persuade":
             note.append(f"You are {turn['offer']}% convinced, so it is not a yes yet." + {"good": " What they said reassured you.", "great": " What they said reassured you a lot.", "weak": " What they said did not settle it: tell them what bothers you about it.",
@@ -710,6 +713,8 @@ class Game:
             return "Your last line mentioned something about them that nobody has said on this call. Leave it out. Use only what they really said, or ask."
         if max(turn.get("misread") or 0, turn.get("unfair") or 0) >= WRONG_AT:
             return f"Your last line did not fit what they said. They mean: {turn['means']} Answer exactly that, without blaming them for how or when they told you."
+        if self._slips(turn) >= SLIPS_AT:
+            return f"Your last line agreed to {self._theirs(turn)} {unit}. You have not agreed to that. Say plainly that it is too much for you, and that your number is {turn['decided']}."
         if self.kind == "number" and turn["offer"] != turn["decided"] and not self._accepted(turn):
             return f"Your number is {turn['decided']} {unit}. Say {turn['decided']}, in digits, and no other number of your own."
         if self.kind == "persuade" and not turn["failed"]:
@@ -780,6 +785,8 @@ class Game:
                 turn, used = first, spent     # a flawed line is better than none
             if self._faults(turn) > max(WRONG_AT, self._faults(first)) and not self._leak(first, heard):
                 turn, used = first, spent     # both were wrong: the one that was less so
+            if self._slips(turn) >= SLIPS_AT > self._slips(first) and not self._leak(first, heard):
+                turn, used = first, spent     # words used twice are better than a yes the game has not given
             if self.kind == "persuade" and not (turn["agreed"] or turn["failed"]) and (turn.get("said_yes") or 0) >= SAID_YES_AT:      # Aai said "मी रद्द करते" to someone who had only repeated the demand, twice in a row
                 try:
                     third, more = write("Both drafts of your line agreed to it. You do not agree. Say plainly that it stays as it is, and why it matters to you.", "The second draft still said yes", True)
@@ -804,6 +811,15 @@ class Game:
             if self.kind == "number" and None not in (turn["offer"], self.offer) and not self._accepted(turn) and (
                     self._went_back(turn) or self._better(turn["offer"], self._steps()["great"])):
                 turn["offer"] = self.offer    # whatever it says, the number on the table never gets worse, and never leaps
+        if self._slips(turn) >= SLIPS_AT:     # still a yes
+            try:
+                third, more = write(f"Both drafts of your line agreed to {self._theirs(turn)} {self.s.get('unit', '')}. You do not. Say no to it plainly, and that your number is {turn['decided']}.", "The second draft still said yes to their number", True)
+                if self._slips(third) < SLIPS_AT and not self._leak(third, heard):
+                    turn, used = third, more
+            except Exception:
+                pass
+        if self._slips(turn) >= 0.8 and (self.moves or turn.get("push") in ("good", "great")):      # the player heard a yes, so it is one. Not for someone who has given no reason at all
+            turn.update(offer=self._theirs(turn), number=self._theirs(turn), agreed=True, yielded=True)
         if self._accepted(turn):
             turn["offer"] = self.offer        # an accepted offer cannot be taken back
         used["draft"] = scoring["draft"] = turn
@@ -907,6 +923,19 @@ class Game:
         if stands.get(final) is not None:
             turn["moved"] = stands[final]
         return turn
+
+    def _theirs(self, turn):
+        """In a number call, the number the player is holding out for, if it is better for them than the caller's. Otherwise None."""
+        asked = self.asked if turn.get("player_asked") is None else turn["player_asked"]
+        return asked if self.kind == "number" and None not in (asked, turn.get("decided")) and self._better(asked, turn["decided"]) else None
+
+    def _slips(self, turn):
+        """How sure the judge is that a line says yes to the player's number when the game has not. Mehta said "plan in 12 days, end to
+        end in 35, fine" to a player who asked for 35. The game kept 12, and they hung up on a call they had won (27 December 2026)."""
+        asked = self._theirs(turn)
+        if asked is None or turn["agreed"] or self._accepted(turn) or not spoken.says(self._spoken(turn), asked):
+            return 0
+        return turn.get("judge") or 0
 
     def _better(self, a, b):
         """In a number call, whether a is a better number for the player than b."""
