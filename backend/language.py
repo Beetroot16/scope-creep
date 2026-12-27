@@ -16,7 +16,7 @@ SPEAKS = {      # character: (home, flex)
     "hoverer": (0.15, 0.40), "it": (0.10, 0.45), "invigilator": (0.25, 0.65),
     "teacher": (0.35, 0.85), "queen": (0.80, 0.90), "crush": (0.45, 1.0), "friend": (0.35, 0.95), "partner": (0.40, 1.0),
     "pm": (0.35, 0.95), "founder": (0.80, 0.90), "client": (0.35, 0.75), "employee": (0.30, 0.95), "recruiter": (0.60, 0.95), "boss": (0.55, 0.95),
-    "rep": (0.20, 0.90), "agent": (0.20, 0.90), "host": (0.55, 0.95), "banker": (0.40, 0.85),
+    "rep": (0.20, 0.90), "agent": (0.20, 0.90), "host": (0.55, 0.95), "stranger": (0.45, 1.0), "banker": (0.40, 0.85),
     "fakecop": (0.20, 0.90), "fakebank": (0.20, 0.95), "fakeline": (0.10, 0.85),
 }
 DEFAULT = (0.30, 0.90)

@@ -22,6 +22,7 @@ export const previews = {
   anime: "Two years of asking. Can you get Kabir to watch one episode?",
   genshin: "You need a co-op partner. Kabir has just 4 GB free.",
   cafe: "Bandra on Christmas evening. You promised a table for two.",
+  stranger: "You built it. She’s never met you. Can you get her to try it?",
   bank: "Your loan is approved at 14%. The bank next door offers less.",
   smoking: "Papa went looking for the car keys. He found your cigarettes.",
   exam: "Deshmukh sir found a chit under your answer sheet.",

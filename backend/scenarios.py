@@ -622,6 +622,34 @@ Asking for less, loyalty, pleading, and an advertised rate on a poster or websit
 Personal anger freezes the rate.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
+    {
+        "id": "stranger", "pack": "Everyday", "kind": "persuade",
+        "title": "Excuse Me, Hi",
+        "cast": [{"id": "stranger", "name": "Naina", "role": "A stranger in a café", "voice": "roopa_hi_conversational", "gender": "f"}],
+        "brief": "You built a product, and nobody outside your friends has tried it. You walk up to a stranger in a café. Naina takes one headphone off.",
+        "goal": "Get her to try your product for two minutes, right here. Use your own, or make one up.",
+        "yes": "you will try it here, now, for two minutes, and you promise nothing after that", "yes_at": 60,
+        "you": "someone who has built a product of their own and walks up to strangers in a café to get them to try it",
+        "seen": "a stranger who has just walked up to your table. You are face to face, not on a phone, and you have never met",
+        "meter": "Naina's patience", "meter_start": 55, "max_turns": 10, "limit_s": 240,
+        "openings": [
+            [{"who": "stranger", "say": "हाँ? Sorry, headphones लगे थे। आपने कुछ कहा?"}],
+            [{"who": "stranger", "say": "जी? ये chair चाहिए क्या? मेरी friend आ रही है, पाँच minute में।"}],
+            [{"who": "stranger", "say": "Hi... sorry, क्या हम एक दूसरे को जानते हैं?"}],
+        ],
+        "knows": """Naina is sitting alone in a café with her coffee, and her friend will be here in five minutes. She is polite, a little guarded and quick to notice when she is being sold something.""",
+        "views": """She does not know them, so at first she wonders what they want, how long it will take and what the catch is. Until they have said in plain words what the product does, nothing they say is better than weak.
+"Do you have two minutes", "it is really good", "it will change your life", buzzwords, a life story, compliments and "please, it will help me" are weak or nothing. Good reasons, each of them once: one plain sentence on what it does and for whom, saying that they built it themselves and want honest criticism, a small ask with a clear end (two minutes, before her friend comes), an answer to the catch (nothing to pay, install or sign up for, no number taken), asking about a problem she has and tying the product to it, putting it in her hands, making it easy to say no. The best is what it does in one sentence together with a small ask that has a clear end.
+Once she knows what it does, these are "good" the first time and not weak: asking her to look at it here for two minutes, asking her to say what is confusing or bad about it, and telling her that a no is fine. Two of them in one message is "great". She need not be the customer: a fresh pair of eyes is enough.
+Dodging "what is it", hiding that it is their own product, asking for her number, email or money, calling her rude or ignorant, sitting down uninvited and arguing with a no make her want them gone. Asking the same thing again tires her.
+Being convinced means she tries it there and then, for two minutes. "Send me the link" or "I will see it later" is a polite no.""",
+        "hide": r"product|प्रोडक्ट|startup|स्टार्टअप|\bapp\b|ऐप|feedback|फीडबैक",
+        "endings": {"won": ["She tried it", "A stranger gave you two minutes. That is your first real user."],
+                    "rage": ["Headphones back on", "She has stopped listening. Try the next table."],
+                    "timeout": ["Her friend is here", "Your five minutes are up, and she never tried it."],
+                    "walked": ["You walked away", "She never got to try it. The next table is right there."]},
+        "carry_win": "", "carry_lose": "", "carry_rage": "",
+    },
 
     # ---- Caught ----
     {

@@ -190,7 +190,7 @@ function Monitors() {
 
 const places = {
   chai:"stall", goa:"coast", guitar:"music", exam:"class", flight:"airport", bank:"office", insurance:"office",
-  crush:"cafe", cafe:"cafe", genshin:"screens", anime:"home",
+  crush:"cafe", cafe:"cafe", stranger:"cafe", genshin:"screens", anime:"home",
 };
 const byPack = { Office:"office", Work:"office", Family:"home", Caught:"home", Marathi:"home", Campus:"class", Scams:"screens" };
 

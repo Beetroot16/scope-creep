@@ -411,6 +411,25 @@ export const CAST = {
       <Ink w={5} d="M106 258v30q0 44 48 44t48 -44v-30M258 258v30q0 44 48 44t48 -44v-30" />
     </>,
   },
+  /* Naina, a stranger in a café: a croissant. Flaky layers, a warm middle once you get there, and headphones on. */
+  stranger: {
+    food: "Croissant", w: 420, screen: "lilac", colours: ["#f0b45c", "#a8641c", "#ffe9b8"],
+    shape: "M0 1300V470C0 400 14 340 34 292C58 160 122 74 210 74S362 160 386 292C406 340 420 400 420 470V1300Z",
+    face: { x: 210, y: 262, gap: 66, rx: 35, ry: 41, mouth: 350, m: 27, lash: true },
+    calm: { mouth: "smirk", cock: true },
+    inside: () => <>
+      <g fill="none" stroke="#a8641c" strokeWidth="7" strokeLinecap="round" opacity=".6">
+        <path d="M84 172Q210 118 336 172" /><path d="M-10 440Q210 372 430 440" /><path d="M-10 520Q210 452 430 520" /><path d="M-10 606Q210 538 430 606" /><path d="M-10 698Q210 630 430 698" />
+      </g>
+      <Ink w={10} colour="#fff" opacity=".55" d="M66 262q14 -62 50 -98" />
+      <g fill="#fff4d9" opacity=".8"><ellipse cx="96" cy="414" rx="9" ry="5" /><ellipse cx="322" cy="420" rx="8" ry="5" /><ellipse cx="150" cy="494" rx="8" ry="5" /><ellipse cx="292" cy="506" rx="9" ry="5" /></g>
+    </>,
+    extras: () => <>
+      <Ink w={34} d="M26 250C26 100 104 34 210 34S394 100 394 250" /><Ink w={18} colour="#19c58b" d="M26 250C26 100 104 34 210 34S394 100 394 250" />
+      <g fill="#19c58b" stroke={INK} strokeWidth="8"><rect x="-6" y="216" width="50" height="104" rx="24" /><rect x="376" y="216" width="50" height="104" rx="24" /></g>
+      <Cheeks x={210} y={326} gap={118} colour="#ff9d6e" rx={20} ry={12} />
+    </>,
+  },
   /* Deshmukh sir, exam invigilator: a boiled egg. Bald, hard, thirty years on the boil, with a whistle round his neck. */
   invigilator: {
     food: "Boiled egg", w: 320, screen: "ink", colours: ["#f6dcbb", "#b98a52", "#fffbf4"],
