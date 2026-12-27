@@ -30,7 +30,7 @@ ISSUES = {
     "misread": "Character may have misunderstood the player",
 }
 ENDINGS = {"deal": "Agreed", "rage": "Patience ran out", "timeout": "Time or turns ran out", "failed": "Broke the rule",
-           "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "walked": "Player said goodbye", "cut": "Caller cut the call", "error": "Call failed"}
+           "open": "Never reported back", "left": "Went quiet", "hung_up": "Player hung up", "walked": "Player said goodbye", "cut": "Caller cut the call", "harm": "Stopped: player spoke of hurting themselves", "error": "Call failed"}
 # A scam call (kind refuse) ends the other way round: the caller giving up or the player hanging up is a win.
 SCAM_ENDINGS = {"rage": "Scammer gave up", "failed": "Gave in to the scam", "hung_up": "Player hung up, as they should", "walked": "Player said goodbye, as they should", "left": "Gave nothing, stayed on the line"}
 
@@ -118,11 +118,11 @@ def find_issues(turns, scenario, usage, ending, scored=False, opened=()):
                 add("repeats", t["turn"], line["say"])
             earlier.append((line["who"], now))
     moves = [t["mood_change"] for t in turns if t["turn"]]
-    if len(moves) >= 4 and max(moves) <= 0 and not scam:      # on a scam call the meter is the caller's hold, and it should fall
+    if len(moves) >= 4 and max(moves) <= 0 and scenario.get("kind") == "stall":      # elsewhere being right does not lift the mood: only a warm or generous player does
         add("only_fell", None, f"{len(moves)} turns, none of them raised it")
     if usage["unused_replies"] >= 3 and usage["unused_replies"] >= usage["replies"] / 2:
         add("dropped", None, f"{usage['unused_replies']} of {usage['replies']} replies were never played")
-    if ending in ("left", "hung_up") and not (scam and scored):
+    if ending == "left" and not (scam and scored) or ending == "hung_up" and not scored:
         add("left")
     if ending == "error":
         add("error")

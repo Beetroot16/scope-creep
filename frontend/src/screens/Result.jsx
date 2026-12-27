@@ -5,14 +5,10 @@ import { together } from "../format.js";
 import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import "../result-extras.css";
 
-/** The thing the player said that moved the meter most: down if they lost, up if they won. Null if nothing moved it that way. */
-function turningPoint(turns, won) {
-  let best = null;
-  for (const turn of turns || []) {
-    const by = turn.after - turn.before;
-    if ((won ? by > 0 : by < 0) && (!best || Math.abs(by) > Math.abs(best.by))) best = { ...turn, by };
-  }
-  return best;
+/** The moment the game says decided the call (Game._moments): the best thing the player said if they won, the weakest if they lost. */
+function turningPoint(turns, turned) {
+  const turn = turned && (turns || [])[turned.turn];
+  return turn ? { ...turn, ...turned } : null;
 }
 
 const VERDICTS = {
@@ -95,10 +91,11 @@ const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1
 export default function Result({ scenario, result, coach, next, turns = [], beat = 0, tokens, onNext, onAgain, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
-  const gentle = scenario.gentle;       // a sincere call: nobody gloats and nobody fumes
+  const stopped = result.reason === "harm";      // the player spoke of hurting themselves: no score, no stamp, only where to find help
+  const gentle = scenario.gentle || stopped;       // a sincere call: nobody gloats and nobody fumes
   const mood = gentle ? (result.won ? "calm" : "beaten") : result.won ? "beaten" : result.reason === "rage" || result.reason === "cut" ? "furious" : "smug";
   const record = result.won && result.score > result.before;
-  const turned = turningPoint(turns, result.won);
+  const turned = turningPoint(turns, result.turned);
 
   async function share() {
     const link = `${window.location.origin}/?call=${encodeURIComponent(scenario.id)}&beat=${result.score}`;      // opens this call, with this score to beat
@@ -123,7 +120,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
                        className={`rise ${spot(scenario.cast, i)}`} style={{ "--i": i }} />
           ))}
         </div>
-        <span className="stamp display">{result.won ? (gentle ? "You said it" : "You won") : gentle ? "Not yet" : "You lost"}</span>
+        {!stopped && <span className="stamp display">{result.won ? (gentle ? "You said it" : "You won") : gentle ? "Not yet" : "You lost"}</span>}
       </div>
 
       <p className="who dots"><span>{together(scenario)}</span><span>{scenario.title}</span></p>
@@ -133,10 +130,10 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
         <p className="asked">You named your number after <b>{result.ask.words} words</b>{result.ask.turn > 1 ? `, on your turn ${result.ask.turn}` : ""}. {result.ask.words <= 25 ? "Straight to it." : result.ask.words >= 70 ? "Get there sooner." : ""}</p>
       )}
 
-      <p className="score">
+      {!stopped && <p className="score">
         <b className="display"><Count to={result.score} /></b>
         <span>points{record && <em>New best</em>}{!record && result.before > 0 && <small>Your best: {result.before}</small>}</span>
-      </p>
+      </p>}
 
       {typeof tokens === "number" && <p className="asked">This call used <b>1 token</b>. You have <b>{tokens} left</b>. The call is saved in My profile.</p>}
 
@@ -146,12 +143,12 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
         </p>
       )}
 
-      {turned && (
+      {turned && !stopped && (
         <section className="turned" aria-label="The moment it turned">
           <h2>The moment it turned</h2>
           <div className="turned-said">
             <p><small>You</small>{turned.said}</p>
-            <b className={turned.by < 0 ? "down" : "up"}>{turned.by > 0 ? "+" : "−"}{Math.abs(turned.by)}</b>
+            <b className={turned.good ? "up" : "down"}>{turned.text}</b>
           </div>
           {turned.reply && <p className="turned-reply"><small>{turned.from || scenario.cast[0].name}</small>{turned.reply}</p>}
           {!result.won && coach?.try_saying && <p className="turned-try"><small>Try instead</small>{coach.try_saying}</p>}

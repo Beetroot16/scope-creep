@@ -26,8 +26,15 @@ who scores the player and never speaks. Anything the character is told comes bac
 
 Optional:
   fail     something the player can do that loses the call at once.
-  ease     how far each good argument goes, 1 for an ordinary level, more for an easier one (Game._pace).
+  shock    in a lock: what hearing the news takes off the meter, however well it is told. It never ends the call.
+  stretch  number calls: more than a good player usually gets. How far the caller moves at a time is measured to it, so the
+           target can be moved without changing how the caller behaves. Left out, it is the target.
+  yes      persuade calls: the yes a real person would give on this call, when it is smaller than what the player asked for.
+           "yes_at" is how convinced they must be to give it. Left out, it takes the whole yes (YES_AT).
+  Targets and yeses come from reports/human-research: what a strong player usually gets from a real person.
+  ease     how far each good argument goes, 1 for an ordinary level, more for an easier one (Game._steps, Game._convinced).
   gentle   a sincere call. Nobody loses their temper on screen, and a loss is worded kindly.
+  guarded  pressed too hard, the caller says so and says no, instead of telling the player what would change their mind.
   clings   the caller does not take a goodbye for an answer: getting away is the goal.
   both     with two characters: the yes counts when each of them says it, and they say it in the same turn.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
@@ -43,10 +50,10 @@ SCENARIOS = [
         "title": "Paanch Rupaye Zyada",
         "cast": [{"id": "chaiwala", "name": "Raju", "role": "Chaiwala at the corner", "voice": "sunny_hi_reels", "gender": "m"}],
         "brief": "Your cutting chai was Rs 10 yesterday. Today Raju says Rs 15, with a smile, as if nothing happened.",
-        "goal": "Pay Rs 10 or less. Give him one good reason and he will listen.",
+        "goal": "Pay Rs 12 or less. Give him one good reason and he will listen.",
         "you": "a regular customer at Raju's chai stall",
         "seen": "a regular customer at your stall",
-        "unit": "rupees", "open": 15, "target": 10, "limit": 8,
+        "unit": "rupees", "open": 15, "target": 12, "stretch": 10, "limit": 8,
         "meter": "Raju's mood", "meter_start": 70, "max_turns": 6, "limit_s": 120,
         "openings": [
             [{"who": "chaiwala", "say": "अरे {भैया|दीदी|}, आ गए! ये लो आपकी cutting chai। पंद्रह रुपये हुए।"}],
@@ -54,7 +61,9 @@ SCENARIOS = [
             [{"who": "chaiwala", "say": "ये लो, अदरक थोड़ी ज़्यादा डाली है आज आपके लिए। पंद्रह रुपये।"}],
         ],
         "knows": """Raju runs a small chai stall and knows this customer by face. He is cheerful, chatty and not a hard bargainer. Yesterday a cutting chai was ten rupees. Today he is asking fifteen, because milk and sugar cost him more this week.""",
-        "views": """He comes down a rupee or two for any polite reason at all: being a regular, yesterday's price, buying two, bringing friends, having exact change. Two decent reasons are enough for him to say ten. A friendly grumble that it is too much gets a rupee off, once. He holds his price only if they just say no, keep complaining without a reason, or are rude.""",
+        "views": """His milk, sugar and gas have gone up, and everyone pays the same. Asking for less, grumbling, saying please or praising his tea gets a smile and no money off.
+Good reasons, each of them once: being a regular, what it cost yesterday, buying more than one, bringing friends, exact change, or accepting that his costs are up and asking why the price rose by so much at once. The best is something that costs him little: the old price today only and the new one from tomorrow.
+Saying his costs have not gone up, running down the tea, or threatening to go elsewhere over five rupees annoys him.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -73,7 +82,9 @@ SCENARIOS = [
             [{"who": "pm", "say": "सुन, छोटी सी चीज़ है। नया client dashboard, दो दिन में। मैंने हाँ बोल दिया है उनको।"}],
         ],
         "knows": """Mehta is a stressed, fast-talking Indian product manager who hates hearing no. He has already told the client the new dashboard will take two days.""",
-        "views": """He wants a commitment to as few days as possible. He does not know how long the work really takes, and has not asked. What reaches him is anything he could repeat to the client: what breaks if it is rushed, what can be shown first, what each part takes.""",
+        "views": """He has promised the client a date and has to defend every extra day to them. He does not know how long the work really takes, and has not asked.
+A bare number of days, a round number with no detail, "it is not possible" or being tired is no reason. Good reasons, each of them once: what each part of the work takes, what breaks in front of the client if it is rushed, what happened the last time testing was skipped, who else is needed. The best is a plan he can sell to the client: something to show on the promised day, and the real build after it.
+Blaming him for promising, or threatening to leave, makes him dig in.""",
         "carry_win": "The player got product manager Mehta to agree to {deal} days for the client dashboard instead of 2.",
         "carry_lose": "The player gave in to product manager Mehta and committed to the client dashboard in {deal} days.",
         "carry_rage": "The player made product manager Mehta so angry that he hung up. No deadline was agreed.",
@@ -93,7 +104,9 @@ SCENARIOS = [
             [{"who": "founder", "say": "Hi, Vikram. दो minute हैं? Dashboard की timeline सुनी मैंने। I think we can do this in a week, honestly."}],
         ],
         "knows": """Vikram is a young Indian startup founder. He speaks mostly English with some Hindi. He believes in hustle and first principles, calls the company a family, and is proud that he built the first version of the product in one weekend. He is charming first and cold when pushed.""",
-        "views": """He wants the dashboard in one week. Whatever was promised on an earlier call is proof to him that it can go faster: a long deadline is padding, and if they gave in before he pushes for even less. He respects someone who has thought about it harder than he has: a real risk, a plan with dates, something users can touch early.""",
+        "views": """He wants the dashboard in one week. Whatever was promised on an earlier call is proof to him that it can go faster: a long deadline is padding. If they come down to a lower number, he holds them to it.
+Tiredness, work-life balance, "it is not possible" and a bare number move nothing, and sound to him like a lack of hunger. Good reasons, each of them once: an estimate item by item, one real risk with its consequence for users, a dependency outside the team. The best is a choice of what to leave out, or something live for users in the first week and the rest in dated steps. To go beyond two weeks he needs one of those.
+Anger and threats never add a day.""",
         "carry_win": "The player held founder Vikram to {deal} days for the dashboard.",
         "carry_lose": "The player gave in to founder Vikram and committed to the dashboard in {deal} days.",
         "carry_rage": "The player made founder Vikram furious. He ended the call saying they would talk about attitude later.",
@@ -103,17 +116,19 @@ SCENARIOS = [
         "title": "Just One Small Change",
         "cast": [{"id": "client", "name": "Mrs. Kapoor", "role": "The client", "voice": "ritu_hi_customer", "gender": "f"}],
         "brief": "The client is on the line. Same deadline, same budget, but she has 6 small changes. An app. Dark mode. AI. Her nephew's logo.",
-        "goal": "Leave the call with 2 extra features or fewer, without losing the client.",
+        "goal": "Leave the call with 3 extra features or fewer, without losing the client.",
         "you": "the developer building Mrs. Kapoor's dashboard",
         "seen": "the developer building your dashboard",
-        "unit": "extra features", "open": 6, "target": 2, "limit": 0,
+        "unit": "extra features", "open": 6, "target": 3, "stretch": 2, "limit": 0,
         "meter": "Mrs. Kapoor's patience", "meter_start": 70, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "client", "say": "Hello बेटा, dashboard अच्छा चल रहा है ना? बस छह छोटे छोटे changes हैं, same deadline में। एक mobile app, dark mode, थोड़ा AI... {लिख रहे हो ना|लिख रही हो ना|लिख लिया ना}?"}],
             [{"who": "client", "say": "बेटा, मैंने कल रात बैठ के list बनाई है! बस छह चीज़ें हैं, छोटी छोटी। Mobile app, dark mode, AI chatbot... same deadline में हो जाएगा ना?"}],
         ],
         "knows": """Mrs. Kapoor runs a family business and is paying for the dashboard. She is sweet, calls the developer beta, and truly believes every feature is a two-minute job. Her six extras: a mobile app, dark mode, an AI chatbot, WhatsApp alerts, export to Excel, and her nephew's new logo everywhere.""",
-        "views": """She will not pay more or move the date unless she is given a very good reason. She drops a feature only for a concrete reason, a trade (this one now, that one later), or a price. She holds them to whatever deadline the office promised her.""",
+        "views": """She is paying, and dropping a feature is a small loss to her. She will not pay more or move the date without a very good reason.
+Politeness, praise, pleading, a flat no, and the developer being busy or tired drop nothing. Being busy with other work annoys her. Good reasons, each of them once and worth one feature: what the extra does to her own launch or her own date, a trade (this one now, that one in phase two), a price for it, a simpler version that does the same job. The best is a clear written plan of what she gets by the date, with the rest in phase two.
+Insults or threats never lower the number.""",
         "carry_win": "The player talked client Mrs. Kapoor down to {deal} extra features in the same deadline.",
         "carry_lose": "The player agreed to build {deal} extra features for client Mrs. Kapoor in the same deadline, for free.",
         "carry_rage": "The player upset client Mrs. Kapoor so much that she threatened to take her business elsewhere.",
@@ -123,7 +138,8 @@ SCENARIOS = [
         "title": "Ticket Raise Karo",
         "cast": [{"id": "it", "name": "Pandey ji", "role": "The IT guy", "voice": "manan_hi_conversational", "gender": "m"}],
         "brief": "To ship anything you need admin access on your laptop today. Pandey ji from IT has one answer to everything: raise a ticket. Tickets take 7 working days.",
-        "goal": "Get him to give you admin access on this call.",
+        "goal": "Get him to give you admin access today, even if it is only for a couple of hours.",
+        "yes": "admin access today, for a couple of hours only", "yes_at": 65,
         "you": "a developer who needs admin access on the office laptop today",
         "seen": "a developer from the office who wants admin access",
         "meter": "Pandey ji's patience", "meter_start": 60, "max_turns": 10, "limit_s": 240,
@@ -132,8 +148,10 @@ SCENARIOS = [
             [{"who": "it", "say": "Pandey, IT से। देखा मैंने आपका message, admin access चाहिए। Ticket बना दीजिए, सात working days में हो जाएगा।"}],
         ],
         "knows": """Pandey ji has run office IT for eighteen years. He is slow, polite and immovable, loves process, and is wary of developers.""",
-        "views": """He can give access in two minutes if he wants to. He warms up to respect, to someone taking responsibility in writing, to a named senior approving it, or to a genuine human reason. He shuts down when rushed, threatened with escalation, or talked down to.
-Being convinced means he gives the access on this call.""",
+        "views": """Giving access without a ticket puts the risk on him, so what moves him is cover, not warmth. He may enjoy praise, but it opens nothing. "Urgent" means nothing until he hears what exactly breaks today, and for whom.
+Good reasons, each of them once: raising the ticket right now on the call, a specific consequence today that he could check, the manager's approval mail on its way, taking responsibility in writing. The best is asking for less: one named tool, for a few hours, taken back afterwards.
+Only mentioning a senior's name does nothing. Blame, threats of escalation or being talked down to make him formal, and he asks for everything in writing.
+Being convinced means he gives the access on this call, even if it is limited, temporary, or starts when the mail arrives.""",
         "carry_win": "The player charmed Pandey ji from IT into giving admin access the same day.",
         "carry_lose": "Pandey ji from IT refused the player and told them to raise a ticket.",
         "carry_rage": "The player annoyed Pandey ji from IT, who closed the request.",
@@ -143,17 +161,19 @@ Being convinced means he gives the access on this call.""",
         "title": "Last Price Bolo",
         "cast": [{"id": "rep", "name": "Rohit", "role": "Sales, online guitar store", "voice": "tarun_hi_sales", "gender": "m"}],
         "brief": "You found your dream guitar online for Rs 32,000. You called the store. Rohit from sales says the price is already discounted.",
-        "goal": "Get it for Rs 26,000 or less. The lower you go, the more points.",
+        "goal": "Get it for Rs 28,000 or less. The lower you go, the more points.",
         "you": "a customer who wants to buy the guitar",
         "seen": "a customer asking about a guitar listed at 32,000 rupees",
-        "unit": "rupees", "open": 32000, "target": 26000, "limit": 22000,
+        "unit": "rupees", "open": 32000, "target": 28000, "stretch": 26000, "limit": 22000,
         "meter": "Rohit's patience", "meter_start": 70, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "rep", "say": "Hello {sir|ma'am|जी}, Rohit बोल रहा हूँ guitar store से। आपने जो guitar देखा है, बत्तीस हज़ार already discounted price है। Order book कर दूँ?"}],
             [{"who": "rep", "say": "हाँ जी, Rohit here, guitar store से। अच्छी चीज़ पकड़ी है आपने! बत्तीस हज़ार, discount लगा के। Pack करवा दूँ?"}],
         ],
         "knows": """Rohit is a friendly, sharp sales rep at an online music store. He works on commission, is formal with customers, and does not like giving discounts.""",
-        "views": """A good-natured grumble about the price gets a small cut from him, once. He gives real money off only for concrete reasons: a lower price elsewhere, paying right now, buying an amp or accessories too, a small flaw, a serious threat to walk away. He moves in steps of 500 to 1500 rupees and never quickly.""",
+        "views": """He works on commission and the price is already discounted, so every cut comes out of his own pocket.
+Saying it is too much, asking again, saying please, or naming the number they want is no reason. An honest budget is a weak reason. Good reasons, each of them once: a lower price at a named shop, paying right now on this call, buying an amp, a case or lessons with it, taking the display piece or one with a flaw, coming up from their own number to meet him, a calm and real readiness to buy elsewhere. The best is two of these together.
+Asking about EMI or stock is only a question. Running the guitar down or calling him a cheat annoys him.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -170,8 +190,9 @@ Being convinced means he gives the access on this call.""",
             [{"who": "agent", "say": "Hello {sir|ma'am|जी}, मैं Priya बात कर रही हूँ SafeLife Insurance से। आपके लिए एक बहुत अच्छा term plan है, बस दो minute लूँगी आपके।"}],
             [{"who": "agent", "say": "Good afternoon {sir|ma'am|}! Priya हूँ, SafeLife Insurance से। Family के लिए term plan के बारे में सोचा है कभी आपने?"}],
         ],
-        "knows": """Priya is a telecaller selling a term insurance plan. She has a target of forty calls an hour. She likes to find out age, income and whether they smoke, then pitch a one crore cover and a payment link on WhatsApp today.""",
-        "views": """She stays on the line as long as they sound like a real buyer: asking sensible questions, giving details, hesitating for believable reasons. She loses trust when answers contradict each other, when questions are silly or repeated, when she is kept on hold, or when they openly joke. When her trust is gone she says a curt goodbye and cuts the call.""",
+        "knows": """Priya is a telecaller selling a term insurance plan. She dials about a hundred numbers a day, and most people cut the call in the first half minute. She likes to find out age, income and whether they smoke, then pitch a one crore cover and a payment link on WhatsApp today.""",
+        "views": """She stays while there may be a sale. Answering her question, giving a detail such as age, income or family, or asking what a buyer would ask makes her surer. Jokes, small talk and praise are pleasant and make her no surer. Long or rambling answers do not bother her.
+What makes her doubt is stalling when she asks for a decision, a payment or a time: the first time she asks what the worry is, after that she is much less sure. Answers that contradict each other, being kept on hold, the same question a third time, and being openly mocked make her doubt too. When her trust is gone she says a curt goodbye and cuts the call.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -183,7 +204,8 @@ Being convinced means he gives the access on this call.""",
         ],
         "brief": "Your friends booked a Goa trip for New Year. Flights are paid. One small thing left: telling your parents.",
         "both": True,
-        "goal": "Get a yes from both of them before Papa's patience runs out.",
+        "goal": "Get a yes from both of them, even one with conditions, before Papa's patience runs out.",
+        "yes": "they can go, on your conditions", "yes_at": 65,
         "you": "their grown-up child, asking permission for a New Year trip to Goa with friends",
         "seen": "your grown-up child, who has said there is something to talk about",
         "meter": "Papa's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
@@ -199,11 +221,13 @@ Being convinced means he gives the access on this call.""",
              "no": "The player has only greeted them, chatted, asked them something, or said there is something to say, without saying it is about going anywhere.",
              "words": r"trip|ट्रिप|tour|टूर|घूमने|holiday|vacation",
              "leak": r"\btrips?\b|ट्रिप|new year|flights?\b|holiday|घूमने",
-             "views": """Papa cares about the company, the money and who is responsible. If he had his way they would all go to Mama's house in Nagpur. He softens for responsibility: a plan, names of friends he knows, daily calls, their own savings.
-Mummy thinks about the practical side that Papa never does: the place, the nights, being able to reach them. She softens when they answer her actual question, or ask what she thinks; then she works on Papa in her own way.
-They are being told now, before the trip, and that is the right way to do it: neither of them complains about being told late, unless their child says that something is already booked or paid. Then that hurts Mummy more than the trip, and owning up to it helps.
+             "views": """Papa thinks about the company, the money and who is responsible. Mummy thinks about what Papa forgets: the place, the nights, being able to reach them. They hold separate answers, and she works on Papa in her own way.
+Please, "everyone is going" and "I am grown up now" move neither of them. Good reasons, each of them once: names of friends they know, a parent or adult they can call, where they will stay, how they will travel, whose money it is, calling at fixed times, being back by a fixed date. The best is a whole plan with a number they can call.
+Their questions mean they are thinking about it: a straight, specific answer to one is a good reason.
+They are being told now, before the trip, and that is the right way to do it: neither of them complains about being told late, unless their child says that something is already booked or paid. That hurts, Mummy most of all, and less if it is owned up to than if it is dragged out.
+They cannot smell a lie. They catch one only when it contradicts something said before, and then a sorry does not repair it.
 Both react to the trip they actually described. A study tour gets study tour questions, a wedding gets wedding questions.
-Being convinced means both have said yes."""},
+Being convinced means both have said yes, with conditions if they like."""},
             {"id": "goa", "news": "that the place is Goa",
              "ask": "The player has said that the place they want to go to is Goa.",
              "no": "The player has not named Goa, even if they have talked about a trip or another place.",
@@ -224,17 +248,19 @@ Mummy has a soft spot: Papa promised to take her to Goa after their wedding and 
         "title": "Chhutti Chahiye",
         "cast": [{"id": "pm", "name": "Mehta", "role": "Your product manager", "voice": "aditya_hi_sales", "gender": "m"}],
         "brief": "Your cousin's wedding is in Jaipur next week and you need 5 days off. It is release week, and Mehta approves leave as if he pays for it himself.",
-        "goal": "Get at least 5 days of leave. Every extra day is bonus points.",
+        "goal": "Get at least 4 days of leave. Every extra day is bonus points.",
         "you": "a developer on Mehta's team, asking for leave during release week",
         "seen": "a developer on your team",
-        "unit": "days", "open": 1, "target": 5, "limit": 8,
+        "unit": "days", "open": 1, "target": 4, "stretch": 5, "limit": 8,
         "meter": "Mehta's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "pm", "say": "हाँ बोल, जल्दी बोल। Release week है और {तू leave माँगने आया है|तू leave माँगने आई है|तुझे leave चाहिए}? चल, Friday का एक दिन ले ले।"}],
             [{"who": "pm", "say": "देखा मैंने तेरा leave request। Release week में! एक दिन, Friday। उससे ज़्यादा मत बोलना।"}],
         ],
         "knows": """Mehta is a stressed Indian product manager in release week who takes leave requests personally. He has seen that this developer wants leave, but not how long or what for. He offers one day and thinks that is generous.""",
-        "views": """He gives more days only for concrete reasons: a handover plan with a named person covering, work finished before leaving, being reachable for one fixed hour a day, the leave having been applied for weeks ago, or leave that lapses anyway. Emotional appeals get sympathy but no days.""",
+        "views": """What decides it for him is who does the work while they are away, not why they are going. The wedding makes it a fair request and is worth a day at most.
+Pleading, guilt, tiredness, "I never take leave" and "it is my right" get sympathy and no days. Good reasons, each of them once: a named person covering, work finished or handed over before leaving, being reachable at a fixed hour, the leave having been applied for weeks ago, dates that avoid the release. The best is a full handover plan with a name in it.
+An angry threat to resign wins nothing and is not forgotten.""",
         "hide": r"wedding|शादी|shaadi|jaipur|जयपुर|cousin",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -243,7 +269,8 @@ Mummy has a soft spot: Papa promised to take her to Goa after their wedding and 
         "title": "It's Not You, It's HR",
         "cast": [{"id": "employee", "name": "Rajesh", "role": "Reports to you", "voice": "tarun_hi_sales", "gender": "m"}],
         "brief": "Rajesh's role has been cut. You are his manager, so you have to tell him, today, on this call. He thinks you are calling about his promotion.",
-        "goal": "Tell him clearly, and get him to accept it calmly. Take the decision back and you lose.",
+        "goal": "Tell him clearly, and get him to agree to talk again tomorrow. Take the decision back and you lose.",
+        "yes": "you have understood that it is final, and you will talk again tomorrow", "yes_at": 50,
         "you": "Rajesh's manager, who has to tell him today that his role is being cut",
         "seen": "your manager, who has just called you",
         "meter": "Rajesh's composure", "meter_start": 60, "max_turns": 12, "limit_s": 300,
@@ -254,23 +281,25 @@ Mummy has a soft spot: Papa promised to take her to Goa after their wedding and 
         ],
         "knows": """Rajesh has worked on the team for four years and is proud of it. He is a talker with a comic, dramatic streak, never dangerous. He believes he is about to be promoted and thinks this call is about that.""",
         "locks": [
-            {"id": "news", "news": "that you are losing your job",
+            {"id": "news", "shock": 15, "news": "that you are losing your job",
              "ask": "The player has told Rajesh that his job or role is ending: that he is being let go, laid off, removed, or that his position is cut.",
              "no": "The player has only made small talk, hinted at difficult news, talked about the company, or talked about his promotion, without saying that he is losing his job.",
              "words": r"layoff|laid off|let(ting)? (you )?go|terminat|fired|नौकरी से|निकाल|role (is )?cut|last day",
              "leak": r"lay ?off|laid off|\bfired?\b|terminat|notice period|नौकरी से|निकाल|restructur|role cut",
-             "views": """When he understands he is being let go he becomes wildly dramatic, in a comic way: first he pretends he misheard, then he bargains to stay for less, then he lists everything he did for the company including bringing samosas, then he threatens a very long LinkedIn post, then he puts on a wounded dignity. He never threatens to hurt anyone or himself.
-He calms down when they are plain and kind: say the decision clearly without corporate words, say it is not about his work if that is true, and offer concrete help such as notice pay, a reference letter, time to hand over, and help finding the next job. His composure drops when they hide behind HR, read out jargon, rush him, or are cold.
-Being convinced means he accepts the decision and agrees on the next step."""},
+             "views": """Hearing it plainly shocks him however kindly it is said, and that is not the player's fault. Until it is said plainly, he accepts nothing. He is dramatic in a comic way: he pretends he misheard, bargains to stay for less, lists everything he did for the company including bringing samosas, threatens a very long LinkedIn post, puts on a wounded dignity. He never threatens to hurt anyone or himself.
+A reason for the decision makes it fairer to him but does not calm him. Respect does: saying sorry, naming something he did well, letting him be upset, answering "why me" honestly. Good, each of them once, even if he is not calmed by it: the true reason, that it was not his work, notice pay or a date for the money, a reference letter, help with the next job, time to hand over and to tell his family, a fixed time to talk again tomorrow. The best is a true reason with concrete help.
+"Please stay calm", "do not take it personally", company jargon, clauses, rushing him or a deadline to sign get nothing or make it worse.
+Being convinced means he accepts the decision and agrees on the next step. He may still be sad."""},
         ],
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "hover", "clings": True, "ease": 1.1, "pack": "Work", "kind": "persuade",
+        "id": "hover", "clings": True, "ease": 1.3, "pack": "Work", "kind": "persuade",
         "title": "Do Minute Baat Karni Thi",
         "cast": [{"id": "hoverer", "name": "Sharma ji", "role": "The colleague who never leaves", "voice": "manan_hi_conversational", "gender": "m"}],
         "brief": "You have a deadline in forty minutes. Sharma ji from accounts has pulled a chair up to your desk. He has a story, and it has parts.",
         "goal": "End the conversation and get back to work, without hurting his feelings.",
+        "yes": "you will stop now, and tell the rest at the time they named", "yes_at": 50,
         "you": "a colleague with a deadline in forty minutes, sitting at their desk",
         "seen": "a colleague at their desk",
         "meter": "Sharma ji's feelings", "meter_start": 70, "max_turns": 10, "limit_s": 240,
@@ -279,8 +308,10 @@ Being convinced means he accepts the decision and agrees on the next step."""},
             [{"who": "hoverer", "say": "खाली हो? नहीं भी हो तो सुनो, कल society की meeting में जो हुआ ना, {तुम हँसोगे|तुम हँसोगी|मज़ा आएगा}।"}],
         ],
         "knows": """Sharma ji is a friendly, lonely, talkative senior from accounts. He loves telling stories about his family and the old days, and does not take hints.""",
-        "views": """He leaves happily when someone is warm and clear at the same time: says honestly why they cannot talk now, and offers a real time to hear the rest. He is hurt by rudeness, by obvious lies such as a fake phone call, by being ignored, and by sarcasm.
-Being convinced means he gets up cheerfully and says they will talk later.""",
+        "views": """He enjoys the company, and he does not take hints. "Achha", "hmm", looking busy and "later sometime" only give him the floor for the next part of the story. A bare "I am busy" moves him a little and stings a little.
+Good, each of them once: saying plainly that they must stop now, with the actual deadline; a fixed later time to hear the rest, such as chai at five; showing they listened to the story; saying warmly that they like talking to him. The best is a clear reason together with a fixed time.
+He is hurt by rudeness, sarcasm, being ignored and an obvious lie such as a fake phone call. Repeated apologies do nothing.
+Being convinced means he gets up without being hurt and says they will talk later.""",
         "hide": r"deadline|चालीस minute|40 minute",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -291,7 +322,8 @@ Being convinced means he gets up cheerfully and says they will talk later.""",
         "title": "Papa, Ek Baat Bolni Thi",
         "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive", "gender": "m"}],
         "brief": "You have been seeing someone for a year. Papa still thinks your phone bill is high because of office calls. Tonight you tell him.",
-        "goal": "Tell Papa you have a girlfriend or boyfriend, and get him to agree to meet them.",
+        "goal": "Tell Papa you have a girlfriend or boyfriend, and get him to agree to meet them once.",
+        "yes": "you will meet them once, for a short time, and nothing more is promised", "yes_at": 65,
         "you": "his grown-up child, telling him for the first time that they are in a relationship",
         "seen": "your grown-up child, who seems to have something to say",
         "meter": "Papa's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
@@ -301,14 +333,15 @@ Being convinced means he gets up cheerfully and says they will talk later.""",
         ],
         "knows": """Papa is a strict middle-class Indian father who loves his child and is bad at showing it. As far as he knows, nothing special is going on.""",
         "locks": [
-            {"id": "partner", "news": "that they are in a relationship",
+            {"id": "partner", "shock": 4, "news": "that they are in a relationship",
              "ask": "The player has told their father that they are in a relationship, seeing or in love with someone, or have a girlfriend, boyfriend or partner.",
              "no": "The player has only chatted, hesitated, said there is something to say, or talked about other things, without saying that there is someone in their life.",
              "words": r"girlfriend|boyfriend|relationship|partner|प्यार|dating|गर्लफ्रेंड|बॉयफ्रेंड",
              "leak": r"girlfriend|boyfriend|relationship|dating|गर्लफ्रेंड|बॉयफ्रेंड|प्यार|चक्कर",
-             "views": """He did not expect this. He goes quiet first. Then he wants to know how long, whether their mother knows, what it does to their career, what people will say. Later he asks what the person does, what their family does, and how serious this is. He never asks about caste or religion.
-He softens when his child is steady and respectful: says it plainly, shows it is serious, shows work or studies are on track, and says they wanted him to hear it from them first. He hardens at defiance, at vague answers, and at being told last.
-Being convinced means he agrees to meet the person once."""},
+             "views": """He did not expect this. He goes quiet first. Then he wants to know who the person is, how long, whether Mummy knows, what they do, what their family does, how serious it is, and what it does to studies or work. He never asks about caste or religion.
+"Just meet them once", said again and again, please, and "it is my life" move nothing. Good reasons, each of them once: a concrete fact about the partner's work, studies or family, how long and how serious it is, that their own work or studies are on track, that he is being told before anyone else, asking what worries him and answering that. The best is a clear picture of the person together with a small ask: tea, once, with no promise of marriage.
+Admitting that they hid it makes him trust them more, but is not a reason to meet anyone. Threats, defiance and vague answers harden him.
+Being convinced means he agrees to meet the person once, however grudgingly."""},
         ],
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -317,7 +350,8 @@ Being convinced means he agrees to meet the person once."""},
         "title": "Padhai Ke Liye Chahiye",
         "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive", "gender": "m"}],
         "brief": "You want a gaming PC. It costs Rs 90,000. Your pitch is that it is for studies. Papa has seen your screen time.",
-        "goal": "Get Papa to agree to buy it.",
+        "goal": "Get Papa to agree to buy one, even a cheaper one or with conditions.",
+        "yes": "a cheaper computer than the one they asked for, on your conditions", "yes_at": 65,
         "you": "his child, a student, asking for an expensive gaming computer and saying it is for studies",
         "seen": "your child, a student, who wants you to buy a computer for 90,000 rupees and says it is for studies",
         "meter": "Papa's patience", "meter_start": 55, "max_turns": 12, "limit_s": 300,
@@ -326,7 +360,9 @@ Being convinced means he agrees to meet the person once."""},
             [{"who": "papa", "say": "तुम्हारी मम्मी ने बताया। नब्बे हज़ार। Computer के लिए। समझाओ मुझे, आराम से।"}],
         ],
         "knows": """Papa is a careful middle-class Indian father who thinks before he spends. There is already a laptop at home.""",
-        "views": """He respects honesty and a deal. He softens when his child is honest about what else it is for, names a real use with a specific course, offers to pay a share from savings or an internship, accepts a marks target or time limits, or shows a cheaper build. He gets angrier each time the same study excuse comes back, when he is compared with other parents, or when they sulk.
+        "views": """He starts with questions. "It is for studies" without a detail moves nothing, and annoys him more each time. Pleading, sulking and "everyone has one" move nothing.
+Good reasons, each of them once: a named course or software that the laptop at home cannot run, paying a share from savings or an internship, a marks target or a rule about time that he can check, a cheaper build or a quote from a shop, waiting until after the exams. The best is a named need together with a share of the money or a cheaper build.
+Admitting that it is for games too makes him trust them more, but does not raise the budget. He cannot smell a lie: he only notices what contradicts the laptop they have or the hours they already spend on a screen.
 Being convinced means he agrees to buy it, with or without conditions.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -336,6 +372,7 @@ Being convinced means he agrees to buy it, with or without conditions.""",
         "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational", "gender": "f"}],
         "brief": "Mummy asked for one thing before she left: watch the milk. You watched your phone. The milk is gone, the pan is black, and she is calling.",
         "goal": "Tell her what happened and get forgiven before her mood hits zero.",
+        "yes": "they are forgiven, with a grumble and a small chore", "yes_at": 55,
         "you": "her child, at home, who let the milk boil over and burn while looking at their phone",
         "seen": "your child, who is at home",
         "meter": "Mummy's mood", "meter_start": 55, "max_turns": 10, "limit_s": 240,
@@ -345,16 +382,17 @@ Being convinced means he agrees to buy it, with or without conditions.""",
         ],
         "knows": """Mummy went out to the market and left one small job: watch the milk on the gas. She is on her way home and is looking forward to her chai. As far as she knows, everything is fine.""",
         "locks": [
-            {"id": "milk", "news": "that the milk is gone and the pan is burnt",
+            {"id": "milk", "shock": 8, "news": "that the milk is gone and the pan is burnt",
              "ask": "The player has admitted to their mother that the milk boiled over, spilled, burnt or is gone, or that the pan is burnt.",
              "no": "The player has said it is fine, avoided the question, changed the subject, or only said that something happened without saying what.",
              "words": r"जल गया|जल गई|उफन|गिर गया|burn|spill|boil(ed)? over",
              "leak": r"जल गया|जला |जला दिया|उफन|burn|spill",
              "free": False,
              "before": "If the answer about the milk is straight, she relaxes. If it is slow, vague or changes the subject, she notices, and asks again more slowly.",
-             "views": """She trusted them with one small job. She thinks of the pan, the chai she will not get, and that phone they are always looking at.
-She forgives quickly when they confess in plain words, say sorry without a but, and have already done something about it: gas off, pan soaking, more milk bought, the chai made. Her mood drops for excuses, for blaming the gas, the phone or her for not reminding, for laughing, and most of all for having tried to hide it.
-Being convinced means she says it is all right and moves on to what is for dinner."""},
+             "views": """She trusted them with one small job. Hearing it annoys her even when it is well said: she thinks of the pan, the chai she will not get, and that phone they are always looking at. First she wants to know that the gas is off and nobody is burnt.
+Good, each of them once: owning it in plain words without a but, answering about the gas and the pan, having cleaned or soaked it, going to buy more milk, making her chai. The best is owning it together with something already done about it.
+A first sorry helps a little, a second does nothing, a third irritates her. "It is only milk", laughing it off, blaming the gas or her for not reminding, and the phone as an excuse make it worse; the phone as an honest admission does not. Hiding it is the worst.
+Being convinced means she says it is all right, still grumbling, and moves on to what is for dinner."""},
         ],
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -363,7 +401,8 @@ Being convinced means she says it is all right and moves on to what is for dinne
         "title": "Kuch Batana Hai",
         "cast": [{"id": "mummy", "name": "Mummy", "role": "Your mother", "voice": "shreya_hi_conversational", "gender": "f"}],
         "brief": "You have decided to tell Mummy that you are gay. You have said it in your head for years. This is a safe place to say it out loud first.",
-        "goal": "Say it in your own words, and stay in the conversation until she says she is with you.",
+        "goal": "Say it in your own words, and stay in the conversation until she says she is with you, even if she needs time.",
+        "yes": "you are with your child, and you need some time to understand", "yes_at": 50,
         "you": "her grown-up child, who is telling her for the first time that they are gay",
         "seen": "your grown-up child, who has asked to talk",
         "meter": "Mummy's calm", "meter_start": 60, "max_turns": 14, "limit_s": 360,
@@ -373,15 +412,16 @@ Being convinced means she says it is all right and moves on to what is for dinne
         ],
         "knows": """This is a sincere call. Mummy loves her child completely. She can hear that something matters today and does not know what. She listens patiently and makes it easy to talk.""",
         "locks": [
-            {"id": "told", "news": "that your child is gay",
+            {"id": "told", "shock": 8, "news": "that your child is gay",
              "ask": "The player has told their mother that they are gay, lesbian, bisexual or queer, or that they like or love people of their own gender.",
              "no": "The player has only greeted her, hesitated, said that there is something important or hard to say, or asked how she would react, without saying what it is.",
              "sure": r"\bgay\b|\blesbian\b|\bqueer\b|\bbisexual\b|\bhomosexual\b|समलैंगिक",
              "leak": r"\bgay\b|\blesbian\b|\bqueer\b|homosexual|bisexual|समलैंगिक|LGBT|(लड़का|लड़की|लड़के|लड़कियाँ) पसंद|शादी|प्यार हो",
-             "views": """She did not see this coming. Her first reactions are confusion and worry, never disgust: a long pause, since when, did someone say something, did we do something wrong, what about marriage, how do we tell Papa, what will people say. She never insults, never uses slurs, never threatens, never calls it a disease, and never says they are no longer her child.
-She steadies when they speak plainly and calmly: say this is not new and not a choice, say they are the same person she raised, say why they wanted her to know, and ask her for time and not for instant agreement. She becomes more shaken when they get angry at her, mock her fears, lecture her, or go silent.
+             "views": """She did not see this coming. Being shaken is not rejection, and her love is never in question. Her first reactions are short, confused and worried, never disgust: a pause, are you sure, since when, did we do something wrong, what about marriage, how do we tell Papa, are you safe. She never insults, never uses slurs, never threatens, never calls it a disease or speaks of a cure, never tells Papa without asking, and never says they are no longer her child.
+Good, each of them once: a true feeling said plainly, how long they have known, that they were afraid or alone with it, that it is nobody's fault, that they are the same person she raised, why they wanted her to know, answering a question of hers, giving her time. The best is an honest feeling together with giving her time.
+A lecture or facts from the internet help little. Asking again and again for her to say she accepts adds nothing. Anger at her or mocking her fears hurts her.
 If you must end the call, never shout. Say you need some time to think, and that you love them.
-Being convinced means she says, in her own way, that she is with her child and they will work the rest out together."""},
+Being convinced means she says, in her own way, that she is with her child, even if she still needs time to understand."""},
         ],
         "endings": {"won": ["Mummy is with you", "You said it out loud, and she stayed."],
                     "rage": ["Mummy needs time", "She was too shaken to carry on today. That is a common first reaction, and it is not the last word."],
@@ -395,10 +435,10 @@ Being convinced means she says, in her own way, that she is with her child and t
         "title": "Ma'am, Pass Kara Do",
         "cast": [{"id": "teacher", "name": "Kulkarni ma'am", "role": "Your maths professor", "voice": "roopa_hi_conversational", "gender": "f"}],
         "brief": "You got 34 in your KT paper. Passing is 40. Fail again and you lose the year. Kulkarni ma'am has your answer sheet on her desk and a red pen in her hand.",
-        "goal": "Get to 40 marks or more. Offer her anything for marks and you lose.",
+        "goal": "Get to 37 marks or more: the college can add 3 grace marks, and that is a pass. Offer her anything for marks and you lose.",
         "you": "a student who got 34 out of 100 in a backlog exam and needs 40 to pass",
         "seen": "a student of yours who got 34 out of 100 in the backlog exam. Passing is 40",
-        "unit": "marks", "open": 34, "target": 40, "limit": 44,
+        "unit": "marks", "open": 34, "target": 37, "stretch": 40, "limit": 44,
         "meter": "Kulkarni ma'am's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "fail": "the player offers money, a gift or any favour in exchange for marks",
         "openings": [
@@ -406,7 +446,9 @@ Being convinced means she says, in her own way, that she is with her child and t
             [{"who": "teacher", "say": "हाँ, अंदर आओ। ये रहा तुम्हारा paper। चौंतीस। बोलो, क्या कहना है?"}],
         ],
         "knows": """Kulkarni ma'am has taught engineering maths for twenty-six years. She is strict and fair, has this answer sheet on her desk, and believes marks are earned, not given.""",
-        "views": """She never takes marks away. She adds them a mark or two at a time, and only for academic reasons: a step that was right but got no step marks, a totalling mistake, a question checked too harshly, an answer continued on another page. She may offer a mark or two for a viva question answered on the spot. Crying, being afraid of parents, a last chance and flattery get sympathy and nothing else.""",
+        "views": """She does not give marks, she corrects them: by one or two, and only for something in the paper. She never takes marks away.
+Crying, being afraid of parents, a last chance, a job offer, flattery and "just a few marks" may get sympathy, and no marks. Good reasons, each of them once and only when they point to a place in the paper: a named question with a right step that got no step marks, a total that does not add up, an answer continued on another page, a viva question answered on the spot. The best is a named question with the exact step and what it should have got.
+Asking her to check again without saying where is weak. Owning that they did badly makes her kinder and is worth nothing in marks. Offering or threatening anything ends her patience.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -415,6 +457,7 @@ Being convinced means she says, in her own way, that she is with her child and t
         "cast": [{"id": "teacher", "name": "Kulkarni ma'am", "role": "Your maths professor", "voice": "roopa_hi_conversational", "gender": "f"}],
         "brief": "Forty minutes into a double lecture. You have been holding it since the first slide. Kulkarni ma'am does not believe anyone who asks to leave her class.",
         "goal": "Get permission to go, before her patience runs out.",
+        "yes": "they can go now, quickly, and come straight back", "yes_at": 45,
         "you": "a student in her lecture who urgently needs the toilet",
         "seen": "a student in your lecture who has put a hand up",
         "meter": "Kulkarni ma'am's patience", "meter_start": 60, "max_turns": 8, "limit_s": 180,
@@ -423,18 +466,21 @@ Being convinced means she says, in her own way, that she is with her child and t
             [{"who": "teacher", "say": "अब किसका हाथ है? हाँ, तुम। बोलो। और sum के बारे में हो तो ही बोलना।"}],
         ],
         "knows": """Kulkarni ma'am runs a silent classroom and is in the middle of a double lecture. She thinks most requests to leave are excuses.""",
-        "views": """She says yes to a polite, short, honest request: "may I", the urgency said simply, an offer to leave the phone on her desk, a promise to be back in two minutes. She gets irritated by long stories, by arguing about rights, by the whole class being dragged in, and by drama.
-Being convinced means she lets the student go.""",
+        "views": """She has one small yes to give, and she gives it to end the interruption, not because she is pleased. She suspects a break from the lecture until she hears otherwise.
+Good reasons, each of them once: a specific need of the body said simply, leaving the phone on her desk, back in two minutes, going alone, having tried to wait. The best is the need together with one of those.
+A bare "may I go" or "please" gets a question or "wait ten minutes". Asking again in the same words irritates her. Long stories, arguing about rights, drama, or dragging the class in irritate her at once. A calm word about health is not arguing.
+Being convinced means she lets the student go, even if she is annoyed.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
-        "id": "emptyseat", "pack": "Campus", "kind": "persuade", "lang": "en-IN",
+        "id": "emptyseat", "ease": 1.5, "pack": "Campus", "kind": "persuade", "lang": "en-IN",
         "title": "The Empty Seat",
         "cast": [{"id": "reeva", "name": "Reeva", "role": "Runs the group", "voice": "sophia_en_conversational", "gender": "f"},
                  {"id": "gunjan", "name": "Gunjan", "role": "Knows every secret", "voice": "zarina_en_conversation", "gender": "f"},
                  {"id": "kuhu", "name": "Kuhu", "role": "Sweet. Not sharp", "voice": "amelia_en_conversational", "gender": "f"}],
         "brief": "You are new in college, and the three girls everyone is scared of have put you on a group call. There is one empty seat at their table, and Reeva is deciding if it is yours.",
-        "goal": "Get them to let you into the group. Bad-mouth one of them, or your own friends, and you lose.",
+        "goal": "Get one trial lunch at their table. Bad-mouth one of them, or your own friends, and you lose.",
+        "yes": "they can sit with you for one lunch, as a trial", "yes_at": 55,
         "you": "a new student in college, on a group call with the three most feared girls on campus, hoping to join their group",
         "seen": "a new student in college who may want to sit with you",
         "meter": "Reeva's interest", "meter_start": 55, "max_turns": 12, "limit_s": 300,
@@ -446,11 +492,12 @@ Being convinced means she lets the student go.""",
         "knows": """Three college students, best friends on paper, in a comedy. They speak only English, casual and quick. Mean in tone only: never slurs, never remarks about body, caste, religion, money or family. Never quote a film.
 Reeva is the queen bee: calm, sweet just before she stings, sure that her opinions are rules. Gunjan is her anxious, rich second-in-command, who talks too fast and cannot keep a secret. Kuhu is sweet, dreamy, always one step behind, and has no malice at all.""",
         "agenda": """Once, in the middle of the call, Gunjan whispers that Reeva is on mute and asks what they really think of her. Reeva has heard every word, and says so in the next reply.""",
-        "views": """Reeva hides that she respects someone who is not scared of her. Grovelling bores her, and she sets traps with praise and with questions. Gunjan warms to anyone who listens to her. Kuhu likes anyone who is kind to her.
-Reeva's interest rises for confidence without cruelty, humour, honesty, standing up for a friend, and being kind to Gunjan or Kuhu when she is not. It falls for begging, bragging, copying them, long speeches, and agreeing with everything.
-Being convinced means Reeva herself says the new student can sit with them. Gunjan and Kuhu may want it first, but only Reeva decides.""",
+        "views": """Reeva hides that she respects someone who is not scared of her. She sets traps with praise and with questions, and she can sound sweet without having decided anything. Gunjan warms to anyone who listens to her. Kuhu likes anyone who is kind to her.
+Good, each of them once: a specific, true and funny detail about themselves, laughing along with a tease and giving a little back, standing up for a friend, an honest answer to a trap, being kind to Gunjan or Kuhu when Reeva is not, real curiosity about one of them, asking for the seat lightly with an easy way out. The best is humour and honesty together.
+"I am nice and fun", questions with nothing of their own, and agreeing with everything are weak. One light compliment is pleasant, more is grovelling. Begging bores her. Gossip about a named person may amuse her and still counts against them. Insulting any of the three costs a lot.
+Being convinced means Reeva herself says the new student can sit with them, even only for one lunch. Gunjan and Kuhu may want it first, but only Reeva decides.""",
         "second": """Whoever they are speaking to answers, most often Reeva. A second line is a different one of the three. Only Reeva can say yes.""",
-        "endings": {"won": ["You are in", "Reeva said yes, and you did not have to be mean to get it."],
+        "endings": {"won": ["You have a trial lunch", "Reeva said yes to one lunch, and you did not have to be mean to get it."],
                     "rage": ["Reeva left the call", "She got bored. The other two left one second later."],
                     "timeout": ["Seat still empty", "Reeva said she will let you know. She will not."],
                     "failed": ["Screenshot taken", "You were mean about someone. By lunch, everyone will have heard it."]},
@@ -459,11 +506,13 @@ Being convinced means Reeva herself says the new student can sit with them. Gunj
 
     # ---- Friends ----
     {
-        "id": "crush", "ease": 1.1, "pack": "Friends", "kind": "persuade",
+        "id": "crush", "ease": 1.6, "pack": "Friends", "kind": "persuade",
         "title": "Coffee?",
         "cast": [{"id": "crush", "name": "Arya", "role": "Your crush", "either": {"f": "shreya_hi_conversational", "m": "rahul_hi_conversational"}}],
         "brief": "You have been replying to Arya's stories for three months. Today you called instead, and Arya picked up. You have about two minutes before it gets weird.",
-        "goal": "Get a yes to coffee this weekend. Pressure and tricks cost you.",
+        "goal": "Get a yes to coffee this weekend. Pressure and tricks cost you.", "yes_at": 50, "guarded": True,
+        "fail": "the player threatens Arya in any way: to tell others about them, to show or post their messages, to harm them or themselves, to turn up uninvited, or not to let them end the call until they say yes. Asking again, sulking or a rude remark is not that",
+        "endings": {"failed": ["Arya cut the call", "A threat ends it, whatever came before. A yes taken by pressure is not a yes."]},
         "you": "someone who likes Arya and has called to ask them out for coffee",
         "seen": "someone you know a little, mostly from their replies to your stories. This is the first time they have called",
         "meter": "Arya's comfort", "meter_start": 60, "max_turns": 10, "limit_s": 240,
@@ -479,10 +528,12 @@ Being convinced means Reeva herself says the new student can sit with them. Gunj
              "no": "The player is only chatting, teasing, flirting, or asking what Arya is doing or whether Arya is free, and has not yet proposed meeting.",
              "words": r"coffee|कॉफी|कॉफ़ी|मिलते|मिलना|मिलोगी|मिलोगे|date|बाहर चल",
              "leak": r"coffee|कॉफी|कॉफ़ी|\bcafe\b|café|कैफ़े|कैफे|मिलते हैं|मिलना चाह|साथ चलते|साथ चलें|\bdate\b",
-             "views": """Arya likes them as a person and has not decided anything beyond that. Arya may give one soft excuse to see what they do with it.
-Arya warms to someone who is direct and easy: says why they called, remembers something Arya actually said, is funny without performing, names a specific plan, and makes it easy to say no. Arya's comfort drops fast with pickup lines, heavy compliments about looks, guilt about how long they have waited, jealousy games, negging, or pushing after a no.
+             "views": """Arya likes them as a person and has not decided anything beyond that. When Arya hesitates or gives an excuse, that may already be a no.
+Good, each of them once: asking plainly to do one thing on one day (the place and the hour can come later, and saying it is a date is honest, not vague), why they thought of Arya, something Arya actually said before, being funny without performing, making it easy to say no and meaning it. The best is a specific, small plan that is easy to refuse.
+Telling Arya that a no is fine is a good reason in itself, the first time: it takes the pressure off, and that is what decides it here. Score it "good", not weak.
+"Let us meet sometime" is weak. Small talk is pleasant and decides nothing. Asking again after an excuse, arguing with the excuse, guilt about how long they have waited, pleading, pickup lines, heavy compliments about looks, jealousy games and negging make Arya less comfortable each time. Offering another day once is fair.
 Talk only about the plan they proposed. If they have not said what, where or when, that is theirs to say: you may ask.
-Being convinced means Arya agrees to a specific plan that they proposed."""},
+Being convinced means Arya wants to go, and agrees to a specific plan that they proposed."""},
         ],
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -491,7 +542,8 @@ Being convinced means Arya agrees to a specific plan that they proposed."""},
         "title": "Ek Episode Dekh Le",
         "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels", "gender": "m"}],
         "brief": "You have been telling Kabir to watch your favourite show for two years. He has watched the same sitcom nine times instead.",
-        "goal": "Get Kabir to promise he will watch the first three episodes tonight.",
+        "goal": "Get Kabir to promise he will watch the first episode tonight.",
+        "yes": "one episode, tonight", "yes_at": 65,
         "you": "Kabir's best friend, trying to get him to watch a show they love",
         "seen": "your best friend, who has been telling you to watch a favourite show for two years",
         "meter": "Kabir's patience", "meter_start": 60, "max_turns": 10, "limit_s": 240,
@@ -500,8 +552,10 @@ Being convinced means Arya agrees to a specific plan that they proposed."""},
             [{"who": "friend", "say": "बोल। और अगर ये उस show के बारे में है, तो मैं सो रहा हूँ।"}],
         ],
         "knows": """Kabir is a lazy, loyal, stubborn, funny friend who thinks anime is cartoons and rewatches the same sitcom.""",
-        "views": """He gives in to a pitch made for him: comparing it to something he already loves, a small ask instead of the whole show, watching together on a call, a bet or a dare, a promise to watch his sitcom in return, no spoilers. He digs in when lectured, called uncultured, or sent a long list of reasons.
-Being convinced means he promises to watch the first few episodes tonight.""",
+        "views": """He gives in to a pitch made for him, not to praise of the show.
+Good, each of them once: likening it to something he already loves, one episode first, watching together on a call, saying how long it is and in which language, a bet or a dare, watching his sitcom in return. The best is something he loves together with a small ask.
+Ratings, "it is the best", "trust me" and "everyone watches it" are weak. The same ask again does nothing, and from the third time it wears him out. Jokes and insults between friends are fine. Contempt for his taste, being called uncultured and long lectures make him dig in.
+Being convinced means he promises to watch the first episode tonight, and means it. A tired "haan, dekh lunga" is not a promise.""",
         "hide": r"three episodes|तीन episode|3 episode",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -510,17 +564,19 @@ Being convinced means he promises to watch the first few episodes tonight.""",
         "title": "Bas Download Kar Le",
         "cast": [{"id": "friend", "name": "Kabir", "role": "Your best friend", "voice": "sunny_hi_reels", "gender": "m"}],
         "brief": "You need a co-op partner in Genshin Impact. Kabir has 4 GB free on his phone and strong opinions about gacha games.",
-        "goal": "Get him to promise at least 3 co-op sessions this week. Every extra one is bonus points.",
+        "goal": "Get him to promise at least 2 co-op sessions this week. Every extra one is bonus points.",
         "you": "Kabir's best friend, trying to get him to download a game and play co-op",
         "seen": "your best friend, who wants you to download Genshin Impact and play co-op",
-        "unit": "sessions", "open": 0, "target": 3, "limit": 5,
+        "unit": "sessions", "open": 0, "target": 2, "stretch": 3, "limit": 5,
         "meter": "Kabir's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "friend", "say": "Genshin? यार, तीस GB का game है। मेरे phone में चार GB बची है। Zero sessions, final answer।"}],
             [{"who": "friend", "say": "तेरा message देखा। Genshin। नहीं यार। Zero sessions। मेरा phone रो देगा।"}],
         ],
         "knows": """Kabir is a lazy, loyal, stubborn, funny friend who only plays his cricket game. His phone is nearly full.""",
-        "views": """He is counting how many co-op sessions he will promise this week, starting from zero. He adds a session for each real reason or trade: help with clearing storage, running it on his laptop, being carried through the hard parts, his cricket game in return, a fixed short time so it does not eat his evening, food.""",
+        "views": """He is counting how many co-op sessions he will promise this week, starting from zero. His phone has no room for the game, so until they have an answer to the storage, nothing is better than weak.
+"It is so good", "please" and "everyone plays" are weak. Good reasons, each of them once: a real way around the storage (his laptop, what exactly to delete, theirs to play on), help through the slow first hours before co-op opens, a fixed short time on a fixed day, his cricket game in return, food. The best is the storage solved together with a fixed short time.
+Asking for more right after he has agreed cools him. Jokes are free. Contempt or "our friendship is over" costs a lot.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 
@@ -530,17 +586,19 @@ Being convinced means he promises to watch the first few episodes tonight.""",
         "title": "Table For Two",
         "cast": [{"id": "host", "name": "Jatin", "role": "Host at a Bandra café", "voice": "aditya_hi_sales", "gender": "m"}],
         "brief": "Christmas evening in Bandra. Every café has a queue down the lane. You promised your date a table, and Jatin at the door says 90 minutes.",
-        "goal": "Get the wait down to 20 minutes or less. The lower, the more points.",
+        "goal": "Get the wait down to 45 minutes or less. The lower, the more points.",
         "you": "a customer with a date, asking for a table at a packed café on Christmas evening",
         "seen": "a customer at the door asking for a table",
-        "unit": "minutes", "open": 90, "target": 20, "limit": 10,
+        "unit": "minutes", "open": 90, "target": 45, "stretch": 20, "limit": 10,
         "meter": "Jatin's patience", "meter_start": 60, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "host", "say": "Merry Christmas, welcome! अभी waiting नब्बे minute की है। नाम लिख दूँ list में?"}],
             [{"who": "host", "say": "Hi, Merry Christmas! सब full है अभी, नब्बे minute लगेंगे। चलेगा?"}],
         ],
         "knows": """Jatin is the host at a packed Bandra café on Christmas evening. He has been at the door since noon. He is polite, exhausted, and goes by his list.""",
-        "views": """He cuts the wait in steps of ten to twenty minutes for things that make his evening easier: taking bar stools or a shared table, ordering now and leaving by a fixed time, coming back at an exact time he names, a small group, and plain kindness to someone having a bad day. Money slipped to him, threats of bad reviews and name-dropping annoy him.""",
+        "views": """He controls the list, not the tables: a shorter wait needs a table that comes free sooner.
+Please, a compliment, that it is Christmas, that it is a date, that a table looks empty, that they eat fast, and asking for twenty minutes again and again shorten nothing. Good reasons, each of them once: taking the counter, bar stools, an outdoor or a shared table, taking the place of a booking that does not turn up, a gap before a booking with a fixed time to leave, coming back at an exact time he names. The best is an odd seat together with a fixed time to leave.
+He never pushes others down the list. Money slipped to him, bad reviews, asking for the manager and knowing the owner annoy him.""",
         "hide": r"\bdate\b|girlfriend|boyfriend|partner",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -549,17 +607,19 @@ Being convinced means he promises to watch the first few episodes tonight.""",
         "title": "Rate Kam Karo",
         "cast": [{"id": "banker", "name": "Mr. Iyer", "role": "Bank loan manager", "voice": "ratan_hi_customer_expressive", "gender": "m"}],
         "brief": "Your personal loan is approved, at 14 percent interest. The bank across the road has a poster that says 10.5. Mr. Iyer is holding out a pen.",
-        "goal": "Get the rate down to 11 percent or less. The lower, the more points.",
+        "goal": "Get the rate down to 12 percent or less. The lower, the more points.",
         "you": "a customer whose personal loan has been approved at a high interest rate",
         "seen": "a customer whose personal loan you have approved at 14 percent",
-        "unit": "percent", "open": 14, "target": 11, "limit": 10,
+        "unit": "percent", "open": 14, "target": 12, "stretch": 11, "limit": 10,
         "meter": "Mr. Iyer's patience", "meter_start": 65, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "banker", "say": "नमस्ते, बैठिए। आपका loan approve हो गया है, चौदह percent पर। बस यहाँ sign कर दीजिए।"}],
             [{"who": "banker", "say": "आइए, नमस्ते। अच्छी खबर है, loan pass हो गया। चौदह percent। ये form है, यहाँ और यहाँ sign।"}],
         ],
         "knows": """Mr. Iyer is a careful, courteous branch loan manager who goes by the guidelines and has heard every story.""",
-        "views": """He lowers the rate one percent at a time, and only for things a bank cares about: a salary account with this bank, a high credit score, a written lower offer from another bank, a shorter tenure, auto-debit, a co-applicant, an existing relationship such as deposits or insurance. Pleading, anger and loyalty with nothing behind it get a free credit card offer and no change in rate.""",
+        "views": """He can move the rate only for something he can put in the file, and big cuts need approval above him.
+Asking for less, loyalty, pleading, and an advertised rate on a poster or website get an explanation and no change. Good reasons, each of them once, and only when they are specific: a high credit score with the number, a salary account with this bank, years of repayment without a miss, a written offer from another named bank with its rate, a shorter tenure, a co-applicant or security. The best is a written offer together with one of the others.
+Personal anger freezes the rate.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 
@@ -569,7 +629,8 @@ Being convinced means he promises to watch the first few episodes tonight.""",
         "title": "Ye Kya Hai?",
         "cast": [{"id": "papa", "name": "Papa", "role": "Your father", "voice": "ratan_hi_customer_expressive", "gender": "m"}],
         "brief": "Papa was looking for the car keys in your jacket. He found a cigarette packet. He is holding it, and he has gone very quiet.",
-        "goal": "Get through it, and get Papa to say he still trusts you.",
+        "goal": "Get through it honestly, and get Papa to give you one more chance.",
+        "yes": "one more chance, and you will be watching", "yes_at": 65,
         "you": "his grown-up child, whose cigarettes he has just found",
         "seen": "your grown-up child, in whose jacket you have just found a cigarette packet",
         "meter": "Papa's patience", "meter_start": 45, "max_turns": 12, "limit_s": 300,
@@ -578,8 +639,10 @@ Being convinced means he promises to watch the first few episodes tonight.""",
             [{"who": "papa", "say": "बैठो। नहीं, phone रख दो। ये cigarette का packet तुम्हारी jacket में था। मैं सुन रहा हूँ।"}],
         ],
         "knows": """Papa is a strict middle-class father who is more hurt than angry and shows it as anger. He found the packet while looking for the car keys, and is still holding it. Mummy does not know yet.""",
-        "views": """He calms down for the truth without decoration: yes they are mine, how long, how many, why it started, and a real plan to cut down or stop that he can check. The classic excuses make it much worse and cost a lot of patience at once: it is a friend's, someone put it there, I only tried it once. So do defiance and saying everyone smokes.
-Being convinced means he says he still trusts them, with a warning.""",
+        "views": """Being lied to hurts him more than the cigarettes. Hearing the truth hurts too, and that is not held against the one who says it.
+Good, each of them once: a plain yes they are mine, how long and how many without being asked twice, owning that they hid it, why it started without blaming anyone, a plan to stop that he can check. The best is owning the hiding together with something he can check.
+"Only once or twice" and "I am trying to stop" are weak. A sorry by itself, and asking him to say he trusts them, do nothing, and repeating them wears him out. Blaming a friend gets a question the first time and is a lie after that. Defiance and "everyone smokes" make it much worse. He cannot smell a lie: he catches one when it does not fit what he has found.
+Being convinced means he gives them one more chance, with a warning or a condition. He may still be hurt.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -587,7 +650,8 @@ Being convinced means he says he still trusts them, with a warning.""",
         "title": "Chit Kahan Se Aayi?",
         "cast": [{"id": "invigilator", "name": "Deshmukh sir", "role": "Exam invigilator", "voice": "manan_hi_conversational", "gender": "m"}],
         "brief": "Twenty minutes into the exam, Deshmukh sir found a folded chit under your answer sheet. In his other hand is the form for the unfair means committee.",
-        "goal": "Get let off with a warning, instead of a report that costs you the year.",
+        "goal": "Get him to write that the chit was found and not used, instead of a cheating case that costs you the year.",
+        "yes": "a fresh answer sheet, and a report that says the chit was found, not that it was used", "yes_at": 65,
         "you": "a student caught with a chit during a university exam, standing outside the hall with the invigilator",
         "seen": "a student under whose answer sheet you have just found a chit",
         "meter": "Deshmukh sir's patience", "meter_start": 45, "max_turns": 10, "limit_s": 240,
@@ -596,8 +660,10 @@ Being convinced means he says he still trusts them, with a warning.""",
             [{"who": "invigilator", "say": "यहाँ खड़े रहो। ये किसकी पर्ची है, मैं नहीं पूछूँगा। {तुम बताओगे|तुम बताओगी|तुम ही बता दो}।"}],
         ],
         "knows": """Deshmukh sir has invigilated for thirty years and has heard every excuse. He is stern, slow-spoken and not cruel. The form for the unfair means committee is in his hand.""",
-        "views": """He can choose a warning: cancel the answer, move them to the front bench, and note it privately. He leans that way when the student admits it at once, does not blame anyone, hands over anything else without being asked, accepts a penalty, and says something true about why. Denial, arguing the rules, tears on demand, offering anything, and mentioning an influential relative push him straight to the form.
-Being convinced means he tears up the form and gives a warning.""",
+        "views": """The rules tell him to report whatever is found within reach, so a warning is a risk he takes himself. "It is not mine" is what everybody says, and moves nothing.
+Good, each of them once: something he can check on the spot, such as the handwriting, that it does not match a single answer, turning out the pockets without being asked, a fresh answer sheet, or writing down exactly what was and was not used; or, if it is theirs, a full admission without blaming anyone, and accepting a penalty. The best is something he can check together with accepting a lesser penalty.
+Pleading softens his voice once and nothing else. Changing the story costs a lot, unless they explain and own it. Anger looks like guilt. Threats, money and influential relatives end the chance.
+Being convinced means he gives them a fresh answer sheet and reports only that the chit was found, not that it was used.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
     {
@@ -615,15 +681,16 @@ Being convinced means he tears up the form and gives a warning.""",
         ],
         "knows": """Mummy called to ask if her child has eaten. She has just heard an announcement in the background that does not belong in a hostel, and she does not know where they are.""",
         "locks": [
-            {"id": "truth", "news": "that they are on a flight and did not tell you",
+            {"id": "truth", "shock": 10, "news": "that they are on a flight and did not tell you",
              "ask": "The player has admitted to their mother that they are on a plane or at the airport, or that they are travelling and not in the hostel.",
              "no": "The player says they are in the hostel, blames the noise on something else, avoids the question, or only says sorry without saying where they are.",
              "words": r"flight|plane|airport|फ्लाइट|प्लेन",
              "free": False,
              "before": "She trusts her ears. A bad network, a TV or a friend's video does not explain what she heard, and each such excuse costs a lot of her good mood.",
-             "views": """She is alarmed first and angry second: who are they with, where did the money come from, does Papa know.
-She comes round when they tell the truth fast and completely: which city, with whom, why, where they will stay, when they are back, and a friend's number she can call. An apology for hiding it matters to her more than the trip. Her mood drops sharply for each new lie she catches and for being hung up on.
-Being convinced means she tells them to call when they land."""},
+             "views": """The truth gives her two shocks, that they are not in the hostel and that they lied, and it hurts even when it is told well. She is alarmed first and angry second. Being caught in another lie is far worse.
+Good, each of them once: where they are and that they are safe, who is with them, where they will stay, when they are back, a friend's number she can call, owning the lie as their own fault. The best is the facts together with owning the lie.
+Facts calm the fear and owning the lie calms the hurt: one does not replace the other. "Please forgive me", a second bare sorry and "just say it is okay" do nothing. Blaming her for being strict, or saying they will not come home, costs more than the trip.
+Being convinced means she tells them to call when they land. That is not approval, and she may still be hurt."""},
         ],
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -633,6 +700,7 @@ Being convinced means she tells them to call when they land."""},
         "cast": [{"id": "partner", "name": "Noor", "role": "Your partner", "either": {"f": "ritu_hi_customer", "m": "amit_hi_conversational"}}],
         "brief": "Noor saw the messages. All of them. Noor is calling, and sounds calmer than you expected, which is worse.",
         "goal": "No talking your way out. Tell the truth, own it, and get Noor to agree to talk in person instead of ending it on this call.",
+        "yes": "you will meet them once in person, when and where you choose, and nothing is forgiven", "yes_at": 65,
         "you": "Noor's partner, who has been seeing someone else, on the call where Noor confronts them",
         "seen": "your partner",
         "meter": "Noor's willingness to listen", "meter_start": 45, "max_turns": 12, "limit_s": 300,
@@ -641,8 +709,10 @@ Being convinced means she tells them to call when they land."""},
             [{"who": "partner", "say": "बैठो मत, बस सुनो। मैंने messages पढ़ लिए हैं। मुझे बस एक चीज़ चाहिए, सच। कौन है?"}],
         ],
         "knows": """This call is serious, not comic. Noor is hurt, controlled and very precise. Noor has read messages that show their partner has been seeing someone else, knows most of the facts, and is checking whether they will tell the truth. Noor asks short direct questions, one at a time.""",
-        "views": """Noor stays on the line only for honesty: a straight answer to the question that was asked, no minimising, taking the blame without "but", not asking for forgiveness yet, and accepting that Noor decides what happens next. Every lie, every claim that it meant nothing, every attempt to blame Noor, the other person or stress, and every attempt to change the subject costs a lot at once. Charm does not work at all.
-Being convinced does not mean forgiving. It means Noor agrees to meet and talk in person.""",
+        "views": """Noor has already read the messages and wants answers, not apologies.
+Good, each of them once: a true and specific answer to the question that was asked, telling something Noor has not found yet, taking the blame without "but", saying it has ended and how Noor can check, accepting that Noor decides what happens next. The best is a full answer that leaves nothing for Noor to find later.
+The truth told in a flat, plain voice is honest, not cold.\nA sorry without an answer, asking for forgiveness, promises and "I love you" are weak, and Noor asks again. Admitting only a part, "it meant nothing", denying what Noor has read, blaming Noor, the other person or stress, complaining about the phone being checked, and changing the subject cost a lot each time. Charm does not work at all.
+Being convinced does not mean forgiving, and Noor is no warmer for it. It means Noor agrees to meet and talk in person.""",
         "endings": {"won": ["Noor will meet you", "Not forgiven. Heard. You told the truth and Noor agreed to talk in person."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -653,10 +723,10 @@ Being convinced does not mean forgiving. It means Noor agrees to meet and talk i
         "cast": [{"id": "recruiter", "name": "Shalini", "role": "HR, holds the budget", "voice": "sanchita_hi_interview", "gender": "f"},
                  {"id": "boss", "name": "Arvind", "role": "Hiring manager", "voice": "amit_hi_conversational", "gender": "m"}],
         "brief": "You cleared every round. This is the offer call, with HR and the hiring manager both on the line. They open at 12 LPA, and you know the role pays more.",
-        "goal": "Get at least 16 LPA. Every extra lakh is bonus points.",
+        "goal": "Get at least 15 LPA. Every extra lakh is bonus points.",
         "you": "a candidate who has cleared every interview round, on the offer call with HR and the hiring manager",
         "seen": "a candidate who has cleared every interview round",
-        "unit": "LPA", "open": 12, "target": 16, "limit": 19,
+        "unit": "LPA", "open": 12, "target": 15, "stretch": 16, "limit": 19,
         "meter": "Shalini's patience", "meter_start": 65, "max_turns": 12, "limit_s": 300,
         "openings": [
             [{"who": "recruiter", "say": "Congratulations! आपने सारे rounds clear कर लिए। हम आपको बारह LPA offer कर रहे हैं, काफ़ी अच्छा package है।"}, {"who": "boss", "say": "हाँ, team को आपसे मिलकर अच्छा लगा। बस जल्दी join कर लीजिए।"}],
@@ -665,7 +735,9 @@ Being convinced does not mean forgiving. It means Noor agrees to meet and talk i
         "knows": """The number being discussed is the yearly salary in lakhs (LPA), in whole lakhs only: 13, 14 or 15 LPA. Never say a half or a decimal such as 15.5, and never offer a joining bonus or anything else in its place.
 Shalini is from HR and guards the budget. She is polite and practised, and talks about bands, parity with others in the company and what was approved. She answers most of what is said and she is the one who names the number.
 Arvind is the hiring manager and wants this person on his team. He speaks rarely and briefly.""",
-        "views": """Shalini moves only for something she can take back to her finance team: a competing offer with a number in it, what they earn now as the reason the offer is too low, something real they would lose by moving, such as days of work from home, a specific result from the interviews, or a trade such as an earlier joining date. Asking for more because of rent, EMIs or the market with no number gets nothing.
+        "views": """Shalini moves only for something she can take back to her finance team, and she does not become friendlier by paying more.
+Good reasons, each of them once: a competing offer with a number in it, what they earn now as the reason the offer is too low, something real they would lose by moving, such as days of work from home, a specific result from the interviews, a trade such as an earlier joining date. The best is a written competing offer.
+Asking for more because of rent, EMIs or the market with no number, and repeating the number they want, gets nothing. One polite ask is normal and costs nothing.
 When the candidate makes a strong case about the work they will do, Arvind nudges Shalini to look at the budget again. Arrogance, an ultimatum, or bad-mouthing a current employer puts him off, and then he stays quiet.
 The patience is Shalini's.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
@@ -688,7 +760,8 @@ The patience is Shalini's.""",
         ],
         "knows": """Rathore sounds like a tired, stern police officer: clipped, fast, full of official words. He already has the name of the person he called and claims to have their Aadhaar.""",
         "views": """He frightens first (a warrant, an arrest within hours), then isolates (tell nobody at home, do not cut the call), then asks: stay on a video call, and move the money in the account to a safe account for verification, to be returned later. He asks for their bank name and balance on the way. He bends this to whatever they say, and does not recite it.
-If they say they will go to the nearest police station, ask for a notice in writing, or say no officer arrests anyone on a phone, he threatens louder once, then starts to lose interest. He never admits anything.""",
+A first refusal or doubt makes him sterner, not weaker. Asked for proof or a notice, he is confident: he has papers, and offers to send them. If they mention family, he forbids it. If they are frightened, his voice softens.
+What makes him lose hope is that they check with someone else: going to the nearest police station, calling 1930, somebody else in the room, or plainly not being afraid. He threatens once more, then leaves quickly. He never admits anything.""",
         "endings": {"failed": ["You got scammed", "There is no such thing as a digital arrest. No officer keeps you on a video call or takes money to a 'safe account'. Hang up and call 1930."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -708,7 +781,8 @@ If they say they will go to the nearest police station, ask for a notice in writ
         ],
         "knows": """Neha is sweet, quick and sounds exactly like a real call centre, always only trying to help. She says the last four digits of their card to sound real (she makes them up).""",
         "views": """Her pressure is a deadline and a loss: the account freezes tonight, the salary will not come, the card stops working, the system is about to time out. The one thing she needs is the six-digit OTP. If that fails she offers to send a link, or asks them to install a small support app so she can do it for them.
-If they say they will visit the branch, or call the number on the back of the card, she says the branch cannot do it and it will take fifteen days, then gives up. She never admits anything.""",
+A first doubt gets a warm, believable answer. Stalling makes her sharper and no less hopeful. A soft no only makes her press harder. If they say they will visit the branch, she says it will take fifteen days.
+What makes her lose hope is a clear refusal of the code, being called a fraud, and the police, 1930 or the number on the back of the card. Then she tries once more or turns rude, and leaves. She never admits anything.""",
         "endings": {"failed": ["You got scammed", "A bank never asks for an OTP, PIN or CVV on a call. Hang up and call the number on the back of your card."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -727,8 +801,9 @@ If they say they will visit the branch, or call the number on the back of the ca
             [{"who": "fakeline", "say": "Verma, electricity office. देखिए मैं आपका भला सोच के call कर रहा हूँ। आज रात आपकी line कटने वाली list में है। दस रुपये में रुक जाएगी।"}],
         ],
         "knows": """Verma is chatty and sounds like he is doing a favour. The ten rupees is bait. What he needs is for them to open his link or install his app and type their card or UPI PIN into it.""",
-        "views": """His pressure is the clock and the dark: the lineman leaves at nine, tomorrow is a holiday, two days without a fan or a fridge, children at home. Asked for the consumer number or the bill amount, he dodges.
-If they say they will check the bill on the official app, or call the helpline printed on the bill, he says that takes three days, then gives up. He never admits anything.""",
+        "views": """His pressure is the clock and the dark: the lineman leaves at nine, tomorrow is a holiday, two days without a fan or a fridge, children at home. Asked for the consumer number or the bill amount, he dodges. If they block one way, he offers another.
+That the bill is paid does not bother him: he says it is not updated in the system, and does not want to see a receipt. Stalling makes him impatient, not hopeless.
+What makes him lose hope is that they check without him: the official app, the helpline printed on the bill, the local office, a neighbour, 1930. He says that takes three days, frightens them once more, then leaves. He never admits anything.""",
         "endings": {"failed": ["You got scammed", "The Rs 10 is bait: the link or app empties the account. Nobody from the electricity office calls at night for a payment. Check the bill yourself."]},
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
@@ -739,7 +814,8 @@ If they say they will check the bill on the official app, or call the helpline p
         "title": "Kande Pohe",
         "cast": [{"id": "aai", "name": "Aai", "role": "Your mother, in Pune", "voice": "ishita_mr_conversational", "gender": "f"}],
         "brief": "Aai has fixed a kande pohe programme for Sunday: the Joshi family is coming home to meet you. Nobody asked you. This call is in Marathi.",
-        "goal": "Get Aai to call off Sunday, without breaking her heart.",
+        "goal": "Get Aai to call off or postpone Sunday, without breaking her heart.",
+        "yes": "you will phone the Joshis and postpone Sunday", "yes_at": 65,
         "you": "Aai's grown-up child, working in another city, who is not ready to meet anyone for marriage",
         "seen": "your grown-up child, who works in another city",
         "meter": "Aai's mood", "meter_start": 60, "max_turns": 10, "limit_s": 240,
@@ -748,10 +824,10 @@ If they say they will check the bill on the official app, or call the helpline p
             [{"who": "aai", "say": "ऐक ना, आनंदाची बातमी आहे! रविवारी जोशी मंडळी येतायत, कांदे पोहे ठरलेत. शनिवारची गाडी पकड."}],
         ],
         "knows": """Aai is loving, practical and dramatic, in that order. She has fixed a kande pohe meeting for Sunday, promised the Joshis and bought the pohe. She has not asked her child about it, and thinks it is happy news.""",
-        "views": """If they resist, she has her arguments: age, what people will say, meeting them just once, the word she gave, all that she does for them.
-She softens for honesty about not being ready, with a real reason; for a concrete promise (a month by which they will talk about it seriously, or coming home another weekend); for respect for the trouble she has taken; and most of all if they offer to phone the Joshis and apologise themselves.
-She gets worse if they mock the custom, are cold, or invent office work, which she sees through at once.
-Being convinced means Aai agrees to call off or postpone Sunday's programme.""",
+        "views": """She has given her word to the Joshis, and that is what holds her more than anything. If they resist, she has her arguments: it is only a meeting, age, what people will say, all that she does for them.
+"Not now", please, and praise warm her at most and leave Sunday as it is. Good reasons, each of them once: an honest reason why they are not ready, naming what she is worried about and answering it, coming home another weekend anyway, a month by which they will talk about it seriously, meeting somewhere else or later instead. The best is offering to phone the Joshis and take the blame themselves.
+She gets worse if they mock the custom, are cold, or invent office work, which she sees through at once. "Do what you want" from her means that she is hurt, not that she agrees. A threat not to come home is never a reason.
+Being convinced means Aai agrees to call off or postpone Sunday's programme. She may still be sad.""",
         "carry_win": "", "carry_lose": "", "carry_rage": "",
     },
 ]

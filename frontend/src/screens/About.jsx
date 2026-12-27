@@ -10,8 +10,8 @@ const STEPS = [
   ["Get your result", "Win or loss, a score, and a short coaching note: what worked, what you missed, and one line to try next time."],
 ];
 const RULES = [
-  ["One meter", "Every caller has a patience meter from 100 to 0, and you can read it on their face. Rudeness and vague excuses drain it: the red rises and the eyebrows drop. Concrete reasons, respect and smart trade-offs refill it. At zero they hang up and you lose."],
-  ["One baseline", "A number or a yes. Thirty days from a manager who wants it in two. Rs 26,000 for a guitar listed at Rs 32,000. A yes from both parents."],
+  ["One meter", "Every caller has a patience meter from 100 to 0, and you can read it on their face. Rudeness and vague excuses drain it: the red rises and the eyebrows drop. Owning a mistake, or giving something back, refills it. A good reason moves their answer, not their mood. At zero they hang up and you lose."],
+  ["One baseline", "A number or a yes. Thirty days from a manager who wants it in two. Rs 28,000 for a guitar listed at Rs 32,000. A yes from both parents."],
   ["Giving in is losing", "Agree to a number on the wrong side of the baseline and the call ends there."],
   ["Beating the baseline is bonus", "Every extra day, or every rupee less, adds points."],
   ["Levels remember", "In the Office pack each caller knows what you promised the last one, and uses it against you."],
@@ -20,9 +20,9 @@ const RULES = [
 const CALLS = [
   ["pm", "Mehta, your product manager", "Promised a client a new dashboard in 2 days. Get at least 30."],
   ["founder", "Vikram, the founder", "Heard your number and wants it in a week. Hold the line."],
-  ["client", "Mrs. Kapoor, the client", "Six \"small changes\", same deadline, no extra money. Leave with two or fewer."],
+  ["client", "Mrs. Kapoor, the client", "Six \"small changes\", same deadline, no extra money. Leave with three or fewer."],
   ["it", "Pandey ji, IT", "\"Ticket raise karo.\" Get admin access on this call."],
-  ["rep", "Rohit, guitar store sales", "The price is \"already discounted\". Get it for Rs 26,000 or less."],
+  ["rep", "Rohit, guitar store sales", "The price is \"already discounted\". Get it for Rs 28,000 or less."],
   ["agent", "Priya, insurance telecaller", "Waste her time for a change: keep her on the line for 2 minutes without her catching on."],
   ["papa", "Papa and Mummy", "Your friends booked Goa for New Year. Get a yes from both."],
 ];

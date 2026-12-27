@@ -11,7 +11,7 @@ export const ROUNDS = {
     hint: "That’s what the work needs. What do you say?",
     replies: [{ say: "bad", to: "caved" }, { say: "design", to: "push" }, { say: "rude", to: "angry" }] },
 
-  push: { round: 2, title: "He moved to 7.", days: 7, patience: 72, says: "seven",
+  push: { round: 2, title: "He moved to 7.", days: 7, patience: 63, says: "seven",
     hint: "You gave a reason, so he gave you days. Now he wants something to tell the client.",
     replies: [{ say: "flat", to: "stuck" }, { say: "takeSeven", to: "settled7" }, { say: "phases", to: "guilt" }] },
   angry: { round: 2, title: "Now he’s angry.", days: 2, patience: 28, says: "tone",
@@ -27,7 +27,7 @@ export const ROUNDS = {
 };
 
 const short = days => ({
-  tag: "You settled", days, patience: 70, dock: `Settled at ${days} days`, guide: "short",
+  tag: "You settled", days, patience: 60, dock: `Settled at ${days} days`, guide: "short",
   title: `${days} days. For 30 days of work.`,
   bill: [["Weekends", "Gone, until it ships."], ["Testing", "Skipped. You’ll fix it live."], ["Next time", `He starts at ${days}, because you said yes.`]],
   better: "testing",
@@ -45,7 +45,7 @@ export const ENDINGS = {
   settled7: { ...short(7), says: "settles" },
   settled15: { ...short(15), says: "settles" },
   late15: { ...short(15), says: "bas" },
-  won: { tag: "You won", won: true, days: 30, patience: 75, says: "deal", dock: "You got 30 days", guide: "won",
+  won: { tag: "You won", won: true, days: 30, patience: 64, says: "deal", dock: "You got 30 days", guide: "won",
     title: "It ships. You sleep.",
     bill: [["Day 2", "The client sees a design and relaxes."], ["Every week", "One update. Nobody panics."], ["Day 30", "The dashboard is live, and it works."]] },
 };

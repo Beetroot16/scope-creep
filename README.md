@@ -21,8 +21,8 @@ Most people know what they should have said about ten minutes after the call end
 
 **The rules**
 
-- **One meter.** Every character has a patience meter from 100 to 0, and you can read it on their face: the red rises from their feet and the eyebrows drop. Rudeness and vague excuses drain it. Concrete reasons, respect and smart trade-offs refill it. At zero they hang up and you lose.
-- **One baseline.** A number or a yes: 30 days from a manager who wants it in 2, Rs 26,000 for a guitar listed at Rs 32,000, a yes from both parents.
+- **One meter.** Every character has a patience meter from 100 to 0, and you can read it on their face: the red rises from their feet and the eyebrows drop. Rudeness, repeating yourself and vague excuses drain it. Owning a mistake, or giving something back, refills it. A good reason moves their answer, not their mood. At zero they hang up and you lose.
+- **One baseline.** A number or a yes: 30 days from a manager who wants it in 2, Rs 28,000 for a guitar listed at Rs 32,000, a yes from both parents.
 - **Giving in is losing.** Agree to a number on the wrong side of the baseline and the call ends there.
 - **Beating the baseline is bonus.** Every extra day, or every rupee less, adds points.
 - **Levels remember.** In the Office pack each caller knows what you promised the last one, and uses it against you.
@@ -33,9 +33,9 @@ Most people know what they should have said about ten minutes after the call end
 |---|---|
 | Mehta, your product manager | He promised a client a new dashboard in 2 days. Get at least 30 |
 | Vikram, the founder | He heard your number and wants it in a week. Hold the line |
-| Mrs. Kapoor, the client | Six "small changes", same deadline, no extra money. Leave with two or fewer |
+| Mrs. Kapoor, the client | Six "small changes", same deadline, no extra money. Leave with three or fewer |
 | Pandey ji, IT | "Ticket raise karo." Get admin access on this call |
-| Rohit, guitar store sales | The price is "already discounted". Get it for Rs 26,000 or less |
+| Rohit, guitar store sales | The price is "already discounted". Get it for Rs 28,000 or less |
 | Priya, insurance telecaller | Keep her on the line for 2 minutes without her catching on |
 | Papa and Mummy | Your friends booked Goa for New Year. Get a yes from both |
 
@@ -43,9 +43,9 @@ Nineteen more calls were added on 25 December 2026 and **have not been played ye
 
 | Pack | Calls |
 |---|---|
-| Work | Get 5 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
+| Work | Get 4 days of leave from Mehta in release week. Tell Rajesh his role is cut, kindly. Get Sharma ji to leave your desk without hurting him |
 | Family | Tell Papa you are seeing someone. Get a gaming PC "for studies". Own up to the burnt milk. Come out to Mummy (a sincere practice call: nobody shouts) |
-| Campus | Get your KT paper from 34 to 40 marks. "May I go to toilet." The Empty Seat, in English only: three on one call, win over Reeva without being mean |
+| Campus | Get your KT paper from 34 to 37 marks, which 3 grace marks turn into a pass. "May I go to toilet." The Empty Seat, in English only: three on one call, win over Reeva without being mean |
 | Friends | Ask Arya out for coffee. Get Kabir to watch your show. Get Kabir into Genshin co-op |
 | Everyday | A table in Bandra on Christmas evening. A lower loan rate from Mr. Iyer |
 | Caught | Papa found your cigarettes. The invigilator found your chit. Mummy hears the flight announcement. Noor saw the messages |
@@ -69,7 +69,7 @@ One request scores the player's message, the game works out what that is worth, 
 
 - **Warm-up call.** Raju the chaiwala charges Rs 15 for a Rs 10 chai. It is the first thing a new player sees and is meant to be won.
 - **Make your own call.** Type a situation or press "Say it" and say it out loud (Saaras writes it down), pick a food for the caller, and Sarvam 105B writes the call.
-- **The moment it turned.** The result screen shows the line that moved the meter most, and what to say instead.
+- **The moment it turned.** The result screen shows the line that moved the call most (the number, how convinced they were, or the meter), and what to say instead.
 - **Challenge link.** "Send this to a friend" shares `/?call=<id>&beat=<score>`, which opens that call with the score to beat.
 - **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
 
@@ -80,7 +80,7 @@ One request scores the player's message, the game works out what that is worth, 
 - **Every line is checked.** Before it is spoken, the judge compares the draft with what was really said (about 0.05 seconds): does it misunderstand the player, blame them for something they did not do, or bring up something about them that nobody mentioned? Then it is written again, once.
 - **Small talk is free.** Until the caller knows why the player called, chatting costs no patience for the first 5 messages. "Kyun phone kiya?" comes after that. Dodging a caller who already suspects something (the milk, the flight) still costs.
 - **Understand first.** A player said the study trip was two months away; Papa heard that they had hidden it for two months, and scolded them again for correcting him. The referee first writes in plain English what the message means (`means`) and whether it puts the caller right (`corrects`). That reading is only for scoring and the dashboard: the character answers the player's own words, so one wrong reading cannot spread. Only when the judge has already found that a draft misunderstood them is the reading sent along with the second try. Correcting the caller never costs patience, and neither does a question or a new subject, the first three times. While the player is still hiding something the caller suspects, no excuse earns points.
-- **A vague answer costs a little.** A player won Goa in seven turns with patience going up after every single answer, "weak" ones too (26 December 2026). Now a weak answer costs 2, a good one gives back 3, repeating yourself after an objection counts as no reason, and an unconvinced caller says what bothers them. Goa needs a spoken yes from both parents (`both` in `scenarios.py`).
+- **A vague answer costs a little.** A player won Goa in seven turns with patience going up after every single answer, "weak" ones too (26 December 2026). Now a weak answer costs a little, a good one moves the answer and not the mood, repeating yourself after an objection counts as no reason, and an unconvinced caller says what bothers them. Goa needs a spoken yes from both parents (`both` in `scenarios.py`).
 - **The coach explains; it does not choose.** The same player had answered "hotel ka naam?" with "Taj, 30th December", and the coach said they had ignored the question and should say "Taj, 30th December". Now the game picks the answer that helped most and the one that helped least from the scores (`Game._moments`), the coach only explains those two, and the judge checks the note against the call. Advice that is still untrue after a second try is left out.
 - **Callers can end the call, and so can you.** A player told Shalini "I won't be joining" and then "bye bye", and she only got angrier (26 December 2026). Now a goodbye ends the call at no cost (`walked`; the referee and the judge must agree, so a threat is not a goodbye). A caller cuts the call before zero when 40 patience goes in two answers, or after four answers in a row without a reason (`cut`), and the result says which. Hanging up yourself now also gives a result and a coaching note, once you have said something. `clings` in `scenarios.py` is for a caller who does not take a goodbye (Sharma ji).
 - **A stuck player is told what would help.** After two answers that did not move them, the caller says what they still need to hear. The judge also looks for a real reason in each message (`Game._reason`), because the referee scored "my current job pays the same, and I get two days at home" as weak: it saw the demand and missed the reason.
@@ -93,7 +93,9 @@ One request scores the player's message, the game works out what that is worth, 
 - **Scam calls**, a new pack: a "digital arrest" by a fake inspector, a fake bank asking for an OTP, a fake electricity office. The player wins by giving nothing and getting off the line, so on these calls hanging up is scored.
 - **Callers that sound angry.** The caller's voice follows the meter: a sigh when giving ground, anger below 38, shouting below 18, the same levels at which the face changes.
 - **A judge.** Sarvam Prism answers yes or no questions each turn: is it a deal, did the player accept the number on the table, did the player give in to the scam. It stops a counter-offer being counted as a deal.
-- **Levels that move by rule.** The model only judges how the player spoke (`tone`) and how much of a reason they gave (`push`: bad, none, weak, good, great). `backend/game.py` works out what that is worth for this level and this moment: the next number, how convinced the caller is, and the patience it costs. Four to six good arguments win any level. A player who is behind gets further with each good argument, and one who is stuck gets a hint from the caller, in character. `ease` in `scenarios.py` makes a level easier or harder. A draft that goes backwards, leaps, says yes too early or repeats an earlier line is written again once.
+- **Callers that react like people.** A caller used to grow happier with every discount given (a guitar went from Rs 32,000 to Rs 26,000 while the patience rose from 70 to 90, 26 December 2026). `reports/human-research/` has a report on each level: how a real person would react, and what a good player could really get. `reports/Our callers against real people.md` compares that with the old engine. Mood (the meter) and position (the number, or how convinced they are) now move separately: giving ground never cheers a caller up, politeness lifts the mood twice at most, and bad news hurts first (`shock`). Winning means getting what a strong player usually gets from a real person: `target`, and for a smaller yes `yes` and `yes_at`. `stretch` keeps the size of the steps when a target moves. The research gives estimates, not measured rates.
+- **A caller under pressure says so.** With `guarded`, someone pressed for a yes gets firm instead of explaining what would change their mind, and a threat ends the call (`fail`). A line that misunderstands the player twice is written a third time, away from the point it got wrong.
+- **Levels that move by rule.** The model only judges how the player spoke (`tone`) and how much of a reason they gave (`push`: bad, none, weak, good, great). `backend/game.py` works out what that is worth for this level and this moment: the next number, how convinced the caller is, and the patience it costs. Each reason counts once, and each step is smaller than the one before. A player who is stuck gets a hint from the caller, in character. `ease` in `scenarios.py` makes a level easier or harder. A draft that goes backwards, leaps, says yes too early or repeats an earlier line is written again once.
 - **One fair complaint.** "Bhaiya bahut mehenga hai, thoda toh kam kar do" is part of bargaining, so a mild complaint (`push`: plea) helps a little. It stops helping, and costs patience, when it is rude, when it comes again before a solid reason, or when the last two turns had no reason in them. A complaint said together with a reason is judged by the reason.
 - **Long answers.** Sarvam's live transcriber sends an answer longer than about 18 seconds in pieces. `turns.py` waits for the last one; taking the first for the whole answer once left the caller replying one turn behind.
 - **A price you accept is yours.** A player said "Done." to Rohit's Rs 25,000 and Rohit answered "Rs 28,000 is final" (25 December 2026). A caller can never put the price back up, least of all in reply to the player taking it: the call ends as a deal at the accepted number. Accepting never costs patience, and a caller cannot hang up in a rage in the same breath as a better offer.

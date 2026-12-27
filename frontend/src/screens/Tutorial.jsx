@@ -34,7 +34,7 @@ const MEHTA = {
 };
 
 /* The first try is a loss, because that is when the coach's better line and the second call mean something. */
-const RESULT = { won: false, reason: "deal", verdict: "You settled for 2 days", detail: "You needed 30 days or more.", score: 0, before: 0, meter: 65, turns: 1 };
+const RESULT = { won: false, reason: "deal", verdict: "You settled for 2 days", detail: "You needed 30 days or more.", score: 0, before: 0, meter: 65, turns: 1, turned: { turn: 0, text: "No change", good: false } };
 const COACH = {
   headline: "You said yes to end the call.",
   worked: "You stayed polite, and Mehta stayed calm.",
@@ -69,7 +69,7 @@ const STEPS = [
   { id: "do", screen: "call", badge: "do", hold: 0.9,
     cues: [{ clip: "do", line: GUIDE.do, target: ".dock", set: { phase: "listening", caption: SAID.open, mic: false, heard: "", meter: 65, offer: 2, seconds: 5 } },
            { clip: "good", target: ".heard", set: { mic: true, heard: SAID.good, seconds: 8 }, then: { mic: false, phase: "thinking" } },
-           { clip: "fifteen", target: ".bubble", set: { phase: "talking", caption: SAID.fifteen, mouth: true, meter: 75, offer: 15, seconds: 14 }, then: { mouth: false } },
+           { clip: "fifteen", target: ".bubble", set: { phase: "talking", caption: SAID.fifteen, mouth: true, meter: 62, offer: 15, seconds: 14 }, then: { mouth: false } },
            { clip: "falls", line: GUIDE.falls, target: ".goal" }] },
   { id: "yours", screen: "home", hold: 0.6, last: true,
     cues: [{ clip: "yours", line: GUIDE.yours, target: ".feature-copy h1" }] },
