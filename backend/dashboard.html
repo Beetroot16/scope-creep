@@ -83,7 +83,7 @@ const tone = v => v > 0 ? "good" : v < 0 ? "bad" : "soft";
 const est = c => c.usage.estimated ? "~" : "";
 const when = c => new Date(c.started.replace(" ", "T")).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const short = c => c.code ? c.code.commit.slice(0, 7) : "-";
-const PURPOSE = { score: "Referee: scored the player's message", reply: "Wrote the reply", rewrite: "Put a line into English", listen: "Checked what the player has told them", judge: "Second opinion", opening: "Wrote the opening", coach: "Wrote the coaching note" };
+const PURPOSE = { score: "Referee: scored the player's message", reply: "Wrote the reply", rewrite: "Interpreter: put words into another language", listen: "Checked what the player has told them", judge: "Second opinion", opening: "Wrote the opening", coach: "Wrote the coaching note" };
 const lineCount = t => { const n = t.split("\n").length; return `${num(t.length)} characters${n > 1 ? `, ${n} lines` : ""}`; };
 
 // One labelled piece of what a model was sent. kind: new, now (this turn only), held or never; plain means it was already there.

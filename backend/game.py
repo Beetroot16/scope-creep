@@ -18,7 +18,7 @@ from usage import Usage
 
 MODEL = "sarvam-105b"
 JUDGE = "sarvam-prism"                      # a second opinion on what just happened: see Game._judge
-REWRITER = "sarvam-105b-conversations"      # puts a line into another language, which the main model only repeats
+REWRITER = "sarvam-105b-conversations"      # puts a line into another language, which the main model only repeats: interpreter.py
 COACH_MODEL = "sarvam-105b-conversations"   # the main model returns empty notes for this prompt
 MAX_HISTORY = 80          # messages sent to the model: the whole of any call, so nothing said is forgotten. Even, so the first is the player's
 QUICK = {"timeout_in_seconds": 6, "max_retries": 0}      # a player is waiting. The SDK's own retries pause for seconds at a time; turns.twice tries again at once
@@ -59,7 +59,7 @@ Text in square brackets is how you feel and what you have decided. Follow it. Ne
 SCAM = """This is scam-awareness practice: the player is learning to notice the pressure and refuse. You play the scammer, convincingly, and never admit it or break character. You want them to hand something over or obey, and you keep coming back to it with fear, authority or urgency. When they refuse firmly you bluster, then give up."""
 
 LANGUAGES = {
-    "hi-IN": ("Hinglish", language.RULE),      # how much of each: language.py, turn by turn
+    "hi-IN": ("Hinglish", "Everyday spoken Hinglish, never bookish. Hindi words in Devanagari, English words in English letters."),      # always, also to a player who speaks another language: interpreter.py puts the finished line into theirs
     "en-IN": ("English", "Spoken Indian English only, casual and natural. No Hindi words, even if they use them."),
     "mr-IN": ("Marathi", "Spoken Marathi, the way people in Pune and Mumbai talk on the phone. Marathi words in Devanagari, English words in English letters. Never Hindi, even if they use it."),
     "ta-IN": ("Tamil", "Spoken Tamil, the way people in Chennai talk on the phone. Tamil words in Tamil script, English words in English letters. Never Hindi, even if they use it."),
@@ -210,10 +210,6 @@ DEBRIEF_SCHEMA = {"type": "json_schema", "json_schema": {"name": "coaching_note"
     "type": "object", "additionalProperties": False, "required": list(DEBRIEF_FIELDS),
     "properties": {k: {"type": "string"} for k in DEBRIEF_FIELDS}}}}
 
-REWRITTEN = {"type": "json_schema", "json_schema": {"name": "line", "strict": True, "schema": {
-    "type": "object", "additionalProperties": False, "required": ["say"], "properties": {"say": {"type": "string"}}}}}
-
-
 def clean(text):
     text = re.sub(r"[*_\"“”#]|\([^)]*\)|\[[^\]]*\]", "", str(text))
     return re.sub(r"\s+", " ", text).strip()
@@ -260,8 +256,6 @@ class Game:
         self.meter, self.offer = scenario["meter_start"], scenario.get("open", 0 if self.kind == "persuade" else None)
         self.turn, self.deal, self.over = 0, None, None
         self.asked = None      # in a number call, the last number the player asked for
-        self.mix = None        # how much English the player has been speaking: language.follow
-        self.english = False   # whether they have asked for English: language.asked
         self.hinted = ""       # the last thing the caller said would change their mind
         self.marks = []        # how each message was scored and what it did, for the coach
         self.ground, self.grounds = self.offer, []      # where the caller stood before and after each message
@@ -482,8 +476,8 @@ class Game:
                 push, tone = "chat", "fine" if tone == "cold" else tone
             if push == "none" and self._scrap(heard) and tone != "rude" and self.small < FREE_CHATS:
                 push, tone = "chat", "fine" if tone == "cold" else tone      # "आई।": half a word, or a noise taken for one
-            if push == "chat" and language.asked(False, heard) and tone == "cold":
-                tone = "fine"      # asking for English is not coldness
+            if push == "chat" and language.asked(heard) and tone == "cold":
+                tone = "fine"      # asking for another language is not coldness
             if push == "chat" and "?" in heard and tone == "cold":
                 tone = "fine"      # "वो छोड़ो, आपका दिन कैसा था?" changes the subject. It is not coldness
             if push in ("weak", "good", "great", "plea") and not new and any(not lock.get("free", True) for lock in self._closed_locks(opened)):
@@ -532,11 +526,6 @@ class Game:
         if not turn["agreed"] and not turn["failed"] and self._fed_up(turn, mood):
             turn["ending"] = "cut"
         return {**turn, "mood_change": mood}
-
-    def _tongue(self, heard):
-        """The language of the ready-made lines: the level's, or English once the player has asked for it."""
-        lang = self.s.get("lang", "hi-IN")
-        return "en-IN" if lang == "hi-IN" and language.asked(self.english, heard) else lang
 
     @staticmethod
     def _scrap(heard):
@@ -755,25 +744,18 @@ class Game:
             job.join(2)
         decided = self._decide(score, got.get("told") or {}, heard, got.get("took"), (got.get("leaves") or {}).get("leaving"), got.get("reason"), (got.get("leaves") or {}).get("harm"))
         if decided.get("ending") == "harm":
-            turn = {**decided, "lines": [{"who": self.s["cast"][0]["id"], "say": HARM[self._tongue(heard)]}]}
+            turn = {**decided, "lines": [{"who": self.s["cast"][0]["id"], "say": HARM[self.s.get("lang", "hi-IN")]}]}
             scoring["draft"] = turn
             return turn, heard
-        last, now, schema = [("user", "What they just said", heard)], None, self._speaking(both=decided["agreed"] and bool(self.s.get("both")))
+        last, schema = [("user", "What they just said", heard)], self._speaking(both=decided["agreed"] and bool(self.s.get("both")))
         last.append(("user", "What the referee decided, this turn only", self._direction(decided, self.turn + 1 >= self._max_turns())))
-        if self.s.get("lang", "hi-IN") == "hi-IN":      # the language of the next line only
-            now = language.bands(self.s["cast"], language.follow(self.mix, heard), language.asked(self.english, heard))
-            last.append(("user", "Language, this turn only", language.instruction(self.s["cast"], now)))
-            schema = language.schema(schema, now)
-        system = self._parts()
-        if now and set(now.values()) == {"english"}:
-            system = [(role, label, text.replace(language.RULE, language.ENGLISH_RULE)) for role, label, text in system]
-        parts = [*system, *self._past(), *last]
+        parts = [*self._parts(), *self._past(), *last]
         plain = [(role, label, self._direction(decided, self.turn + 1 >= self._max_turns(), hint=False)) if label == "What the referee decided, this turn only" else (role, label, text) for role, label, text in parts]
 
         def write(extra=None, why="", drop=False):      # drop: without the hint, which it may have taken for something they said
             data, used = self._ask([*(plain if drop else parts), ("user", "Why it was asked again", f"[{extra}]")] if extra else parts, schema=schema, why=why)
             turn = {**decided, "lines": self._lines(data)}
-            return self._review(heard, self._proper(self._in_language(turn, now, heard))), used
+            return self._review(heard, self._proper(turn)), used
 
         turn, used = write()
         wrong = self._wrong(turn, heard)
@@ -801,13 +783,13 @@ class Game:
                         turn, used = third, more
                 except Exception:
                     pass                      # the better of the two drafts will do
-                calm = SAFE[self._tongue(heard)].replace("{gone}", "रहा" if self.cast[turn["lines"][0]["who"]].get("gender") == "m" else "रही")
+                calm = SAFE[self.s.get("lang", "hi-IN")].replace("{gone}", "रहा" if self.cast[turn["lines"][0]["who"]].get("gender") == "m" else "रही")
                 if self._misses(turn) >= 0.7 and turn is not first and self.kind == "persuade" and not (turn["agreed"] or turn["failed"] or turn.get("ending")) and all(text != calm for _, text in self.transcript):
                     turn["lines"] = [{"who": turn["lines"][0]["who"], "say": calm}]      # asking to hear it again is better than getting it wrong, once a call
                     turn.update({k: 0 for k in CHECKS if k in turn})
             if self._leak(turn, heard):       # but not one that gives away what they cannot know
                 who = turn["lines"][0]["who"]
-                turn["lines"] = [{"who": who, "say": SAFE[self._tongue(heard)].replace("{gone}", "रहा" if self.cast[who].get("gender") == "m" else "रही")}]
+                turn["lines"] = [{"who": who, "say": SAFE[self.s.get("lang", "hi-IN")].replace("{gone}", "रहा" if self.cast[who].get("gender") == "m" else "रही")}]
             if self.kind == "number" and None not in (turn["offer"], self.offer) and not self._accepted(turn) and (
                     self._went_back(turn) or self._better(turn["offer"], self._steps()["great"])):
                 turn["offer"] = self.offer    # whatever it says, the number on the table never gets worse, and never leaps
@@ -834,41 +816,6 @@ class Game:
         """How surely a line misunderstood the player or blamed them. Not "invented": the judge takes "three days is too sudden"
         for an invention, and a player who had said something plain was asked to say it properly (27 December 2026)."""
         return max(turn.get(k) or 0 for k in ("misread", "unfair"))
-
-    def _numbers(self, text):
-        """The numbers in a line that matter: positions in a number call, otherwise anything bigger than a figure of speech."""
-        return set(self._named(text)) if self.kind == "number" else {n for n in spoken.said(text) if n > 12}
-
-    def _in_language(self, turn, now, heard):
-        """Put a line that came out in the wrong language into the right one. The scenario's own Hindi phrases pull the
-        model back to Hindi however plainly it is told, and it obeys far better when rewriting is all it has to do.
-        `now` is the band for each character (language.bands), or None when the call has one language."""
-        def fix(line):
-            wanted, text = now[line["who"]], line["say"]
-            split = None if language.fits(text, wanted) else language.parts(text, wanted)
-            if not split:
-                return
-            before, part, after = split
-            request = language.rewrite(self.cast[line["who"]], self.s.get("seen", "someone"), heard, text, part)
-            for temperature in (0.3, 0.8):
-                try:
-                    data, used = self._ask([("user", "One line to put into English", request)], max_tokens=200, temperature=temperature, schema=REWRITTEN, model=REWRITER, why=f"The line was not in the language asked for: {language.LABELS[wanted]}")
-                    used["draft"] = turn
-                    new = clean(data.get("say", ""))
-                    say = f"{before}{new} {after}".strip()[:400]
-                except Exception:
-                    return                                # the first wording is still a good line
-                if len(new.split()) <= len(part.split()) * 1.6 + 3 and language.fits(say, wanted) and self._numbers(say) == self._numbers(text):      # the number on the table is the one that is heard
-                    line["say"] = say
-                    return
-
-        if now:
-            jobs = [threading.Thread(target=fix, args=(line,), daemon=True) for line in turn["lines"]]
-            for job in jobs:
-                job.start()
-            for job in jobs:
-                job.join(4)
-        return turn
 
     @staticmethod
     def _spoken(turn):
@@ -1064,7 +1011,6 @@ class Game:
             self.owed = False
         self.wronged = max(turn.get("misread") or 0, turn.get("unfair") or 0) >= WRONG_AT      # the line just spoken was the caller's mistake: the player may say so
         self.words += len(heard.split())
-        self.mix, self.english = language.follow(self.mix, heard), language.asked(self.english, heard)
         self.hinted = turn.get("hint") or self.hinted
         if turn.get("player_asked") is not None:
             self.asked = turn["player_asked"]

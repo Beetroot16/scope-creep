@@ -34,8 +34,10 @@ def trailing(text):
 class LiveTranscriber:
     """One connection for the call. Falls back to the normal API if it breaks."""
 
-    def __init__(self, fallback, on_audio=None, language="hi-IN"):
-        """on_audio(seconds, live) is told how much speech was sent, for the cost. language: the call's, as Sarvam writes it."""
+    def __init__(self, fallback, on_audio=None, language="hi-IN", sure=0):
+        """on_audio(seconds, live) is told how much speech was sent, for the cost. language: the call's, as Sarvam writes it.
+        sure: with language "auto", words are left out when the service says it is less sure than this which language they are in. It does not always say."""
+        self.sure = sure
         self.fallback, self.ws, self.on_audio, self.streamed = fallback, None, on_audio, 0
         self.fed = 0       # bytes sent on this connection: the service counts its times from the start of it
         self.url = URL.format(language=language)
@@ -111,7 +113,7 @@ class LiveTranscriber:
                             ends = message.get("speech_end_s")
                             if ends is not None and ends <= start_s + 0.02:
                                 continue
-                            pieces.append(message.get("text", "").strip())
+                            pieces.append(message.get("text", "").strip() if message.get("language_confidence", 1) >= self.sure else "")
                             if ends is None or ends >= end_s - 0.02:
                                 return " ".join(p for p in pieces if p)
                         if message.get("event") == "error":
@@ -131,6 +133,40 @@ class LiveTranscriber:
             except Exception:
                 pass
         self.ws = None
+
+
+class TwoEars:
+    """Two transcribers on the same speech: one that expects the call's language, and one that listens for any other.
+
+    The second cannot do the job alone: it writes plain Hindi in English letters and calls it English. And the first writes
+    Tamil in Hindi letters, which is noise to the game (Aravind's call, 27 December 2026). `choose(first, second)` picks the words."""
+    LATE_S = 0.5      # how much longer than the first the second may take. Usually they finish together
+
+    def __init__(self, first, second, choose):
+        self.first, self.second, self.choose = first, second, choose
+
+    def begin(self, frames):
+        self.first.begin(frames)
+        self.second.begin(frames)
+
+    def feed(self, frame):
+        self.first.feed(frame)
+        self.second.feed(frame)
+
+    def finish(self):
+        first, second, got = self.first.finish(), self.second.finish(), []
+        other = threading.Thread(target=lambda: got.append(second()), daemon=True)
+        other.start()
+
+        def text():
+            words = first()
+            other.join(self.LATE_S)
+            return self.choose(words, got[0] if got else "")
+        return text
+
+    def close(self):
+        self.first.close()
+        self.second.close()
 
 
 def twice(job):

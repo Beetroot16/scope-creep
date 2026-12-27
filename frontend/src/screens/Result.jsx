@@ -160,7 +160,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
           {coach === undefined ? <p className="writing">Your coach is writing notes<i>.</i><i>.</i><i>.</i></p> : (
             <>
               <Note coach={coach} />
-              {coach.try_saying && <SayIt line={coach.try_saying} lang={scenario.lang} />}
+              {coach.try_saying && <SayIt line={coach.try_saying} lang={coach.lang || scenario.lang} />}
             </>
           )}
         </section>

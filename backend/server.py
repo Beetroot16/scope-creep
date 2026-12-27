@@ -58,12 +58,14 @@ from websockets.sync.server import serve
 
 import custom
 import gender
+import language
 import nearby
 import scenarios
 from roman import roman_all
 import turns
 import version
-from game import LANGUAGES, Game
+from game import Game
+from interpreter import Interpreter
 from team import Team, TeamError
 from usage import cost, key_id
 
@@ -157,7 +159,7 @@ class Recording:
         if not SAVE:
             return
         entry = {"turn": game.turn, "audio_at_s": self._at(), "heard": heard, "reply_delay_s": delay, "stages_s": stages,
-                 "lines": turn["lines"], "mood_change": turn["mood_change"], "agreed": turn["agreed"],
+                 "lines": turn["lines"], **{k: turn[k] for k in ("language", "said", "spoken") if k in turn}, "mood_change": turn["mood_change"], "agreed": turn["agreed"],
                  "number": turn["number"], "failed": turn["failed"], **game.state(), "over": game.over,
                  **{k: turn[k] for k in ("tone", "push", "complained", "player_asked", "player_accepts", "judge", "took", "moved", "reported", "told", "means", "corrects", "misread", "unfair", "invented", "said_yes", "would_help", "ending", "reason", "gives", "shock") if k in turn}}
         if pcm:                                   # the player's side, from 16 to 24 kHz
@@ -191,8 +193,8 @@ class Recording:
     def shown(self):
         """What the page showed the player, in English letters: all they can open again under My profile."""
         s, names = self.scenario, {c["id"]: c["name"] for c in self.scenario["cast"]}
-        said = [{"heard": t["heard"], "meter": t["meter"], "offer": t["offer"],
-                 "lines": [] if t["reply_delay_s"] == 0 else [{"name": names[l["who"]], "text": l["say"]} for l in t["lines"]]}      # 0: they cut the call before the reply
+        said = [{"heard": t.get("said", t["heard"]), "meter": t["meter"], "offer": t["offer"],
+                 "lines": [] if t["reply_delay_s"] == 0 else [{"name": names[l["who"]], "text": l.get("shown", l["say"])} for l in t.get("spoken", t["lines"])]}      # 0: they cut the call before the reply
                 for t in self.data["turns"]]
         return roman_all({"title": s["title"], "caller": " & ".join(names.values()), "cast": list(names), "goal": s["goal"], "kind": s["kind"],
                           "unit": s.get("unit"), "meter": s["meter"], "turns": said, "result": self.data["result"], "debrief": self.data["debrief"]},
@@ -258,7 +260,9 @@ class Call:
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
         self.game = Game(client, scenario, carry, player, them)
         self.recording = recording
-        self.language = scenario.get("lang", "hi-IN")
+        self.language = scenario.get("lang", "hi-IN")      # the game's own, for the whole call
+        self.speaking = language.Speaking(self.language)      # the player's: the caller answers in it
+        self.interpreter = Interpreter(self.game, self.language)
         self.sighed = -9      # the turn of the caller's last sigh
 
     def send(self, **message):
@@ -266,10 +270,29 @@ class Call:
         self.ws.send(json.dumps(roman_all(message, self.language), ensure_ascii=False))
 
     def transcribe(self, pcm):
-        language = {} if self.language == "hi-IN" else {"language_code": self.language}      # Hinglish is heard as before
+        code = {} if self.language != "mr-IN" else {"language_code": self.language}      # Hinglish is heard as before
         return self.client.speech_to_text.transcribe(
-            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", request_options={"timeout_in_seconds": 8, "max_retries": 0}, **language
+            file=("turn.wav", wav_bytes(pcm, MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", request_options={"timeout_in_seconds": 8, "max_retries": 0}, **code
         ).transcript.strip()
+
+    def words(self, first, second):
+        """What was heard, from the ear that expects Hindi and English and the one that listens for any language. The second
+        counts only for a third language, and only for more than a word or two, unless they are speaking that language already."""
+        code, shown = language.of(second)
+        if code in (None, "hi-IN", "en-IN") or (code != self.speaking.now and shown < language.ENOUGH):
+            return first
+        return second
+
+    def think(self, heard):
+        """The game's reply, and the same reply in the player's language. Changes nothing: the reply may be dropped."""
+        plain, shown, used = self.interpreter.hear(heard)
+        turn, said = self.game.think(plain)
+        speaking = self.speaking.after(heard, plain)
+        if used:
+            used["draft"] = turn
+        lines = list(VOICES.map(lambda line: self.interpreter.line(line, speaking.now, turn), turn["lines"]))
+        turn.update(speaking=speaking, language=speaking.now, said=shown, spoken=lines)
+        return turn, said
 
     def feeling(self, turn):
         """The tag that makes the voice match the meter, or nothing. Only the tags the model acts out reliably."""
@@ -286,10 +309,10 @@ class Call:
                 return "[SIGH] "
         return ""
 
-    def _speak(self, text, speaker, model):
+    def _speak(self, text, speaker, model, code):
         audio = b"".join(self.client.text_to_speech.convert_stream(
             text=text, speaker=speaker, model=model, request_options={"timeout_in_seconds": 8, "max_retries": 0},
-            language_code=self.language if re.search(r"[^\x00-\x7f]", text) else "en-IN",      # a line all in English letters is English
+            language_code=code if re.search(r"[^\x00-\x7f]", text) else "en-IN",      # a line all in English letters is English
             output_audio_codec="linear16", speech_sample_rate=VOICE_RATE,
         ))
         return audio[:len(audio) // 2 * 2]
@@ -297,28 +320,34 @@ class Call:
     def voice(self, line, draft):
         """One line as speech, with the caller's feeling in it when the voice model can act it."""
         speaker, text = self.game.cast[line["who"]]["voice"], line["say"]
-        audio = None
+        audio, code = None, language.of(text)[0]      # a line that could not be translated is still read as what it is
+        code = draft.get("language", self.language) if code in (None, "en-IN") else code
         if speaker not in PLAIN_ONLY:
             try:
                 feeling = self.feeling(draft)
                 if feeling == "[SIGH] ":
-                    if line is not draft["lines"][0]:      # only the one who names the number sighs, and not at every step
+                    if line is not self._aloud(draft)[0]:      # only the one who names the number sighs, and not at every step
                         feeling = ""
                     else:
                         self.sighed = self.game.turn
-                audio = self._speak(feeling + text, speaker, VOICE_MODEL)
+                audio = self._speak(feeling + text, speaker, VOICE_MODEL, code)
             except Exception as error:
                 if "not recognized" in str(error):      # this voice exists only on the older model
                     PLAIN_ONLY.add(speaker)
                 print(f"    {VOICE_MODEL} could not say a line as {speaker}, using {PLAIN_VOICE_MODEL}: {str(error)[-120:]}", flush=True)
         if not audio:
-            audio = self._speak(text, speaker, PLAIN_VOICE_MODEL)
+            audio = self._speak(text, speaker, PLAIN_VOICE_MODEL, code)
         self.game.usage.tts(len(text), draft)
         return audio
 
+    @staticmethod
+    def _aloud(turn):
+        """The lines of a turn as the player hears them. The opening has no other version: nobody has spoken yet."""
+        return turn.get("spoken", turn["lines"])
+
     def say(self, turn, _said=None):
         """Voice every line of a turn at the same time."""
-        return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line, turn)), turn["lines"]))
+        return list(VOICES.map(lambda line: turns.twice(lambda: self.voice(line, turn)), self._aloud(turn)))
 
     def play(self, turn, audio, save):
         """Send lines to the browser, save the turn, and wait until the page has played them. Saving comes after sending:
@@ -336,25 +365,26 @@ class Call:
         self.mic.played.clear()
         self.mic.waited = None
         self.send(t="lines", game=self.game.state(),
-                  lines=[{"who": l["who"], "name": cast[l["who"]]["name"], "text": l["say"]} for l in turn["lines"]])
+                  lines=[{"who": l["who"], "name": cast[l["who"]]["name"], "text": l.get("shown", l["say"])} for l in self._aloud(turn)])
         for part in audio:
             self.ws.send(for_page(part))
 
     def on_reply(self, pcm, reply, stopped_at):
         if self.mic.left:      # they cut the call while this was being prepared: it was never heard, so it does not count
             if self.game.kind == "refuse" and self.game._failed(reply.text):      # unless the last thing they said gave the scammer what he wanted
-                self.game.apply(reply.heard, reply.text, reply.mood)
-                self.recording.add(self.game, reply.text, [], reply.heard, pcm, 0, {})
+                self.game.apply(reply.mood, reply.text, reply.mood)
+                self.recording.add(self.game, reply.text, [], reply.mood, pcm, 0, {})
             return False
-        turn, said = reply.text, reply.mood
-        self.game.apply(reply.heard, turn, said)
-        self.send(t="heard", text=reply.heard)
+        turn, said = reply.text, reply.mood      # said: the player's words as the game was told them
+        self.game.apply(said, turn, said)
+        self.speaking = turn["speaking"]
+        self.send(t="heard", text=turn["said"])
         audio, delay = reply.audio[0].result(), round(time.perf_counter() - stopped_at, 2)
         m = reply.marks
         stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
                   "voice": round(m["voiced"] - m["thought"], 2)}
-        self.play(turn, audio, lambda: self.recording.add(self.game, turn, audio, reply.heard, pcm, delay, stages))
-        words = f"{reply.heard!r} -> {turn['lines'][0]['say']!r} " if SAVE else ""
+        self.play(turn, audio, lambda: self.recording.add(self.game, turn, audio, said, pcm, delay, stages))
+        words = f"{reply.heard!r} -> {turn['spoken'][0]['say']!r} " if SAVE else ""
         print(f"    {words}["
               f"{delay:.1f}s, meter {self.game.meter}, offer {self.game.offer}]", flush=True)
         return self.game.over is None
@@ -364,7 +394,9 @@ class Call:
         timed_out = threading.Event()
         timer = threading.Timer(scenario["limit_s"], lambda: (timed_out.set(), self.mic.frames.put(None)))
         timer.daemon = True
-        transcriber = turns.LiveTranscriber(self.transcribe, game.usage.stt, self.language)
+        first = turns.LiveTranscriber(self.transcribe, game.usage.stt, "mr-IN" if self.language == "mr-IN" else "hi-IN")      # the Hindi one hears English just as well
+        second = turns.LiveTranscriber(lambda pcm: "", lambda seconds, live: live and game.usage.stt(seconds, live), "auto", sure=0.8)
+        transcriber = turns.TwoEars(first, second, self.words)
         began, ended = time.monotonic(), "error"
         try:
             opening = game.opening()
@@ -376,7 +408,7 @@ class Call:
             timer.start()
             self.send(t="listening")
             turns.converse(self.mic, 0.5, nearby.near(speech_detector(), FRAME_MS), FRAME_MS, MIN_SPEECH_MS, MAX_TURN_S, IDLE_LIMIT_S,
-                           transcriber, game.think, self.say, self.on_reply, lambda: self.send(t="again"))
+                           transcriber, self.think, self.say, self.on_reply, lambda: self.send(t="again"))
             ended = "hung_up" if self.mic.closed else game.over or ("hung_up" if self.mic.left else "timeout" if timed_out.is_set() else "left")
         except (ConnectionClosed, ConnectionError):
             ended = "hung_up"
@@ -390,7 +422,7 @@ class Call:
         result = game.result(ended, time.monotonic() - began)
         self.send(t="result", result=result)
         print(f"    result: {result}", flush=True)
-        debrief = game.debrief(result)
+        debrief = self.interpreter.note(game.debrief(result), self.speaking.now)
         self.recording.data.update(result=result, debrief=debrief if SAVE else None, usage=game.usage.saved())
         self.recording.sent(game)
         self.send(t="debrief", debrief=debrief)
@@ -532,16 +564,16 @@ class Server:
         Answers with the words.
 
         {"target": "a line"} beside the token makes it a drill: the answer also carries `match`, from 0 to 1, how
-        likely it is that they said that line (null when the judge did not answer). {"lang": "mr-IN"} beside it names
+        likely it is that they said that line (null when the judge did not answer). {"lang": "ta-IN"} beside it names
         the language of the line when it is not Hinglish.
         """
         def answer(**message):
             try:
-                ws.send(json.dumps(roman_all(message, language.get("language_code", "hi-IN")), ensure_ascii=False))      # the words come back in English letters
+                ws.send(json.dumps(roman_all(message, spoken.get("language_code", "hi-IN")), ensure_ascii=False))      # the words come back in English letters
             except ConnectionClosed:
                 pass
 
-        pcm, target, language, token = bytearray(), None, {}, None
+        pcm, target, spoken, token = bytearray(), None, {}, None
         try:
             while len(pcm) < MIC_RATE * 2 * SAID_S:
                 message = ws.recv(timeout=10)
@@ -550,8 +582,8 @@ class Server:
                         drill = json.loads(message)
                         token = drill.get("token")
                         target = str(drill.get("target") or "").strip()[:custom.TEXT_LIMIT] or None
-                        if drill.get("lang") in LANGUAGES and drill["lang"] != "hi-IN":
-                            language = {"language_code": drill["lang"]}
+                        if drill.get("lang") in language.NAMES and drill["lang"] != "hi-IN":
+                            spoken = {"language_code": drill["lang"]}
                     except (ValueError, KeyError, TypeError, AttributeError):
                         pass
                     continue
@@ -573,7 +605,7 @@ class Server:
         self.said.take()
         try:
             words = self.client.speech_to_text.transcribe(
-                file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="codemix", **language).transcript.strip()
+                file=("said.wav", wav_bytes(bytes(pcm), MIC_RATE), "audio/wav"), model="saaras:v4", mode="translit" if spoken.get("language_code") in language.SCRIPTS else "codemix", **spoken).transcript.strip()      # shown in English letters
         except Exception as error:
             print(f"Could not write down what was said: {str(error)[-200:]}", flush=True)
             return answer(error="Could not hear that. Say it again, or type it.")

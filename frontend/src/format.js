@@ -4,7 +4,7 @@ export const names = scenario => scenario.cast.map(c => c.name);
 export const together = scenario => names(scenario).join(", ").replace(/, (?=[^,]*$)/, " & ");
 
 /** What a card says about a call that is not in Hinglish, or nothing. */
-export const languageNote = scenario => (scenario.lang === "en-IN" ? "English only" : null);
+export const languageNote = scenario => (scenario.lang === "en-IN" ? "In English" : null);
 
 /* Lower case, no accents or punctuation, so "cafe" finds "café" and "maam" finds "ma'am". */
 const plain = text => String(text || "").normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);

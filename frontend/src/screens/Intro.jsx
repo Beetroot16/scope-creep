@@ -94,7 +94,7 @@ export default function Intro({ scenario, call, intro }) {
       </div>}
       {slow && <p className="intro-wait" role="status">Allow the microphone when your browser asks.</p>}
       <p className="fine">
-        {scenario.lang === "mr-IN" ? "Talk out loud, in Marathi." : scenario.lang === "en-IN" ? "Talk out loud, in English." : "Talk out loud, Hinglish is fine."} Headphones help.
+        Talk out loud, in your own language. Headphones help.
         {intro.needsSignIn && " Sign in with Google to play. Each call uses 1 token."}
         {typeof intro.tokens === "number" && ` This call uses 1 of your ${intro.tokens} ${intro.tokens === 1 ? "token" : "tokens"}.`}
         {scenario.kind === "refuse" && " This is practice: the caller is the game, playing a scammer."}

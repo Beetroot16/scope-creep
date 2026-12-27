@@ -39,7 +39,7 @@ Optional:
   both     with two characters: the yes counts when each of them says it, and they say it in the same turn.
   second   for two or three characters: who speaks when, at most two lines a turn, instead of the usual rule (silent, or one short reaction).
   lang     the language of the call, as Sarvam writes it: "mr-IN", or "en-IN" for English only. Left out, the call is in Hinglish ("hi-IN"),
-           and each character follows the player between Hindi and English as far as language.py says.
+           and the caller answers in whatever language the player speaks (interpreter.py).
   endings  the call's own words for a result: {"won" | "rage" | "timeout" | "failed" | "left": [verdict, detail]}.
 """
 
