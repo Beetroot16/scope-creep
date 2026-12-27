@@ -1,9 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Character, heatFor, moodFor, tones } from "../cast.jsx";
-import { Again, Arrow, Check, Cross, Phone, Sound, Mic } from "../ui.jsx";
-import { ENDINGS, ROUNDS } from "../bossCall.js";
-import { SAID, GUIDE } from "../tourScript.js";
-import LENGTHS from "../tour-clips.json";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Character, moodFor, tones } from "../cast.jsx";
+import { Again, Arrow, Check, Cross, Phone, Sound } from "../ui.jsx";
+import { SAID } from "../tourScript.js";
 import { useStoryVoice } from "../useStoryVoice.js";
 import "../landing.css";
 
@@ -18,124 +16,85 @@ function Sources({ note, links }) {
   return <p className="why-sources">{note} {links.map(([name, href], i) => <span key={href}>{i > 0 && ", "}<a href={href} target="_blank" rel="noreferrer">{name}</a></span>)}</p>;
 }
 
-const sceneAt = at => ROUNDS[at] || ENDINGS[at];
+/*
+ * One call, three ways to answer it: what the player says, what Mehta does, and where it ends. It is a picture to read,
+ * with nothing to press: the answers used to be buttons, and people took the game for a quiz. The rules are the real
+ * game's: giving in ends the call, rudeness costs patience, and only a reason moves the number.
+ * `say` is a line in tourScript.js; `days` is what is on the table after it, of the 30 the player needs.
+ */
+const PATHS = [
+  { id: "yes", name: "You give in", patience: 65, mood: "smug", end: "2 days", cost: "It’s 2 am and you’re still coding.",
+    steps: [{ say: "bad", then: "He says done and hangs up.", days: 2 }] },
+  { id: "snap", name: "You snap", patience: 8, end: "No deal", cost: "He hangs up. The client still wants it in 2 days.",
+    steps: [{ say: "rude", then: "Now he’s angry. Still 2 days.", days: 2 }, { say: "snap", then: "His patience runs out.", days: 2 }] },
+  { id: "reason", name: "You give reasons", patience: 64, won: true, end: "30 days", cost: "It ships. You sleep.",
+    steps: [{ say: "design", then: "He moves to 7 days.", days: 7 }, { say: "phases", then: "He moves to 15 days.", days: 15 }, { say: "testing", then: "He says yes to 30.", days: 30 }] },
+];
+const NEED = 30, WINNING = ["open", "design", "phases", "testing", "deal"];      // the one path that is also heard
 
-/** The phone beside the call. `at` is the round or ending, `reply` the line the visitor just picked, `clip` what is being said. */
-function DemoPhone({ ringing, at, reply, clip }) {
-  const now = sceneAt(at), ending = ENDINGS[at];
-  // Saying yes has a price: once Mehta is done, the founder rings.
-  const founder = !ringing && !reply && now.after === "founder" && clip !== now.says && clip !== now.guide;
-  const talking = !ringing && !reply && (clip === now.says || clip === "founder");
-  const listening = !!reply || (!ringing && !ending && !talking && clip !== "goal");
-  const patience = now.patience;
-  const mood = ringing ? "furious" : founder ? "smug" : at === "caved" || at.startsWith("settled") ? "smug" : moodFor(patience);
-  const quote = ringing ? "Do din. Done?" : reply ? SAID[reply.say] : founder ? SAID.founder : SAID[now.says];
-  const beat = ringing ? undefined : founder ? "founder" : reply ? undefined : ending?.won ? "won" : ending ? "lost" : undefined;
+function Paths({ clip }) {
+  return (
+    <div className="paths-map">
+      <div className="paths-ask" data-now={clip === "open" || undefined}>
+        <span className="paths-face" aria-hidden="true"><Character id="pm" size={150} tall={200} mood="calm" speaking={clip === "open"} /></span>
+        <p><small>Mehta calls</small>“{SAID.open}”</p>
+      </div>
+      <ol className="paths">
+        {PATHS.map(path => (
+          <li key={path.id} className="path" data-path={path.id}>
+            <h3 className="display">{path.name}</h3>
+            <ol className="path-steps">
+              {path.steps.map((step, i) => (
+                <li key={step.say} style={{ "--i": i }} data-now={clip === step.say || undefined}>
+                  <p className="path-say"><small>You say</small>“{SAID[step.say]}”</p>
+                  <p className="path-then">{step.then}</p>
+                  <div className="path-days" aria-hidden="true"><i style={{ width: step.days / NEED * 100 + "%" }} /></div>
+                </li>
+              ))}
+            </ol>
+            <div className="path-end" data-now={(path.won && clip === "deal") || undefined}>
+              <span className="paths-face" aria-hidden="true"><Character id="pm" size={130} tall={180} mood={path.mood || moodFor(path.patience)} /></span>
+              <small>{path.won ? <Check size={13} /> : <Cross size={13} />}{path.won ? "You win" : "You lose"}</small>
+              <b className="display">{path.end}</b>
+              <p>{path.cost}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function RingingPhone() {
+  const bars = [8, 16, 24, 12, 32, 18, 10];
   return (
     <div className="story-stage" aria-hidden="true">
       <div className="story-orbit" />
-      <div className="story-device" data-listening={listening || undefined} data-beat={beat}>
+      <div className="story-device">
         <svg className="story-rays" viewBox="0 0 94 88" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round">
           <path d="M10 25l36 28M56 7l10 32M6 71l28 4"/>
         </svg>
-        {beat === "won" && <div className="deal-burst">{Array.from({length: 14}, (_,i) => <i key={i} style={{"--i":i}} />)}</div>}
         <div className="story-glass">
           <div className="story-ear" />
-          <div className="story-name"><small>{ringing ? "Incoming call" : founder ? "Next week" : "Practice call"}</small><b className="display">{founder ? "Vikram" : "Mehta"}</b></div>
-          <div className="story-caller">
-            <Character key={founder ? "founder" : "pm"} id={founder ? "founder" : "pm"} size={188} tall={384} mood={mood} heat={ringing ? .5 : founder ? 0 : heatFor(patience)}
-              className={talking ? "talking" : ""} speaking={talking} state={ringing ? "ringing" : listening ? "listening" : "idle"} />
-          </div>
-          {!founder && <div className="story-meter">
-            <span>Your deadline <b>{now.days} of 30 days</b></span>
-            <div><i style={{ width: now.days / 30 * 100 + "%" }} /></div>
-            <span>His patience <b>{patience}</b></span>
-            <div><i style={{ width: patience + "%" }} /></div>
-          </div>}
+          <div className="story-name"><small>Incoming call</small><b className="display">Mehta</b></div>
+          <div className="story-caller"><Character id="pm" size={188} tall={384} mood="furious" heat={.5} state="ringing" /></div>
           <div className="story-dock">
-            {ringing ? <>{[8,16,24,12,32,18,10].map((height,i) => <i key={i} style={{height, animationDelay:i*.1+"s"}}/>)}<Phone size={32}/>{[10,18,32,12,24,16,8].map((height,i) => <i key={i} style={{height, animationDelay:-i*.1+"s"}}/>)}</> :
-             listening ? <><Mic/><span>{reply ? "You’re talking" : "Your turn"}</span></> :
-             <span className="story-verdict">{founder ? "Vikram is talking" : ending ? ending.dock : "Mehta is talking"}</span>}
+            {bars.map((height, i) => <i key={i} style={{ height, animationDelay: i * .1 + "s" }} />)}<Phone size={32} />
+            {[...bars].reverse().map((height, i) => <i key={i} style={{ height, animationDelay: -i * .1 + "s" }} />)}
           </div>
         </div>
-        <div className="story-quote" key={quote}>
-          {reply && <small>You</small>}
-          {quote}
-        </div>
+        <div className="story-quote">Do din. Done?</div>
       </div>
     </div>
   );
-}
-
-/** The round being played, or how the call ended. */
-function PlayCall({ at, reply, clip, onPick, onAgain, onCall, onSkip }) {
-  const round = ROUNDS[at], ending = ENDINGS[at];
-  const skip = <button className="story-skip" onClick={onSkip}>{ending ? "Why we built this" : "Skip to why we built this"} <Arrow size={18}/></button>;
-  if (round) return (
-    <div className="play" key={at}>
-      <small>Round {round.round} of 3</small>
-      <h2 className="display" tabIndex={-1}>{round.title}</h2>
-      <p>{at === "ask" && <><span data-speaking={clip === "goal" || undefined}>{GUIDE.goal}</span> </>}{round.hint}</p>
-      <div className="play-replies" role="group" aria-label="Pick your reply">
-        {round.replies.map(option => (
-          <button key={option.say} aria-disabled={!!reply} data-picked={reply === option || undefined} onClick={() => !reply && onPick(option)}>{SAID[option.say]}</button>
-        ))}
-      </div>
-      {skip}
-    </div>
-  );
-  return (
-    <div className="play play-end" key={at}>
-      <small className="play-tag" data-won={ending.won || undefined}>{ending.won ? <Check size={14}/> : <Cross size={14}/>}{ending.tag}</small>
-      <h2 className="display" tabIndex={-1}>{ending.title}</h2>
-      <p data-speaking={clip === ending.guide || undefined}>{GUIDE[ending.guide]}</p>
-      <dl className="play-bill">{ending.bill.map(([when, what], i) => <div key={when} style={{ "--i": i }}><dt>{when}</dt><dd>{what}</dd></div>)}</dl>
-      {ending.better && <p className="play-better"><small>Coach: try this instead</small>{SAID[ending.better]}</p>}
-      <p className="play-real">You had three replies here. The real call has no buttons. Say anything, and he reacts.</p>
-      <div className="play-actions">
-        <button onClick={onCall}><Mic size={20}/>Call Mehta for real</button>
-        <button onClick={onAgain}><Again size={19}/>{ending.won ? "Play again" : "Try another reply"}</button>
-      </div>
-      {skip}
-    </div>
-  );
-}
-
-function stageHeight(el) {
-  return el.clientWidth < 800 ? el.querySelector(".story-stage").offsetHeight : 0;
 }
 
 export default function Landing({ onCall }) {
-  const root = useRef(null), chapters = useRef([]), panels = useRef([]);      // panels: the full-width sections after the call
+  const root = useRef(null), panels = useRef([]);      // the full-width sections under the ringing phone
   const [step, setStep] = useState(-1);
   const [settled, setSettled] = useState(-1);
-  const [play, setPlay] = useState({ at: "ask", reply: null, take: 0 });      // take goes up on every move, so each one is spoken
-  const last = 1 + 2;      // the closing section, after the call and the two about why
-  const now = sceneAt(play.at);
-  const spoken = play.reply ? [play.reply.say] : [play.at === "ask" && !play.take && "goal", now.says, now.guide, now.after].filter(Boolean);
-  const scene = settled !== step ? "" : step === 0 ? play.at + play.take : step === last ? "end" : "";
-  const voice = useStoryVoice(scene, step === last ? ["pick"] : spoken);
-
-  // The reply is heard first. Then Mehta answers it.
-  useEffect(() => {
-    if (!play.reply) return;
-    const timer = setTimeout(() => setPlay(old => ({ at: old.reply.to, reply: null, take: old.take + 1 })), LENGTHS[play.reply.say] * 1000 + 250);
-    return () => clearTimeout(timer);
-  }, [play.reply]);
-
-  // Each move replaces what was pressed, so bring the reader, and the keyboard, to the new headline.
-  const moved = useRef(0);
-  useEffect(() => {
-    if (play.reply || play.take === moved.current) return;
-    moved.current = play.take;
-    if (root.current.dataset.scene !== "0") return;
-    const chapter = chapters.current[0];
-    chapter.querySelector("h2").focus({ preventScroll: true });
-    root.current.scrollTo({ top: chapter.offsetTop - stageHeight(root.current), behavior: "instant" });
-  }, [play]);
-
-  const pick = reply => setPlay(old => ({ ...old, reply, take: old.take + 1 }));
-  const again = () => setPlay(old => ({ at: "ask", reply: null, take: old.take + 1 }));
+  const scene = settled !== step ? "" : step === 0 ? "paths" : step === 1 ? "end" : "";
+  const voice = useStoryVoice(scene, step === 0 ? WINNING : ["pick"]);
 
   useLayoutEffect(() => {
     const el = root.current, reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -143,21 +102,11 @@ export default function Landing({ onCall }) {
     function update() {
       frame = 0;
       const height = el.clientHeight;
-      const marker = el.scrollTop + height * .5 + stageHeight(el) * .5;
-      const index = chapters.current.findLastIndex(node => node.offsetTop <= marker);
-      const panel = panels.current.findLastIndex(node => node.offsetTop <= el.scrollTop + height / 2);
-      const current = panel < 0 ? index : 1 + panel;
+      const current = panels.current.findLastIndex(node => node.offsetTop <= el.scrollTop + height / 2);
       setStep(current);
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => setSettled(current), 90);
       const progress = Math.min(1, Math.max(0, el.scrollTop / (height * .55)));
-      // Float the part of the phone the text refers to as it crosses the reading line.
-      const chapter = chapters.current[index];
-      const fraction = chapter ? (marker - chapter.offsetTop) / chapter.offsetHeight : 0;
-      const lift = reduced.matches ? 0 : Math.max(0, Math.min(1, fraction * 3, (1 - fraction) * 3));
-      const swing = reduced.matches || !chapter || fraction > 1 ? 0 : Math.sin(fraction * Math.PI * 2);
-      el.style.setProperty("--swing", swing);
-      el.style.setProperty("--lift", lift);
       el.style.setProperty("--turn", reduced.matches ? "0deg" : (1-progress)*9+"deg");
       el.style.setProperty("--zoom", reduced.matches ? 1 : 1+progress*.055);
     }
@@ -166,8 +115,7 @@ export default function Landing({ onCall }) {
     // snap points. Treat a burst and its momentum tail as one gesture.
     let lastWheel = -Infinity, lastSnap = -Infinity, lastDelta = 0, destination = 0;
     function positions() {
-      const inset = stageHeight(el);
-      return [0, ...chapters.current.map(node => node.offsetTop - inset), ...panels.current.map(node => node.offsetTop)];
+      return [0, ...panels.current.map(node => node.offsetTop)];
     }
     function closest(stops) {
       return stops.reduce((best, y, i) => Math.abs(y - el.scrollTop) < Math.abs(stops[best] - el.scrollTop) ? i : best, 0);
@@ -180,7 +128,7 @@ export default function Landing({ onCall }) {
       if (next === undefined || stops[next] === undefined) return;
       event.preventDefault();
       if (event.repeat) return;
-      const node = [el, ...chapters.current, ...panels.current][next];
+      const node = [el, ...panels.current][next];
       node.focus({ preventScroll: true });
       el.scrollTo({ top: stops[next], behavior: reduced.matches ? "instant" : "smooth" });
     }
@@ -236,7 +184,7 @@ export default function Landing({ onCall }) {
   }
 
   function advance(index) {
-    const node = [...chapters.current, ...panels.current][index];
+    const node = panels.current[index];
     node.focus({ preventScroll: true });
     node.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
   }
@@ -254,20 +202,28 @@ export default function Landing({ onCall }) {
           <p>He just promised a client your month of work. In two days.</p>
           <p className="story-promise">Practise the calls you dread, out loud in Hinglish, before the real one comes.</p>
           <div className="story-actions">
-            <button onClick={() => advance(0)}><Phone size={21}/> Pick up</button>
-            <button onClick={() => advance(1)}>Skip to why we built this</button>
+            <button onClick={onCall}><Phone size={21}/> Pick up</button>
+            <button onClick={() => advance(0)}>See how a call goes</button>
           </div>
         </section>
-        <DemoPhone ringing={step < 0} at={play.at} reply={play.reply} clip={voice.clip} />
-        <div className="story-lessons">
-          <section tabIndex={-1} ref={node => { chapters.current[0] = node; }} aria-label="Play the call" data-active={step === 0}>
-            <PlayCall at={play.at} reply={play.reply} clip={voice.clip} onPick={pick} onAgain={again} onCall={onCall} onSkip={() => advance(1)} />
-          </section>
-        </div>
+        <RingingPhone />
       </div>
-      <section className="why" ref={node => { panels.current[0] = node; }} tabIndex={-1}>
+      <section className="why paths-panel" ref={node => { panels.current[0] = node; }} tabIndex={-1}>
+        <small>How a call goes</small>
+        <h2 className="display">Same call. What you say decides the ending.</h2>
+        <Paths clip={voice.clip} />
+        <p className="paths-note">These are just three ways it can go. On a real call you talk out loud, say anything you like, and he reacts.</p>
+      </section>
+      <section className="story-end" ref={node => { panels.current[1] = node; }} tabIndex={-1}>
+        <h2 className="display">Who’s calling<br/>you?</h2>
+        <p>Your boss, your parents, a fake cop. Or make up your own.</p>
+        <a href="#calls">Ready? Pick your first call <Arrow/></a>
+        <div aria-hidden="true">{["chaiwala","pm","papa","bua","founder"].map((id,i) =>
+          <Character key={id} id={id} size={200} tall={460} style={{left: (10+20*i)+"%",top:[18,4,27,7,19][i]+"%"}}/>)}</div>
+      </section>
+      <section className="why why-shot" ref={node => { panels.current[2] = node; }} tabIndex={-1}>
         <small>Why we built this</small>
-        <h2 className="display">You get one shot at the calls that matter.</h2>
+        <h2 className="display">You get one shot at the call that matters.</h2>
         <p>Indians spend about 950 minutes a month on the phone. Nobody gets to rehearse the few that count. So we freeze, give in or snap. The perfect line arrives ten minutes later.</p>
         <ul className="why-cards">
           {stakes.map(card => (
@@ -286,7 +242,7 @@ export default function Landing({ onCall }) {
           ["Indeed 2024, via People Matters", "https://www.peoplematters.in/article/life-at-work/indian-workers-say-yes-to-right-to-disconnect-42887"],
         ]}/>
       </section>
-      <section className="why why-who" ref={node => { panels.current[1] = node; }} tabIndex={-1}>
+      <section className="why why-who" ref={node => { panels.current[3] = node; }} tabIndex={-1}>
         <small>Who it’s for</small>
         <h2 className="display">For everyone who said haan and meant no.</h2>
         <p>Your first job. Your first salary talk. Parents you love but can’t always talk to. Lose here, where nothing is at stake. Then call back.</p>
@@ -317,13 +273,6 @@ export default function Landing({ onCall }) {
           ["Lin et al., ACL 2024", "https://aclanthology.org/2024.acl-long.47/"],
           ["Adhvaryu et al., 2023", "https://doi.org/10.1086/724320"],
         ]}/>
-      </section>
-      <section className="story-end" ref={node => { panels.current[2] = node; }} tabIndex={-1}>
-        <h2 className="display">Who’s calling<br/>you?</h2>
-        <p>{GUIDE.pick} Get a yes for Goa, shut down a fake cop or make up your own call.</p>
-        <a href="#calls">Pick your call <Arrow/></a>
-        <div aria-hidden="true">{["chaiwala","pm","papa","bua","founder"].map((id,i) =>
-          <Character key={id} id={id} size={200} tall={460} style={{left: (10+20*i)+"%",top:[18,4,27,7,19][i]+"%"}}/>)}</div>
       </section>
       {step >= 0 && <button className="story-top" onClick={backToTop} aria-label="Back to top" title="Back to top">
         <Arrow size={22}/><span>Back to top</span>

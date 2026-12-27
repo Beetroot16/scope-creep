@@ -68,7 +68,7 @@ Young Indians facing a conversation they keep putting off: a first job, a salary
 
 | Time | What to do | You need |
 |---|---|---|
-| 1 minute | Open the [home page](https://scope-creep-three.vercel.app) and press **Pick up**. It is a short, tap-to-answer version of Mehta's call | Nothing |
+| 1 minute | Open the [home page](https://scope-creep-three.vercel.app) and scroll. It shows how one call can end three ways, depending on what you say | Nothing |
 | 5 minutes | Go to [the calls](https://scope-creep-three.vercel.app/#calls), sign in and play Mehta or Raju by voice | Google sign-in, a microphone, ideally headphones |
 
 New players get 5 free calls. A good test: first say "haan, ho jayega" and lose. Then call back and offer Mehta a small demo in ten days and the full dashboard in thirty.

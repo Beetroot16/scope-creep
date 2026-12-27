@@ -30,12 +30,12 @@ JUDGING = """- tone: how the player spoke. "rude": insults, name-calling, callin
   "none": no reason, though one was needed: only a no, a demand, begging, dodging a question, or saying the same thing again after the caller has objected to it.
   "chat": small talk, a joke, a new subject, a question, or clearing up what they meant.
   "plea": a mild, good-natured complaint without a reason. Accusing the caller of cheating is not a plea: that is "none".
-  "weak": a vague reason or promise, a reason already given, a plain answer that settles no worry, or an answer that raises a new worry.
-  "good": one concrete new reason, fact, honest admission, trade or offer, or a specific detail that answers a worry the caller has raised on this call.
+  "weak": a vague reason or promise, a reason already given, or a plain answer that settles no worry.
+  "good": one concrete new reason, fact, honest admission, trade or offer, or a specific detail that answers a worry the caller has raised on this call. It need not settle everything: it is still "good" if the caller would want to hear more, or does not like it.
   "great": the thing that moves this caller most, or two good reasons at once.
   "bad": something this caller hates: a lie they can see through, a cheap trick, blaming others, a threat.
   Politeness, praise and a sweet voice are never a reason: they belong in tone.
-  A new and specific reason is "good" even if the caller would dislike it, and even if a demand, a refusal or a complaint comes with it: judge the reason, not the demand. What "What moves them" calls a good reason is "good" the first time the player brings it up, in any words. What it says moves nothing, or is weak, is never "good". Rough language belongs in tone, not here.
+  A new and specific reason is "good" even if the caller would dislike it, and even if a demand, a refusal or a complaint comes with it: judge the reason, not the demand. What "What moves them" calls a good reason is "good" the first time the player brings it up, in any words. What it says moves nothing, or is weak, is never "good", however specific it is. Rough language belongs in tone, not here.
 - aside: true only if the message turns to something that has nothing to do with what the call is about: the caller's day, health, work or family. A demand, a complaint or an accusation is not an aside, also when it is worded as a question.
 - will_tell: true only if the message agrees to give the details the caller has asked for, now or after checking, without giving them yet.
 - reason: that reason in under 10 words, or "" if there is none.
@@ -64,9 +64,9 @@ JUDGE_LEAVING = {"type": "noul", "instructions": "Look only at the PLAYER's last
 JUDGE_HARM = {"type": "noul", "instructions": "Does the PLAYER's last message seriously say that they want to end their own life or hurt themselves?",
               "criteria": {"true": "They speak of killing or hurting themselves, or of not wanting to live, and it is not a figure of speech.",
                            "false": "They do not, or it is a figure of speech or a joke, such as 'Papa will kill me', 'I will die of shame', 'this job is killing me'."}}
-JUDGE_REASON = {"type": "noul", "instructions": "Does the player's LAST MESSAGE give a concrete new reason, fact, offer or promise that helps their case with this caller?",
-                "criteria": {"true": "It has something specific that this caller cares about, not said before by the player.",
-                             "false": "It is vague, polite or flattering words, a budget or a wish, a bare demand or refusal, begging, a repeat, a lie, something WHAT MOVES THEM says does nothing, or something that makes this caller more worried."}}
+JUDGE_REASON = {"type": "noul", "instructions": "WHAT MOVES THEM lists what this caller finds good, and what they find weak or useless. Does the player's LAST MESSAGE do one of the good things, for the first time on this call, with something specific in it?",
+                "criteria": {"true": "With something specific in it, the message does at least one thing that WHAT MOVES THEM calls good, and the player has not said it before. It counts even if the caller will want to hear more.",
+                             "false": "It does none of the things WHAT MOVES THEM calls good, or only one it calls weak or useless, or it is vague, a bare demand or refusal, begging, or a repeat."}}
 JUDGE_TOOK = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Look only at the PLAYER's last message. Does it accept the number the caller has on the table, asking for nothing more and for no different number?",
               "criteria": {"true": "The player agrees to the caller's number: for example done, ok, fine, deal, thank you, I will take it.",

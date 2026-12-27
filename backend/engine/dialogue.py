@@ -6,7 +6,7 @@ from engine.rules import money
 
 
 NO = re.compile(r"\b(no|never|nope|won't|can't|cannot|refuse|not|nahi[n]?)\b|n't\b|नहीं|नही|नको|नाही", re.I)
-YES = re.compile(r"\b(yes|agreed|accepted|deal|done|pakka|haan|you (?:can|may) go|i agree|go ahead)\b|हाँ|पक्का|मंज़ूर|मान लिया|जा सकते|जा सकती|मान्य", re.I)
+YES = re.compile(r"\b(yes|agreed|accepted|deal|done|pakka|haan|you (?:can|may) go|i agree|go ahead)\b|(?<![\u0900-\u0963])हाँ(?![\u0900-\u0963])|पक्का|मंज़ूर|मान लिया|जा सकते|जा सकती|मान्य", re.I)
 HESITATION = re.compile(r"\b(maybe|perhaps|possibly|think about it|might|let me check|not sure|dekhte hain)\b|शायद|देखते हैं|सोचूँगा", re.I)
 CONDITIONAL = re.compile(r"\b(if|unless|maybe|perhaps|only after)\b|अगर|शायद|[?？]", re.I)
 
@@ -58,11 +58,14 @@ def follow_up(game, turn):
     return text
 
 
-def number_problem(scenario, lines, offer, require_number):
-    """Reject *all* conflicting numbers, including out-of-range ones omitted by _named."""
+def number_problem(scenario, lines, offer, require_number, theirs=()):
+    """Reject *all* conflicting numbers, including out-of-range ones omitted by _named. `theirs` are numbers the player has just
+    said: "45 minutes? No, it's 90" may repeat them, but only next to the caller's own number and in a line that says no."""
     numbers = [n for line in lines for n in spoken.said(line["say"])]
     if scenario.get("unit") == "LPA":
         numbers = [n / 100000 if n >= 100000 else n for n in numbers]
+    if theirs and offer in numbers and NO.search(" ".join(l["say"] for l in lines)) and all(n == offer or n in theirs for n in numbers):
+        return None
     if any(n != offer for n in numbers) or (require_number and not numbers):
         return f"Say exactly {money(scenario, offer)}, in digits. Do not mention any other number."
     text = " ".join(l["say"] for l in lines)
@@ -82,15 +85,18 @@ def mismatch(game, turn):
     lines, yes, end = turn["lines"], turn["agreed"], turn.get("ending")
     text = game._spoken(turn)
     if game.kind == "number":
-        problem = number_problem(game.s, lines, turn["offer"], yes or turn["offer"] != game.offer)
+        problem = number_problem(game.s, lines, turn["offer"], yes or turn["offer"] != game.offer,
+                                 () if yes else spoken.said(turn.get("heard") or ""))
         if problem:
             return problem
         if yes:
-            if NO.search(text) or CONDITIONAL.search(text) or (turn.get("judge") or 0) < .7:
+            # "Rs 30,000, final. No free picks." is a deal. "30,000? No." is not: what comes with the number must be plain.
+            deal = " ".join(part for part in re.split(r"(?<=[।.!?])\s+", text) if spoken.said(part)) if (turn.get("judge") or 0) >= .9 else text
+            if NO.search(deal) or CONDITIONAL.search(deal) or (turn.get("judge") or 0) < .7:
                 return f"Confirm the deal unconditionally at {money(game.s, turn['offer'])}."
         elif (turn.get("judge") or 0) >= .7 or (YES.search(text) and not NO.search(text)):
             return "You haven't agreed. Name only your current offer, as a counteroffer."
-        elif turn["offer"] != game.offer and ((turn.get("moved") or 0) < .6 or NO.search(text)):
+        elif turn["offer"] != game.offer and (turn.get("moved") or 0) < (.85 if NO.search(text) else .6):      # "Rs 30,500. No gig bag" is still an offer
             return f"Make your counteroffer clear: {money(game.s, turn['offer'])}."
     elif game.kind == "persuade":
         if yes:
@@ -106,10 +112,26 @@ def mismatch(game, turn):
                     any((turn.get("yes_" + who) or 0) < .8 for who in required)):
                 return "Say a clear yes to exactly what you were asked to agree to."
         elif (turn.get("said_yes") or 0) >= .65 or any(YES.search(line["say"]) and not NO.search(line["say"]) for line in lines):
-            return "You have not agreed. Leave no doubt that the answer is still no."
+            return "You have not agreed, and your last line sounded like a yes. Do not say yes or fine, or that you are with them. Say what about their last message still bothers you."
     if end in ("failed", "rage", "cut", "walked") and ("?" in text or (turn.get("closed_line") or 0) < .65):
         return "This is your last line. End the call clearly, without asking anything or making a new offer."
     return None
+
+
+HOLDS = {      # said when no draft would do. The caller never says the same one twice while another is left
+    "hi-IN": ("ज़रा और समझाओ।", "हम्म। बात अभी जमी नहीं।", "रुको, पूरी बात ठीक से बताओ।", "इतने से तसल्ली नहीं हुई।"),
+    "mr-IN": ("थोडं अजून सांग.", "हं. अजून पटलं नाही.", "नीट सगळं सांग."),
+    "en-IN": ("Tell me a little more.", "Hmm. I'm still not sure about this.", "Go on, I'm listening."),
+}
+OFFERS = {
+    "hi-IN": ("मेरी तरफ़ से {}। बोलो?", "हम्म। अभी तो {} ही है।", "देखो, बात {} पर है।"),
+    "en-IN": ("My offer is {}. What do you think?", "Hmm. It's still {} from my side.", "Look, we're at {}."),
+}
+
+
+def _unsaid(game, lines):
+    said = {text for who, text in game.transcript if who != "Player"}
+    return next((line for line in lines if line not in said), lines[game.turn % len(lines)])
 
 
 def fallback(game, turn, lang):
@@ -130,7 +152,7 @@ def fallback(game, turn, lang):
         elif end == "timeout":
             text = f"My final offer is {amount}." if lang == "en-IN" else f"आख़िरी बात, {amount}।"
         else:
-            text = f"My offer is {amount}. What do you think?" if lang == "en-IN" else f"मेरी तरफ़ से {amount}। बोलो?"
+            text = _unsaid(game, [line.format(amount) for line in OFFERS.get(lang, OFFERS["hi-IN"])])
     elif turn["agreed"]:
         text = YES_LINES.get(game.s["id"], "Yes, I agree. Let's do that.")
         if isinstance(text, dict):
@@ -138,5 +160,5 @@ def fallback(game, turn, lang):
     elif end == "timeout":
         text = {"hi-IN": "अभी बात पूरी नहीं हुई। फ़ोन रखना होगा।", "mr-IN": "आता फोन ठेवते."}.get(lang, "I have to go now.")
     else:
-        text = {"hi-IN": "ज़रा और समझाओ।", "mr-IN": "थोडं अजून सांग."}.get(lang, "Tell me a little more.")
+        text = _unsaid(game, HOLDS.get(lang, HOLDS["en-IN"]))
     return [{"who": who, "say": text}]

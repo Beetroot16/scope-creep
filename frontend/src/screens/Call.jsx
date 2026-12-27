@@ -59,6 +59,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   }[call.phase] || "";
   const state = before ? "ringing" : { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", sending: "thinking", thinking: "thinking" }[call.phase] || "idle";
   const length = call.caption.length;
+  const hint = mine && call.nudge;
 
   return (
     <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !game.safety && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
@@ -98,7 +99,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
         })}
       </div>
 
-      {call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
+      {hint ? <p className="nudge" role="status" key={hint}><small>Hint</small>{hint}</p> : call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 

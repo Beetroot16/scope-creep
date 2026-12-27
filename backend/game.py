@@ -7,6 +7,7 @@ import random
 import re
 import secrets
 import threading
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
 
 import context
@@ -15,7 +16,7 @@ import language
 import roman
 import spoken
 from usage import Usage
-from engine import coaching, dialogue, memory, negotiation, personality, persuasion, referee, safety, scoring
+from engine import coaching, dialogue, memory, negotiation, nudge, personality, persuasion, referee, safety, scoring
 from engine.referee import DENIED, TONES, PUSHES
 from engine.safety import HARM
 from engine.state import Checkpoint
@@ -71,7 +72,12 @@ COUNTS = {"दिन": "days", "मिनट": "minutes", "घंटे": "hours
 NOES = set("no nope never nahi nahin नहीं नही ना नाही नको nako".split())
 FREE_CHATS = 3            # small talk after the matter is on the table, that costs nothing
 INVENTED_AT = 0.7         # and that it made something up. Tried on 20 lines: 7 of 10 inventions caught, no fair line stopped
+SURELY_WRONG_AT = 0.7    # and that a second draft is worse than a canned line
 WRONG_AT = 0.5            # how sure the judge must be that something is wrong with a drafted line
+
+DRAFTS = ThreadPoolExecutor(8, thread_name_prefix="draft")      # second drafts, two at a time
+MISSED = "Your last line did not fit what they said."
+REPEATED = "Your last line used words you have already said on this call. Say something new."
 
 # What the judge checks in every drafted line, all in one request.
 CHECKS = {
@@ -92,8 +98,10 @@ JUDGE_DEAL = {"type": "noul",
               "instructions": "A number is being negotiated on a phone call. Is it now settled in this exchange, meaning the caller agreed to the exact number the player asked for, or the player accepted the number the caller last offered?",
               "criteria": {"true": "Both sides have now settled on one number.",
                            "false": "The caller only made a counter-offer or refused, or the player is still asking for a different number."}}
-SURE_REASON_AT = 0.8     # when the referee saw no reason at all: "friends are coming, some meetings" scored 0.708 with Aai, who sees through that
-REASON_AT, NO_REASON_AT = 0.7, 0.2      # tried on 23 lines: 9 of 11 good reasons above, and none of the 12 others
+# How sure the judge must be that the message did something this caller counts as good. Tried on 67 lines from 29 calls (28 December
+# 2026): 23 of 25 that should count scored above 0.65, and 39 of 42 that should not scored 0.21 or less.
+SURE_REASON_AT = 0.8     # when the referee saw no reason at all
+REASON_AT, NO_REASON_AT = 0.65, 0.25
 LEAVING_AT = 0.75        # goodbyes score 0.77 to 0.98, most threats less
 STORMS_OUT_AT = 0.9      # said rudely, "I am going" is more often part of the row than a goodbye
 JUDGE_MOVED = {"type": "noul",
@@ -176,6 +184,7 @@ class Game:
         self.ground, self.grounds = self.offer, []      # where the caller stood before and after each message
         self.used, self.warmed, self.moves = [], 0, 0      # reasons that have counted, friendly messages that have, and times the caller has given ground
         self.stuck = 0         # turns in a row that did not move the caller, whatever was said
+        self.idle, self.nudged_at, self.nudges, self.missing = 0, 0, [], ""      # hints on the player's screen: engine/nudge.py. No request that scores or speaks may read these
         self.cut = ""          # why the caller cut the call, for the result
         self.wronged = False   # whether the caller's last line misunderstood or blamed the player unfairly
         self.flat = 0          # turns in a row that gave the caller no reason to move
@@ -514,8 +523,8 @@ class Game:
         return self.s["max_turns"] + min(self.chats + self.small, context.EXTRA_TURNS)
 
     def _repeats(self, turn):
-        """The words of a draft that the caller has already said on this call, or "". Four words in a row are a phrase
-        being used again; most of a line in common is the same line."""
+        """The words of a draft that the caller has already said on this call, or "". Most of a line in common is the same
+        line, and comes back whole; four words in a row are a phrase being used again."""
         def words(text):
             return re.findall(r"[\w\u0900-\u097f']+", text.lower())
         names = {c["name"] for c in self.cast.values()}
@@ -523,12 +532,21 @@ class Game:
         used = {tuple(old[i:i + 4]) for old in before for i in range(len(old) - 3)}
         for line in turn["lines"]:
             now = words(line["say"])
+            if len(now) >= 3 and now in before or len(now) >= 6 and any(len(set(now) & set(old)) >= 0.7 * min(len(set(now)), len(set(old))) for old in before if len(old) >= 6):
+                return line["say"]
+        for line in turn["lines"]:
+            now = words(line["say"])
             for i in range(len(now) - 3):
                 if tuple(now[i:i + 4]) in used:
                     return " ".join(now[i:i + 4])
-            if len(now) >= 3 and now in before or len(now) >= 6 and any(len(set(now) & set(old)) >= 0.7 * min(len(set(now)), len(set(old))) for old in before if len(old) >= 6):
-                return line["say"]
         return ""
+
+    def _good_enough(self, wrong, turn):
+        """Whether the last draft, though something is wrong with it, is still better than a canned line."""
+        if wrong == REPEATED:
+            return self._repeats(turn) not in [line["say"] for line in turn["lines"]]
+        return (wrong.startswith(MISSED) and max(turn.get("misread") or 0, turn.get("unfair") or 0) < SURELY_WRONG_AT
+                and not dialogue.mismatch(self, turn) and self._good_enough(REPEATED, turn))
 
     def _leak(self, turn, heard):
         """A word in a drafted reply for something nobody has told the caller, or ""."""
@@ -550,11 +568,11 @@ class Game:
         if (turn.get("invented") or 0) >= INVENTED_AT:
             return "Your last line mentioned something about them that nobody has said on this call. Leave it out. Use only what they really said, or ask."
         if max(turn.get("misread") or 0, turn.get("unfair") or 0) >= WRONG_AT:
-            return f"Your last line did not fit what they said. They mean: {turn['means']} Answer exactly that, without blaming them for how or when they told you."
+            return f"{MISSED} They mean: {turn['means']} Answer exactly that, without blaming them for how or when they told you."
         if problem := dialogue.mismatch(self, turn):
             return problem
         if self._repeats(turn):
-            return "Your last line used words you have already said on this call. Say something new."
+            return REPEATED
         return None
 
     def opening(self):
@@ -631,24 +649,37 @@ class Game:
             turn = {**decided, "lines": self._lines(data)}
             return self._review(heard, self._proper(turn)), used
 
-        wrong, used = None, None
-        for _ in range(2):
-            work.check()
-            if work.leaving():
-                return {**decided, "lines": []}, heard
+        def attempt(extra=None):
             try:
-                turn, used = write(wrong, wrong or "", bool(wrong))
-                work.check()
-                wrong = self._wrong(turn, heard)
-                if not wrong:
-                    used["draft"] = turn
-                    break
+                turn, used = write(extra, extra or "", bool(extra))
+                return turn, used, self._wrong(turn, heard)
             except Exception:
+                return None, None, "Use the requested reply format and provide a short, spoken line."
+
+        turn, used, wrong = attempt()
+        work.check()
+        if work.leaving():
+            return {**decided, "lines": []}, heard
+        if wrong:      # two more at once, and the first that is right is said: no longer to wait than for one
+            tries = [DRAFTS.submit(work.bound(attempt, wrong)) for _ in range(2)]
+            drafts = []
+            for done in as_completed(tries):
+                turn, used, wrong = done.result()
                 work.check()
-                wrong = "Use the requested reply format and provide a short, spoken line."
+                if work.leaving():
+                    return {**decided, "lines": []}, heard
+                if not wrong:
+                    break
+                drafts.append((turn, used, wrong))
+            else:
+                # A phrase used again in a line that is otherwise right beats a canned one: those were a fifth of all replies, and
+                # Kabir said "ज़रा और समझाओ" three times in one call (27 December 2026). A whole line said again is still replaced.
+                # So does a line the judge only half suspects of missing the point: a canned one misses it altogether.
+                turn, used, wrong = next((draft for draft in drafts if draft[0] and self._good_enough(draft[2], draft[0])), (None, None, wrong))
+        if turn:
+            used["draft"] = turn
         else:
-            lang = self.s.get("lang", "hi-IN")
-            turn = {**decided, "fallback": wrong, "lines": dialogue.fallback(self, decided, lang)}
+            turn = {**decided, "fallback": wrong, "lines": dialogue.fallback(self, decided, self.s.get("lang", "hi-IN"))}
         scoring["draft"] = turn
         return turn, heard
 
@@ -802,9 +833,18 @@ class Game:
                                "offerAfter": self.offer, "lines": lines, "reply": " ".join(l["text"] for l in lines),
                                "from": " & ".join(l["name"] for l in lines), "elapsed": self.engaged_s})
         self.grounds.append((self.ground, self.offer))
+        self.missing = turn.get("would_help", "")
+        nudge.count(self, turn, self.ground)
         self.ground = self.offer
         self.marks.append((turn.get("push"), bool(turn.get("told")), before, self.meter, turn.get("would_help", "")))
         return True
+
+    def nudge(self):
+        """A hint for a player who is stuck, or "". Only the player sees it."""
+        return nudge.find(self) if nudge.due(self) else ""
+
+    def _write_nudge(self, parts, why):
+        return self._ask(parts, max_tokens=200, temperature=0.3, schema=answers("nudge", nudge.FIELDS), purpose="nudge", why=why)[0]
 
     def credit_playback(self, seconds):
         """Only acknowledged audio paired with meaningful player speech counts, once."""

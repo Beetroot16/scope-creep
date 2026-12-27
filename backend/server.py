@@ -180,7 +180,7 @@ class Recording:
     def sent(self, game):
         """Every request made to a model so far, for the developer dashboard. The player never gets it."""
         if SAVE:
-            self.data["context"] = {"seed": game.seed, "variation": game.variation, "hard": game.hard, "spoken_to_as": game.player, **game.trace.saved()}
+            self.data["context"] = {"seed": game.seed, "variation": game.variation, "hard": game.hard, "nudges": list(game.nudges), "spoken_to_as": game.player, **game.trace.saved()}
 
     def felt(self, seconds):
         """How long the player waited, by their own clock: from their last word to the first sound of the reply."""
@@ -477,6 +477,7 @@ class Call:
             self.sighed = self.game.turn
         self.game.apply(said, turn, said, reply.speech_s)
         self.send(t="heard", text=turn.get("said", reply.heard))
+        self.nudge()
         delay = round(time.perf_counter() - stopped_at, 2)
         m = reply.marks
         stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
@@ -488,6 +489,19 @@ class Call:
             self.send(t="listening", game=self.game.state())
             return True
         return False
+
+    def nudge(self):
+        """Look for a hint while the caller is talking, so nobody waits for it. The page shows it when it is the player's turn."""
+        turn = self.game.turn
+
+        def look():
+            try:
+                if (text := work.Budget(9, self.mic.departure).run(self.game.nudge)) and self.game.turn == turn and not self.mic.departure.is_set():
+                    self.send(t="nudge", text=text, turn=turn)
+            except (Exception, CancelledError) as error:      # a hint is a bonus: the call goes on without it
+                print(f"No hint: {str(error)[-160:]}", flush=True)
+        if self.game.over is None:
+            threading.Thread(target=look, daemon=True).start()
 
     def run(self, on_open=lambda: None, on_result=lambda result, note: None):
         game, scenario = self.game, self.game.s

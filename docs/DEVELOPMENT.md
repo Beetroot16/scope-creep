@@ -128,7 +128,7 @@ A restart lets calls in progress finish, so it can take several minutes; new cal
 | `GET /health` | `ok` and the running commit |
 | `WS /call` | Send `{scenario, token, page, as, them}` plus optional `retry` or `hard` and `again`. Public guests send a temporary `guest` id. The server loads progression and earlier promises. |
 
-After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
+After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. `nudge` (`{text, turn}`) may come while the caller is talking: show it when it is the player's turn and drop it at the next `heard`. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
 
 ## What each file does
 
@@ -137,6 +137,7 @@ After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_l
 | `backend/scenarios.py` | Every call: who is calling, what they want, the baseline to beat, the character's instructions |
 | `backend/game.py` | Coordinates player evidence, the decision, character drafts and a single commit |
 | `backend/engine/` | Referee instructions, rules, tactics, memory, dialogue checks, safety, scoring, coaching and practice checkpoints |
+| `backend/engine/nudge.py`, `backend/nudge_trial.py` | The hint on the player's screen when the call goes in circles, and the trial that measures whether hints help (real models, costs credits) |
 | `backend/voice/` | Adaptive pauses, cancellation, shared deadlines and streaming playback |
 | `backend/storage.py` | Host-local SQLite reservations, custom scenarios and campaign progress awaiting sync |
 | `backend/context.py` | What the character is told, checks for leaks, and a record of every request for the dashboard |

@@ -6,7 +6,7 @@ import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
 
 // Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), sending (you pressed send), thinking, missed (your turn again).
-const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", problem: "", game: null, seconds: 0, muted: false };
+const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", nudge: "", problem: "", game: null, seconds: 0, muted: false };
 /** A call that has not begun: who is calling, and the meter and the number it opens with. */
 const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scenario.cast[0].id, game: { meter: scenario.meter_start, offer: scenario.open ?? null } });
 
@@ -203,6 +203,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         });
         if (c.context.state !== "running") c.context.resume().catch(() => {});
       }
+      if (m.t === "nudge" && !c.leaving && m.turn === c.game.turn) patch({ nudge: m.text });      // comes while the caller is talking, and is shown when it is the player's turn
       if (m.t === "captions" && !c.leaving) patch({ caption: m.text, speaker: "Audio interrupted" });
       if (m.t === "next_line") c.index = m.index;
       if (m.t === "audio_end") c.playback?.finish(acknowledge);
@@ -221,7 +222,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         c.said = m.text;
         c.sent = true;
         if (m.game) exchange(m.game, []);
-        if (!c.leaving) patch({ phase: "thinking", heard: m.text, status: "Thinking" });
+        if (!c.leaving) patch({ phase: "thinking", heard: m.text, nudge: "", status: "Thinking" });
       }
       if (m.t === "again" && !c.leaving) {
         c.sent = false;
