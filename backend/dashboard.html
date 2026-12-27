@@ -52,6 +52,10 @@ audio { width: 100%; margin: 12px 0; }
 .tag { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 12px; font-weight: 600; background: var(--wash); margin-left: 6px; }
 .when { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
 @media (max-width: 640px) { td { white-space: nowrap; } .turn { grid-template-columns: 1fr; } .tile.hero { grid-column: auto; } main { padding: 16px 12px 60px; } }
+.study-report tbody th { font-weight: 500; text-transform: none; letter-spacing: normal; }
+.study-report tbody tr { cursor: default; }
+.study-report p { margin: 8px 0; }
+.study-report p:last-child { padding-top: 8px; border-top: 1px solid var(--line); }
 </style>
 <main id="app"><p class="soft">Reading the saved calls...</p></main>
 <div id="tip" hidden></div>
@@ -217,10 +221,37 @@ function moments(calls, up) {
     : h("p", { class: "soft" }, up ? "Nothing a player said has raised patience in these calls." : "Nothing a player said has lowered patience in these calls.");
 }
 
+function studyReport() {
+  const { hint, coach } = state.study;
+  const total = hint.enrolled + coach.enrolled, returned = hint.returned + coach.returned;
+  const metric = (label, key, base) => h("tr", null, h("th", { scope: "row" }, label), ...[hint, coach].map(group => {
+    const n = group[key], d = group[base];
+    return h("td", { class: "n" }, !base ? String(n) : d ? n + " / " + d + " (" + Math.round(n * 100 / d) + "%)" : "—");
+  }));
+  return h("section", { class: "study-report" },
+    h("h2", null, "Mehta · Do hints help on the next call?"),
+    h("p", { class: "soft" }, total ? total + " scored playtests · " + returned + " returned after a hint opportunity." :
+       "No verified playtests yet. Invite signed-in players through #hint-study. Each call costs the usual token."),
+    total > 0 && h("div", { class: "scroll" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", null, "One assignment per player"), h("th", { class: "n" }, "Hint + coach"), h("th", { class: "n" }, "Coach only"))),
+      h("tbody", null,
+        metric("Scored playtests", "enrolled"), metric("Reached a hint opportunity", "eligible", "enrolled"),
+        metric("Hint displayed", "displayed", "eligible"), metric("Replied after opportunity", "replies", "eligible"),
+        metric("Next answer made progress", "forward", "eligible"), metric("Returned within 7 days", "returned", "eligible"),
+        metric("Progress in first two answers · original", "baseline", "returned"),
+        metric("Progress in first two answers · fresh call", "later", "returned"),
+        metric("Made progress only on the fresh opening", "improved", "returned"),
+        metric("Made progress only on the original opening", "regressed", "returned"),
+        metric("Matched the suggested tactic · fresh opening", "applied", "tagged"),
+        metric("Used it immediately, then again with progress · fresh opening", "repeated", "tagged")))),
+    h("p", { class: "soft small" }, "All verified study calls, regardless of filters. Both groups get the same coaching process. A valid suggestion counts as an opportunity, even when withheld or unseen. Missing replies count against next-answer progress. Opening comparisons use the first two answers from returners. The final two rows require a classified suggestion. Small samples and selective returns can mislead."),
+    h("p", { class: "soft small" }, "Separate model simulation · 48/50 next answers advanced with a hint, 25/50 without. No human participants in that simulation."));
+}
+
 function overview() {
   const calls = filtered();
   const box = [];
-  if (!calls.length) return [h("section", null, h("p", null, state.calls.length ? "No calls match these filters." : "No saved calls yet. Play one with the game server running and it will appear here."))];
+  if (!calls.length) return [...(state.study ? [studyReport()] : []), h("section", null, h("p", null, state.calls.length ? "No calls match these filters." : "No saved calls yet. Play one with the game server running and it will appear here."))];
   const done = calls.filter(c => c.outcome === "won" || c.outcome === "lost"), won = calls.filter(c => c.outcome === "won"), cost = sum(calls, c => c.usage.total_cost), guess = calls.filter(c => c.usage.estimated).length;
   const waits = calls.flatMap(c => c.turns.map(t => t.felt)).filter(Number.isFinite).sort((a,b) => a - b);
   const delays = calls.flatMap(c => c.turns.map(t => t.delay)).filter(Boolean).sort((a, b) => a - b), minutes = sum(calls, c => c.seconds) / 60, metered = calls.filter(c => !c.usage.estimated);
@@ -237,6 +268,7 @@ function overview() {
     money(calls),
     guess > 0 && h("p", { class: "soft small", style: "margin-top:10px" }, `~ means estimated. ${guess === calls.length ? "All" : guess} of these calls ${guess === 1 ? "was" : "were"} saved before usage was recorded, so tokens and cost are worked out from the transcript. Unused replies and cache savings are not in those figures. Prices exclude GST.`)));
 
+  if (state.study) box.push(studyReport());
   const counts = Object.entries(state.issues).map(([k, name]) => ({ k, name, hits: calls.flatMap(c => c.issues.filter(i => i.kind === k).map(i => ({ c, i }))) })).filter(x => x.hits.length)
     .sort((a, b) => b.hits.length - a.hits.length);
   box.push(h("section", null, h("h2", null, "Worth checking"), h("p", { class: "soft small" }, "Found by simple rules, so some will be false alarms. Click one to see its calls."),
@@ -405,7 +437,7 @@ async function load() {
     if (!data.calls && changed && !location.hash && !state.entering) draw();
     if (data.calls) {
       const first = !state.version;
-      Object.assign(state, { calls: data.calls, issues: data.issues, version: data.version, broken: data.broken, notice: data.notice, me: data.me });
+      Object.assign(state, { study: data.study, calls: data.calls, issues: data.issues, version: data.version, broken: data.broken, notice: data.notice, me: data.me });
       if (first || (!location.hash && !state.entering)) draw();      // never redraw a call someone is reading or listening to
     }
   } catch { document.title = "(offline) Scope Creep calls"; }

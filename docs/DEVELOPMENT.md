@@ -16,7 +16,7 @@ cp .env.example .env        # then fill it in; ask a teammate for the two Supaba
 
 Then start the page with `VITE_BACKEND_URL=http://127.0.0.1:8765 npm run dev` in `frontend/` (after `npm install`) and open http://127.0.0.1:5173. Sign in, allow the microphone, and use headphones, or the character will hear itself.
 
-One link for guests: run `npm install` and `npm run build` in `frontend/`, then `.venv/bin/python server.py --public` in `backend/`. The game server then serves its own copy of the page and prints a temporary public link (needs `cloudflared`).
+For a temporary tunnel, run `npm install` and `npm run build` in `frontend/`, then `.venv/bin/python server.py --public` in `backend/`. The game server then serves its own copy of the page and prints a temporary public link (needs `cloudflared`). Visitors must sign in with their own accounts. Allow the tunnel’s Google sign-in return URL in Supabase before testing. The tunnel never lends visitors the host’s account.
 
 ## Layout
 
@@ -63,9 +63,9 @@ update players set tokens = tokens + 5 where email = 'person@example.com';      
 
 ## Hosting
 
-Apply [the call integrity migration](../supabase/migrations/20261227000000_call_integrity.sql) after the existing migrations and before rolling out the backend and frontend together. Keep `backend/private/` on persistent storage. The `game.sqlite3` file holds daily limits, signed-in custom scenarios and recent Office outcomes. Workers sharing that file share reservations. Independent hosts do not share those local counters or custom scenarios. The hosted campaign sync uses verified Supabase results and the latest timestamp followed by call ID. Each account keeps its prior wins and best scores.
+Apply [the call integrity migration](../supabase/migrations/20261227000000_call_integrity.sql) after the earlier migrations, then [recent skills](../supabase/migrations/20261228000000_recent_skills.sql) before rolling out the backend and frontend together. The latter adds the signed-in, read-only `my_recent_skills()` function. Existing browser history still works if the function is unavailable. Keep `backend/private/` on persistent storage. The `game.sqlite3` file holds daily limits, signed-in custom scenarios, recent Office outcomes, practice snapshots and playtest participation. Keep players on a host that shares this file for retries and playtest follow-ups. Workers sharing that file share reservations. Independent hosts do not share those local counters or custom scenarios. The hosted campaign sync uses verified Supabase results and the latest timestamp followed by call ID. Each account keeps its prior wins and best scores.
 
-Private calls use an incrementally written WAV and a JSON file. Public guest scenarios and progress live in memory on the host. Without `--save`, guest call logs omit transcripts, promises and recordings, and no practice checkpoint is retained after the call.
+Private calls use an incrementally written WAV and a JSON file. The regular server keeps owner-scoped retries for seven days. Temporary tunnels keep scenarios and progress in memory. Without `--save`, tunnel logs omit transcripts, promises and recordings, and no practice checkpoint is retained.
 
 **Frontend on Vercel.** Linked to GitHub: a push to `main` updates the site, and other branches get a preview. The root directory is `frontend`. To set it up again, import the repo, set the root directory to `frontend`, and add the environment variable `VITE_BACKEND_URL` with the backend's https address. Vercel detects Vite by itself.
 
@@ -122,13 +122,13 @@ A restart lets calls in progress finish, so it can take several minutes; new cal
 
 | Route | What it returns |
 |---|---|
-| `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, or null}` |
-| `WS /make` | Send `{text, food, token}` to create a scenario or `{list: true, token}` for the player’s saved scenarios. Public guests send a temporary `guest` id. |
+| `GET /api/scenarios` | `{"scenarios": [...], "recording": true or false, "signin": the Supabase project, "hint_study": true or false}` |
+| `WS /make` | Send `{text, food, token}` to create a scenario or `{list: true, token}` for the player’s saved scenarios. |
 | `WS /say` | Say a situation instead of typing it. The browser sends `{"token": sign-in}`, then the same 30 ms audio frames (30 seconds at most), then the text `done`; the answer is `{"text": ...}` from Saaras, or `{"error": ...}`. At most `MAX_SAID` (90) a day. With `"target": "a line"` (and optionally `"lang": "mr-IN"`) beside the token it is a drill: the answer also has `match`, from 0 to 1, Sarvam Prism's estimate that the player said that line, or null if the judge did not answer |
 | `GET /health` | `ok` and the running commit |
-| `WS /call` | Send `{scenario, token, page, as, them}` plus optional `retry` or `hard` and `again`. Public guests send a temporary `guest` id. The server loads progression and earlier promises. |
+| `WS /call` | Send `{scenario, token, page, as, them}` plus optional `retry` or `hard` and `again`. The [opt-in playtest](HINT_STUDY.md) adds `study: "mehta-v1"` to the first Mehta call. The server loads progression and earlier promises. |
 
-After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. `nudge` (`{text, turn}`) may come while the caller is talking: show it when it is the player's turn and drop it at the next `heard`. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
+After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. `nudge` (`{text, turn}`) may come while the caller is talking: show it when it is the player's turn and drop it at the next `heard`. Send `hint_seen <turn>` once after the hint paints in a visible tab. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
 
 ## What each file does
 
@@ -161,6 +161,8 @@ After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_l
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.
 
 ## Developer dashboard
+
+The [hint report](HINT_STUDY.md) counts verified, synced calls from enrolled accounts. It works across the full local dashboard archive, regardless of call-list filters. A local recording alone cannot enter this report.
 
 See what happened in every call by every player, on which code, what it cost and where it went wrong:
 

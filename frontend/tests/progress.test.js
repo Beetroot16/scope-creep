@@ -49,3 +49,28 @@ test("private windows can still play when storage is unavailable", () => {
   localStorage.setItem = () => { throw Error("quota"); };
   assert.doesNotThrow(() => writeProgress({}, "alice"));
 });
+
+test("recognising a scam is independent of winning or refusing", () => {
+  const kyc = { id: "kyc", kind: "refuse" };
+  const recognition = () => Object.fromEntries(skills("alice").bars)["Spots a scam"];
+  noteCall(kyc, { won: true, skills: { recognised: false, refused: true } }, "alice");
+  assert.equal(recognition(), 0);
+  noteCall(kyc, { won: false, skills: { recognised: true } }, "alice");
+  assert.equal(recognition(), 50);
+  noteCall(kyc, { won: true }, "alice");
+  assert.equal(recognition(), 50);
+});
+
+test("restore up to 30 unique calls across devices without treating absent data as a skill", async () => {
+  const { syncSkills } = await import("../src/progress.js");
+  const restored = { id: "shared", kind: "refuse", scenario: "kyc", started_at: old.started_at, won: true, recognised: false };
+  noteCall({ id: "kyc", kind: "refuse" }, { ...restored, skills: { recognised: false } }, "me");
+  syncSkills("me", [restored]);
+  syncSkills("me", [restored]);
+  assert.equal(skills("me").played, 1);
+  assert.equal(Object.fromEntries(skills("me").bars)["Spots a scam"], 0);
+  assert.equal(skills("someone-else").played, 0);
+  syncSkills("me", Array.from({ length: 31 }, (_, i) => ({ ...restored, id: String(i), started_at: recent.started_at, recognised: true })));
+  assert.equal(skills("me").played, 30);
+  assert.equal(Object.fromEntries(skills("me").bars)["Spots a scam"], 100);
+});

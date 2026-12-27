@@ -20,7 +20,11 @@ A turn counts once. An abandoned draft cannot create a promise or change the met
 
 **Scam and insurance scoring.** A scam win requires an explicit refusal and an exit or the caller giving up. Recognition, refusal, independent verification and a prompt exit earn separate credit. Insurance needs 120 active seconds and at least three meaningful exchanges. Each counts voiced time up to 28 seconds and 1.5 seconds per word, plus up to 15 seconds of acknowledged caller audio. The browser displays the server’s time after each exchange. Silence, repeated filler, setup and model latency earn nothing.
 
-**Practice and replay.** Replay steps through the transcript, offers and meter without starting a new call. When a recording is available, seeking also selects the matching exchange. Retry restores the state before the weakest answer on a recorded call. Practice stays in your history and is excluded from best scores, level unlocks and rankings. Hard mode starts a fresh scored call with the same seed and a tougher caller. Picking up either version costs the usual token. Retry handles are private to the player and scenario, expire after 30 minutes, and can be evicted on restart or after 128 more handles.
+**Practice and replay.** Replay steps through the transcript, offers and meter without starting a new call. When a recording is available, seeking also selects the matching exchange. Retry restores the state before the weakest answer on a recorded call. Practice stays in your history and is excluded from best scores, level unlocks and rankings. Hard mode starts a fresh scored call with the same seed and a tougher caller. Picking up either version costs the usual token. For recorded calls on the regular server, retry links in My profile belong to one account and scenario. They expire after seven days and survive restarts on the same persistent host. A temporary tunnel uses a short-lived in-memory store.
+
+**Hint feedback.** The result and saved call can show a hint next to the answer that followed it and the change in the offer. A hint counts as displayed when the browser acknowledges it during the player’s turn in a visible tab. A generated hint that never appeared stays out of the review. The [Mehta playtest](HINT_STUDY.md) separately checks for progress before help on a later call.
+
+**Skill history.** Signed-in players restore their latest 30 verified, scored calls across devices. A pending local result is replaced when its call ID appears in the synced list. “Spots a scam” uses explicit recognition, even on a loss. When that evidence is missing, the call does not contribute to that bar.
 
 ## Players, language and voice
 
@@ -44,7 +48,7 @@ Why things are the way they are, and which real call each rule came from. These 
 - **Make your own call.** Type a situation or press "Say it" and say it out loud (Saaras writes it down), pick a food for the caller, and Sarvam 105B writes the call.
 - **The moment it turned.** The result screen shows the line that moved the call most (the number, how convinced they were, or the meter), and what to say instead.
 - **Challenge link.** “Send this to a friend” shares `/?call=<id>&beat=<score>`. A challenge respects the same Office prerequisites as the catalogue. The server checks them again before reserving a token.
-- **Call of the day** and **Your skills** (four bars from the last 30 calls) on the home screen.
+- **Call of the day** and **Your skills** (six bars from the last 30 scored calls) on the home screen.
 
 ### Callers who know only what you told them (26 December 2026)
 

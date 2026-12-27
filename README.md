@@ -36,7 +36,7 @@ The conversations that decide your pay, your time, your savings and your family'
 **Why rehearsal, and not another article of tips.** Advice is read; this skill is spoken, under pressure. Two studies shaped the design:
 
 - 25 minutes with an AI conflict simulator cut competitive moves by 67% and doubled cooperative ones in a live conflict afterwards (40 people, [Stanford, CHI 2024](https://arxiv.org/abs/2309.12309)).
-- Practice **with feedback** raised skill by 17.6%. Practice alone raised it by 0.1% (86 people, [ACL 2024](https://aclanthology.org/2024.acl-long.47/)). That is why every scored call leads to a better line and a retry.
+- Practice **with feedback** raised skill by 17.6%. Practice alone raised it by 0.1% (86 people, [ACL 2024](https://aclanthology.org/2024.acl-long.47/)). When the game finds a weak turn, the player can practise a different answer from that moment.
 
 **What we do not claim.** Those studies used text chat, not voice or Hinglish, and we have not yet measured whether our players do better in real life. The scam calls are practice at refusing, not proof against fraud. All sources and their limits are in [our research report](reports/Real%20time%20conversation%20skills%20gap.md).
 
@@ -131,7 +131,13 @@ flowchart LR
 
 ## Status
 
-The full loop is live: sign in, call, result, coaching, retry and leaderboard. The 93 offline tests (84 backend, 9 frontend) pass without contacting Sarvam.
+Live calls require Google sign-in and the usual token. The tour and call briefs are free to browse. The [offline checks](docs/DEVELOPMENT.md#offline-regression-checks) cover the game, login, billing, hints and practice without contacting Sarvam.
+
+### Do hints teach anything?
+
+In the [recorded simulation](docs/HOW_IT_WORKS.md), a model player made progress on **48 of 50** next answers when told to follow a hint, compared with **25 of 50** without it. That measures immediate help for a simulated player. Human learning is still an open question.
+
+The [optional Mehta playtest](docs/HINT_STUDY.md) compares two groups of signed-in players. Both get coaching. One group can also get a hint. On a fresh call within seven days, we check whether players use the same tactic before any new hint. Open **My profile → See the playtest** to take part.
 
 It is still an early build. Some newer calls and languages have been tested mainly with scripted players, so their difficulty and voices need tuning with real people. The open list is in [TODO.md](TODO.md).
 

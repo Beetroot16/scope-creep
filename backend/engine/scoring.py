@@ -35,7 +35,7 @@ def _persuade(g, out):
 
 
 def _refuse(g, out):
-    if out["reason"] in ("failed", "harm", "unverified"):
+    if out["reason"] in ("harm", "unverified"):
         return
     left = out["reason"] in ("hung_up", "walked", "rage")
     skills = {k: k in g.scam_skills for k in ("recognised", "refused", "verified")}

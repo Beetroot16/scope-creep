@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { customCalls, guestId, loadCalls } from "./api.js";
-import { campaign, connect, myCalls, problem, signIn, signOut, watchIdentity, whoAmI } from "./auth.js";
-import { mergeCalls, prerequisite, nextLevel, noteCall, readProgress, writeProgress } from "./progress.js";
+import { customCalls, loadCalls } from "./api.js";
+import { campaign, connect, myCalls, recentSkills, problem, signIn, signOut, watchIdentity, whoAmI } from "./auth.js";
+import { mergeCalls, prerequisite, nextLevel, noteCall, syncSkills, readProgress, writeProgress } from "./progress.js";
 import { setPreferenceOwner } from "./me.js";
 import { sfx } from "./sounds.js";
 import { useCall } from "./useCall.js";
@@ -12,12 +12,13 @@ import Result from "./screens/Result.jsx";
 import About from "./screens/About.jsx";
 import CastSheet from "./screens/CastSheet.jsx";
 import Profile from "./screens/Profile.jsx";
+import HintStudy from "./screens/HintStudy.jsx";
 import Leaderboard from "./screens/Leaderboard.jsx";
 import Landing from "./screens/Landing.jsx";
 import Tutorial from "./screens/Tutorial.jsx";
 import Elsewhere, { insideApp } from "./screens/Elsewhere.jsx";
 
-const PAGES = { "#calls": "home", "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
+const PAGES = { "#hint-study": "study", "#calls": "home", "#about": "about", "#cast": "cast", "#profile": "profile", "#leaderboard": "leaderboard", "#tour": "tour" };      // screens with their own address
 const RETURN_PAGE = "scopecreep.returnPage";
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /**
@@ -44,7 +45,7 @@ function entryScreen() {
   if (["code", "error", "error_description"].some(key => asked.has(key)) || location.hash.includes("access_token")) {
     try {
       const page = sessionStorage.getItem(RETURN_PAGE);
-      if (page === "profile" || page === "leaderboard") return page;
+      if (page === "profile" || page === "leaderboard" || page === "study") return page;
     } catch { /* Storage can be disabled. */ }
     return "home";
   }
@@ -61,13 +62,14 @@ function move(update) {
 export default function App() {
   const [scenarios, setScenarios] = useState([]);
   const [recording, setRecording] = useState(false);
+  const [studyAvailable, setStudyAvailable] = useState(false);
   const [progress, setProgress] = useState({});
   const [screen, setScreen] = useState(entryScreen);
   const [scenario, setScenario] = useState(null);
   const [result, setResult] = useState(null);
   const [coach, setCoach] = useState(undefined);        // undefined: being written. null: none.
   const [notice, setNotice] = useState("");
-  const [account, setAccount] = useState({ needed: false, me: null, checked: false });      // guests on a public link need none
+  const [account, setAccount] = useState({ needed: false, me: null, checked: false });
   const [turns, setTurns] = useState([]);               // the finished call, turn by turn
   const [dare, setDare] = useState(challenge);          // { id, beat } from a friend's link, or null
   const phone = useRef(null);
@@ -81,6 +83,12 @@ export default function App() {
       if (disposed) return;
       setScenarios(data.scenarios);
       setRecording(data.recording);
+      setStudyAvailable(Boolean(data.recording && data.hint_study));
+      if (!data.signin?.url || !data.signin?.key) {
+        setAccount({ needed: false, me: null, checked: true });
+        setNotice("Sign-in is unavailable. You can still browse the calls.");
+        return;
+      }
       const needed = Boolean(data.signin);
       const failed = new URLSearchParams(window.location.search).get("error_description");
       if (failed) setNotice("Google sign-in did not work. " + failed);
@@ -88,7 +96,7 @@ export default function App() {
       function change(id) {
         const version = ++identity.current;
         const valid = () => !disposed && identity.current === version;
-        const owner = needed ? id : guestId();
+        const owner = id;
         if (version > 1) {
           call.stop();
           setScenario(null);
@@ -107,9 +115,9 @@ export default function App() {
         setTimeout(async () => {
           if (!valid()) return;
           try {
-            const me = needed && id ? await whoAmI() : null;
+            const me = id ? await whoAmI() : null;
             if (!valid() || (me && me.id !== id)) return;
-            if (needed && !me) {
+            if (!me) {
               setAccount({ needed, me: null, owner: null, checked: true });
               const why = await problem();
               if (why && valid()) setNotice("Google sign-in did not finish. " + why);
@@ -118,13 +126,15 @@ export default function App() {
             customCalls().then(calls => {
               if (valid()) setScenarios(old => [...old, ...calls.filter(c => !old.some(s => s.id === c.id))]);
             }).catch(() => { /* Built-in calls still work. */ });
-            let all = readProgress(owner);
-            if (me) {
-              const [calls, office] = await Promise.all([myCalls().catch(() => []), campaign().catch(() => [])]);
-              if (!valid()) return;
-              const levels = new Set(data.scenarios.filter(s => s.level).map(s => s.id));
-              all = mergeCalls(all, [...calls.filter(c => !levels.has(c.scenario)), ...office.map(c => ({ ...c, saved: true }))]);
-            }
+            const [calls, office, history] = await Promise.all([
+              myCalls().catch(() => []), campaign().catch(() => []), recentSkills().catch(() => null),
+            ]);
+            if (!valid()) return;
+            syncSkills(owner, history);
+            const levels = new Set(data.scenarios.filter(s => s.level).map(s => s.id));
+            const all = mergeCalls(readProgress(owner), [
+              ...calls.filter(c => !levels.has(c.scenario)), ...office.map(c => ({ ...c, saved: true })),
+            ]);
             writeProgress(all, owner);
             setProgress(all);
             setAccount({ needed, me, owner, checked: true });
@@ -136,13 +146,10 @@ export default function App() {
         }, 0);
       }
 
-      if (!needed) change(null);
-      else {
-        setAccount({ needed, me: null, checked: false });
-        await connect(data.signin);
-        if (disposed) return;
-        unsubscribe = watchIdentity(change);
-      }
+      setAccount({ needed, me: null, checked: false });
+      await connect(data.signin);
+      if (disposed) return;
+      unsubscribe = watchIdentity(change);
     }).catch(() => setNotice("The game server is not online right now, so calls cannot be played from this page. You can still read what the game is."));
     return () => { disposed = true; unsubscribe?.(); };
   }, []);
@@ -201,9 +208,10 @@ export default function App() {
 
   const [elsewhere, setElsewhere] = useState(false);
   function startSignIn(anyway) {
+    if (!account.needed) return setNotice("Sign-in is unavailable. Reload the page to try again.");
     if (insideApp && anyway !== true) return setElsewhere(true);      // a tap passes its event here
     try {
-      if (screen === "profile" || screen === "leaderboard") sessionStorage.setItem(RETURN_PAGE, screen);
+      if (screen === "profile" || screen === "leaderboard" || screen === "study") sessionStorage.setItem(RETURN_PAGE, screen);
       else sessionStorage.removeItem(RETURN_PAGE);
     } catch { /* Sign-in still works without a saved destination. */ }
     return signIn().catch(() => setNotice("Could not open Google sign-in. Try again."));
@@ -212,7 +220,7 @@ export default function App() {
     if (error) setNotice("Could not sign out. Please try again.");
   });
 
-  const needsSignIn = account.needed && !account.me;
+  const needsSignIn = !account.me;
   function locked(s) {
     const prior = prerequisite(s, scenarios, progress);
     if (!prior) return false;
@@ -225,6 +233,7 @@ export default function App() {
     if (ownerVersion !== identity.current || locked(s)) return;
     if (s.pack === "Yours" && !scenarios.some(c => c.id === s.id)) setScenarios(old => [...old, s]);
     setOptions(mode);
+    if (!account.needed && account.checked) return home();
     if (account.me?.tokens === 0) return move(() => setScreen("profile"));      // it says there are none left
     sfx.tap();
     call.ready(s);
@@ -319,12 +328,15 @@ export default function App() {
   else if (screen === "about") page = <About scenarios={scenarios} onTour={tour} onBack={home} />;
   else if (screen === "tour") page = <Tutorial scenarios={scenarios} account={account} recording={recording} onPlay={open} onDone={() => move(() => setScreen("home"))} />;
   else if (screen === "cast") page = <CastSheet onBack={home} />;
-  else if (screen === "profile") page = <Profile account={account} scenarios={scenarios} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
+  else if (screen === "study") page = <HintStudy account={account} notice={notice} available={studyAvailable}
+    mehta={scenarios.find(s => s.id === "pm")} onSignIn={startSignIn} onBack={home}
+    onStart={s => open(s, true, { study: "mehta-v1" })} />;
+  else if (screen === "profile") page = <Profile account={account} studyAvailable={studyAvailable} scenarios={scenarios} onPractice={(s, retry, turn) => open(s, true, { retry, turn })} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
   else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} intro={{ recording, tokens: account.me?.tokens, beat, needsSignIn, checking: !account.checked, options, notice, onStart: pickUp, onCancel: home }} />;
   else if (screen === "result") {
     const next = result.won && !result.practice ? nextLevel(scenario, scenarios, progress) : null;
-    page = <Result me={account.me} scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
+    page = <Result me={account.me} recording={recording} scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
                    onNext={() => open(next)} onAgain={() => open(scenario)}
                    onHarder={() => open(scenario, true, { hard: true, again: result.again })}
                    onRetry={() => open(scenario, true, { retry: result.retry, turn: result.weakest + 1 })} onBack={home} />;

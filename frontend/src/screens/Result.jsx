@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { myCall } from "../auth.js";
 import { sayBack } from "../api.js";
 import { Character, sceneOf, spot } from "../cast.jsx";
 import { together } from "../format.js";
 import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import Replay from "./Replay.jsx";
+import { HintReview } from "./HintStudy.jsx";
 import "../result-extras.css";
 
 /** The moment the game says decided the call (Game._moments): the best thing the player said if they won, the weakest if they lost. */
@@ -89,7 +91,34 @@ export const Note = ({ coach }) => (
 
 const CONFETTI = ["#e8115b", "#2a22e8", "#19c58b", "#fff4d9", "#170a3d", "#ff6a1f"];
 
-export default function Result({ scenario, result, coach, next, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
+/** The result is delivered before the recording and note finish uploading. */
+function SaveStatus({ id }) {
+  const [state, setState] = useState("saving");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let gone = false, timer, controller, deadline;
+    const delays = [1500, 2500, 4000, 6000, 10000, 15000];
+    setState("saving");
+    async function check() {
+      controller = new AbortController();
+      deadline = setTimeout(() => controller.abort(), 6500);
+      const saved = await myCall(id, controller.signal).catch(() => null);
+      clearTimeout(deadline);
+      if (gone) return;
+      if (saved?.result) setState("saved");
+      else if (delays.length) timer = setTimeout(check, delays.shift());
+      else setState("pending");
+    }
+    timer = setTimeout(check, delays.shift());
+    return () => { gone = true; clearTimeout(timer); clearTimeout(deadline); controller?.abort(); };
+  }, [id, attempt]);
+  return <span role="status" className="save-state" data-state={state}>
+    {state === "saved" ? "Saved in My profile." : state === "saving" ? "Saving to My profile…" :
+      <>Sync pending. <button onClick={() => setAttempt(n => n + 1)}>Check again</button></>}
+  </span>;
+}
+
+export default function Result({ scenario, result, coach, next, recording = true, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const stopped = ["harm", "unverified"].includes(result.reason);      // the player spoke of hurting themselves: no score, no stamp, only where to find help
@@ -146,7 +175,10 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
           </li>)}
       </ul>}
 
-      {!stopped && typeof tokens === "number" && <p className="asked">This call used <b>1 token</b>. You have <b>{tokens} left</b>. The call is saved in My profile.</p>}
+      {!stopped && me?.id && result.id && <p className="asked">
+        {typeof tokens === "number" && <>This call used <b>1 token</b>. You have <b>{tokens} left</b>. </>}
+        {recording ? <SaveStatus key={result.id} id={result.id} /> : "Only the score and call statistics are kept."}
+      </p>}
 
       {!stopped && !result.practice && beat > 0 && (
         <p className="dared" data-won={result.score > beat || undefined}>
@@ -177,7 +209,9 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
           )}
         </section>
 
+        <HintReview result={result} turns={turns} scenario={scenario} />
         {onRetry && <div className="review-actions">
+          {result.study && next && <button className="soft" onClick={onAgain}>Try a fresh Mehta call <Arrow size={21}/></button>}
           {result.retry && Number.isInteger(result.weakest) && (
             <button className="soft practice" onClick={onRetry}><Again size={21} />Retry turn {result.weakest + 1}<Arrow size={21}/></button>
           )}
@@ -194,7 +228,7 @@ export default function Result({ scenario, result, coach, next, turns = [], beat
 
       {stopped ? <Go className="stick" onClick={onBack}>All calls</Go> : next
         ? <Go className="stick" onClick={onNext}>Next call: {next.cast[0].name}</Go>
-        : <Go className="stick" onClick={onAgain} icon={<Again />}>{gentle ? "Try it again" : result.won ? "Call again, beat your score" : "Call again"}</Go>}
+        : <Go className="stick" onClick={onAgain} icon={<Again />}>{result.study ? "Try a fresh Mehta call" : gentle ? "Try it again" : result.won ? "Call again, beat your score" : "Call again"}</Go>}
     </main>
   );
 }

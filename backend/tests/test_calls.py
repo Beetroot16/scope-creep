@@ -1,6 +1,7 @@
 """Run the real microphone queue, streaming, recording and scoring with local speech doubles."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 import threading
 import unittest
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 import server
 from scenarios import BY_ID
+from test_nudge import Coach, HINT
 from test_playback import Socket
 from test_rules import Script
 from test_voice import Transcript
@@ -17,11 +19,14 @@ QUIET = bytes(server.FRAME_BYTES)
 
 
 class SimulatedCall(unittest.TestCase):
-    def run_call(self, actions, *words, scenario="kyc", score=None, fail_after=None, save=True, ack="played"):
+    def run_call(self, actions, *words, scenario="kyc", score=None, fail_after=None, save=True, ack="played", study=None):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         scenario = BY_ID[scenario]
-        client = Script(score)
+        client = Coach(score) if study else Script(score)
+        candidate = threading.Event()
+        if study:
+            client.text = SimpleNamespace(translate=lambda **kwargs: SimpleNamespace(translated_text="Tell me more."))
         socket, transcriber = Socket(), Transcript(*words)
         client.text_to_speech = self
         socket.ack = ack
@@ -34,7 +39,15 @@ class SimulatedCall(unittest.TestCase):
             send(message)
             if isinstance(message, bytes):
                 return
-            if json.loads(message)["t"] in ("listening", "retry"):
+            event = json.loads(message)
+            if event["t"] == "nudge":
+                candidate.set()
+            if event["t"] in ("listening", "retry"):
+                if study and event.get("game", {}).get("turn") == 3:
+                    # Wait for the background writer, never for the withheld message.
+                    self.assertTrue(candidate.wait(2))
+                    client.score.update(push="good", reason="demo and rest", tactics=["plan"])
+                    client.opinions["reason"] = .99
                 for m in next(events, ("hangup",)):
                     socket.inbox.put(m)
 
@@ -46,6 +59,16 @@ class SimulatedCall(unittest.TestCase):
             record = server.Recording(scenario, [], {}, "Local", "owner")
             record.data["started_at"] = "2026-12-27T00:00:00Z"
             call = server.Call(client, socket, scenario, [], record)
+            if study:
+                call.study = study
+                find = call.game.nudge
+
+                def find_candidate():
+                    text = find()
+                    if text and study == "coach":
+                        candidate.set()
+                    return text
+                call.game.nudge = find_candidate
             try:
                 call.run(on_open=lambda: open_calls.append(True))
             finally:
@@ -59,6 +82,33 @@ class SimulatedCall(unittest.TestCase):
         if self.fail_after and self.lines >= self.fail_after:
             raise OSError("stream dropped after the first audio chunk")
         yield bytes(960)
+
+    def test_playtest_distinguishes_displayed_withheld_and_unseen_hints(self):
+        speak = [LOUD] * 12 + ["send"]
+        lines = ["Please, I need more time.", "Please, I am asking you.", "Please sir, I need time.",
+                 "We could demo the design on Friday and finish testing next week."]
+        for arm, ack in (("hint", 3), ("hint", 1), ("coach", 3)):
+            with self.subTest(arm=arm, ack=ack):
+                messages, opened, data = self.run_call(
+                    [speak, speak, speak, [f"hint_seen {ack}", *speak]], *lines, scenario="pm", study=arm)
+                self.assertEqual(opened, [True])
+                self.assertTrue(data["result"]["study"])
+                shown = arm == "hint" and ack == 3
+                hints = [m for m in messages if m["t"] == "nudge"]
+                self.assertEqual(len(hints), int(arm == "hint"))
+                if hints:
+                    third = next(m for m in messages if m["t"] == "lines" and m["game"]["turn"] == 3)
+                    self.assertLess(messages.index(third), messages.index(hints[0]))
+                self.assertEqual(data["learning"]["hints"][0]["shown"], shown)
+                self.assertEqual(data["learning"]["steps"][3]["fresh"], ["plan"])
+                self.assertTrue(data["learning"]["steps"][3]["forward"])
+                result = next(m["result"] for m in messages if m["t"] == "result")
+                self.assertEqual("hint_review" in result, shown)
+                if shown:
+                    self.assertEqual(result["hint_review"][0]["hint"], HINT)
+                    self.assertEqual(result["hint_review"][0]["turn"], 4)
+                else:
+                    self.assertNotIn(HINT, json.dumps(data["shown"]))
 
     def test_original_scam_timing_repro(self):
         for end in ([LOUD] * 12 + ["hangup"], [LOUD] * 12 + [QUIET] * 15 + ["hangup"],
@@ -111,6 +161,7 @@ class SimulatedCall(unittest.TestCase):
                                    score={"push": "good"})
         data["turns"][1]["felt_delay_s"] = 1.04
         data["turns"][1]["reply_delay_s"] = .58
+        self.assertNotIn("learning", data)
         dashboard = insights.load("new", data)
         self.assertEqual(dashboard["turns"][1].get("felt"), 1.04)
         self.assertFalse(dashboard["usage"]["estimated"])

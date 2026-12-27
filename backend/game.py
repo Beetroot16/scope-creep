@@ -20,6 +20,7 @@ from engine import coaching, dialogue, memory, negotiation, nudge, personality, 
 from engine.referee import DENIED, TONES, PUSHES
 from engine.safety import HARM
 from engine.state import Checkpoint
+from engine.learning import MOVES
 from engine.rules import clamp, decide, money, unanswered
 from voice import work
 
@@ -834,7 +835,7 @@ class Game:
                                "from": " & ".join(l["name"] for l in lines), "elapsed": self.engaged_s})
         self.grounds.append((self.ground, self.offer))
         self.missing = turn.get("would_help", "")
-        nudge.count(self, turn, self.ground)
+        self.impacts[-1]["forward"] = nudge.count(self, turn, self.ground)
         self.ground = self.offer
         self.marks.append((turn.get("push"), bool(turn.get("told")), before, self.meter, turn.get("would_help", "")))
         return True
@@ -844,7 +845,13 @@ class Game:
         return nudge.find(self) if nudge.due(self) else ""
 
     def _write_nudge(self, parts, why):
-        return self._ask(parts, max_tokens=200, temperature=0.3, schema=answers("nudge", nudge.FIELDS), purpose="nudge", why=why)[0]
+        fields = nudge.FIELDS
+        if self.s["id"] == "pm":
+            fields = {**fields, "move": {"type": "string", "enum": [*MOVES, "other"]}}
+            parts = [*parts, ("user", "Describe your suggestion", "Also return move, the action suggested by your hint. "
+                              "plan = phased delivery, evidence = a reason with proof, trade = exchange scope or priorities, "
+                              "inquiry = ask about the client's needs, other = none of these.")]
+        return self._ask(parts, max_tokens=200, temperature=0.3, schema=answers("nudge", fields), purpose="nudge", why=why)[0]
 
     def credit_playback(self, seconds):
         """Only acknowledged audio paired with meaningful player speech counts, once."""
@@ -878,6 +885,9 @@ class Game:
         """A short coaching note. Returns None if it cannot be written."""
         if self.turn == 0 or result.get("reason") in ("harm", "unverified"):
             return None
+        fallback = coaching.missed_deal(self)
+        if fallback and self.turn == 1:
+            return fallback
         call = [("You" if who == "Player" else who, text) for who, text in self.transcript]
         transcript = "\n".join(f"{who}: {text}" for who, text in call)
         best, weakest = self._moments()
@@ -912,9 +922,11 @@ class Game:
                 note.update(missed="", try_saying="")
             if "repeated" in wrong or "made_up" in wrong:
                 note["try_saying"] = ""
-            return note if len(note["headline"]) > 3 else None
+            if fallback and not note["try_saying"]:
+                return {**fallback, "worked": note["worked"], "carry": note["carry"]}
+            return note if len(note["headline"]) > 3 else fallback
         except Exception:
-            return None
+            return fallback
 
     def _moments(self):
         return coaching.moments(self)

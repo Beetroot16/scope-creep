@@ -12,10 +12,10 @@ export async function connect(signin) {
 }
 
 /** Ask the database something as the signed-in player (supabase/migrations says what each question returns). */
-async function ask(question, values = {}) {
+async function ask(question, values = {}, signal) {
   const { data: { session } } = await client.getSession();
   if (!session) throw new Error("Sign in first.");
-  const response = await fetch(`${project.url}/rest/v1/rpc/${question}`, { method: "POST", body: JSON.stringify(values),
+  const response = await fetch(`${project.url}/rest/v1/rpc/${question}`, { method: "POST", body: JSON.stringify(values), signal,
     headers: { apikey: project.key, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" } });
   if (!response.ok) throw new Error("The database answered " + response.status);
   return response.json();
@@ -29,12 +29,13 @@ export async function whoAmI() {
 
 /** The player's own calls, newest first. */
 export const myCalls = () => ask("my_history");
+export const recentSkills = () => ask("my_recent_skills");
 
 /** The global leaderboard, best first: [{ place, name, points, won, played, team, me }]. */
 export const leaderboard = () => ask("leaderboard");
 
 /** Everything the game showed them about one call, or null if it was not kept. */
-export const myCall = id => ask("my_call", { call_id: id });
+export const myCall = (id, signal) => ask("my_call", { call_id: id }, signal);
 
 /** The recording of one of their calls, as an address an audio player can use. */
 export async function myRecording(me, id) {
@@ -58,7 +59,7 @@ export async function signIn() {
 
 export const signOut = () => client.signOut({ scope: "local" });
 
-/** Proof of who is calling, with enough time left to last the whole call. Null when no sign-in is needed. */
+/** Proof of who is calling, with enough time left to last the whole call. Null when sign-in is unavailable. */
 export async function token() {
   if (!client) return null;
   let { data: { session } } = await client.getSession();

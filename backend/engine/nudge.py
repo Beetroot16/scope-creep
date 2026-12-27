@@ -10,6 +10,8 @@ nobody needs to ask. Five without a reason and the caller cuts the call (DEAD_EN
 """
 import re
 
+from engine.learning import MOVES
+
 LOOKS_STUCK, IS_STUCK = 3, 4      # messages in a row without a step forward: when to ask the judge, and when it is plain
 AGAIN, MOST = 2, 3                # further such messages before another hint, and hints in one call
 CONVINCED_BY = 6                  # percent. A vague answer earns 3, which nobody would notice
@@ -62,6 +64,7 @@ def count(game, turn, before):
     game.idle = 0 if step else game.idle if step is None else game.idle + 1
     if step:
         game.nudged_at = 0
+    return step
 
 
 def due(game):
@@ -111,6 +114,7 @@ def find(game):
             break
     if wrong or game.turn != turn or game.over:      # no hint is better than a bad one, or one for the turn before
         return ""
-    game.nudges.append({"turn": turn, "text": text, "idle": idle})
+    move = data.get("move")
+    game.nudges.append({"turn": turn, "text": text, "idle": idle, "move": move if move in MOVES else None})
     game.nudged_at = idle
     return text

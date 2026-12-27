@@ -1,5 +1,25 @@
 """Rank changes in the negotiated outcome ahead of tone and style."""
 
+from engine.rules import money
+
+
+def settled_short(game):
+    return (game.kind == "number" and game.over == "deal" and game.deal is not None
+            and game._better(game.s["target"], game.deal))
+
+
+def missed_deal(game):
+    """An explicit acceptance ends the negotiation even if classified as small talk."""
+    if not settled_short(game):
+        return None
+    amount = money(game.s, game.deal)
+    target = money(game.s, game.s["target"])
+    return {"headline": f"You settled for {amount}.",
+            "missed": f"You agreed to {amount} before reaching your goal of {target}.",
+            "try_saying": ("What does the client need to see first, and what can wait?"
+                           if game.s["id"] == "pm" else f"What would make {target} work for you?"),
+            "worked": "", "carry": "", "lang": "en-IN"}
+
 
 def moments(game):
     best, weak = [], []
@@ -24,12 +44,15 @@ def moments(game):
             mistake = True
         if failed or conflict or (mistake and not told and push != "chat" and gain <= 0):
             weak.append((failed, conflict, -gain, -meter, push == "bad", i))
-    return (-max(best)[-1] if best else None, max(weak)[-1] if weak else None)
+    weakest = len(game.marks) - 1 if settled_short(game) and game.marks else max(weak)[-1] if weak else None
+    return (-max(best)[-1] if best else None, weakest)
 
 
 def evidence(game, index):
     if index >= len(game.impacts):
         return ""
+    if index == game.turn - 1 and settled_short(game):
+        return missed_deal(game)["missed"]
     impact = game.impacts[index]
     if impact.get("conflict"):
         return f"You’d already promised {impact['conflict']}. The change cost you trust."

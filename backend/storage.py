@@ -1,10 +1,14 @@
 """Small, transactional host state. One database shared by all worker threads/processes."""
 import json
+
 import secrets
 import sqlite3
 import threading
 import time
 from datetime import datetime
+
+from engine import learning
+from engine.state import Checkpoint, Replay
 
 
 def merge(previous, current):
@@ -28,6 +32,12 @@ class Store:
             create table if not exists scenarios (
                 owner text not null, id text not null, body text not null, primary key(owner,id)
             );
+            create table if not exists hint_pilot_v1 (owner text primary key, started integer not null);
+            create table if not exists retries (
+                handle text primary key, owner text not null, scenario text not null,
+                expires integer not null, seed text not null, version integer not null, body text
+            );
+            create index if not exists retry_expiry on retries(expires);
             create table if not exists progress (
                 owner text not null, id text not null, body text not null, primary key(owner,id)
             );
@@ -36,6 +46,18 @@ class Store:
     def close(self):
         with self.lock:
             self.db.close()
+
+    def enrol(self, owner):
+        """Only the first confirmed, opted-in call is assigned, even across workers."""
+        with self.lock, self.db:
+            if self.db.execute("insert or ignore into hint_pilot_v1 values (?,?)", (owner, int(time.time()))).rowcount:
+                return secrets.choice(learning.ARMS)
+        return None
+
+    def study_active(self, owner):
+        with self.lock:
+            row = self.db.execute("select started from hint_pilot_v1 where owner=?", (owner,)).fetchone()
+        return bool(row and 0 <= time.time() - row[0] <= learning.RETEST_SECONDS)
 
     def save_scenario(self, owner, scenario):
         with self.lock, self.db:
@@ -67,6 +89,41 @@ class Store:
             key = row["scenario"]
             saved[key] = merge(saved.get(key), row)
         return saved
+
+
+class SavedReplays:
+    """One owner-scoped handle per recorded call. Expired snapshots never resume."""
+    lifetime = 7 * 86400
+    version = 1
+
+    def __init__(self, store):
+        self.store = store
+        self.expire()
+
+    def expire(self):
+        with self.store.lock, self.store.db as db:
+            db.execute("delete from retries where expires <= ? or version <> ?", (time.time(), self.version))
+
+    def save(self, owner, game, index):
+        handle = secrets.token_urlsafe(24)
+        body = game.checkpoint(index).dump() if index is not None else None
+        self.expire()
+        with self.store.lock, self.store.db as db:
+            db.execute("insert into retries values (?,?,?,?,?,?,?)",
+                       (handle, owner, game.s["id"], int(time.time()) + self.lifetime, game.seed, self.version, body))
+        return handle
+
+    def get(self, owner, scenario, handle):
+        if not isinstance(handle, str):
+            return None
+        with self.store.lock:
+            row = self.store.db.execute("""select expires, seed, body from retries
+                  where handle=? and owner=? and scenario=? and expires>? and version=?""",
+                  (handle, owner, scenario, time.time(), self.version)).fetchone()
+        if row:
+            expires, seed, body = row
+            return Replay(expires, owner, scenario, seed, Checkpoint.load(body) if body else None)
+        return None
 
 
 class Daily:

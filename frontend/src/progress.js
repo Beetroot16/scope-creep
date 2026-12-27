@@ -62,29 +62,47 @@ export function directness(result) {
   return null;
 }
 
-/** Remember how one call ended. */
-export function noteCall(scenario, result, owner) {
-  if (!owner || result.practice || ["harm", "unverified"].includes(result.reason)) return;
-  const calls = [...readCalls(owner), { id: scenario.id, kind: scenario.kind, won: Boolean(result.won), meter: result.meter || 0, turns: result.turns || 0, score: result.score || 0,
-                                   direct: directness(result) }];
-  try { localStorage.setItem(key(owner) + ".skills", JSON.stringify(calls.slice(-REMEMBER))); } catch { /* a full or blocked store: the card just stays as it was */ }
+function summary(id, kind, result) {
+  return { id, kind, callId: result.id, at: Date.parse(result.started_at) || Date.now(), won: Boolean(result.won),
+    meter: result.meter, turns: result.turns, direct: directness(result), recognised: result.skills?.recognised };
 }
 
-/** How many calls are remembered, and five skills from 0 to 100. A skill is null until a call has tested it. */
+function storeSkills(owner, calls) {
+  const recent = [...new Map(calls.map(c => [c.callId || c, c])).values()]
+    .sort((a, b) => (a.at || 0) - (b.at || 0) || (a.callId || "").localeCompare(b.callId || "")).slice(-REMEMBER);
+  try { localStorage.setItem(key(owner) + ".skills", JSON.stringify(recent)); } catch { /* Storage may be blocked. */ }
+}
+
+/** A just-finished local call can still be uploading. A matching server row wins. */
+export function syncSkills(owner, rows) {
+  if (!owner || !Array.isArray(rows)) return;
+  const remote = rows.map(c => summary(c.scenario, c.kind, {
+    ...c, ask: { words: c.ask_words }, skills: { recognised: c.recognised },
+  }));
+  // Legacy summaries lack call IDs. They cannot safely be joined to synced history.
+  storeSkills(owner, [...readCalls(owner).filter(c => c.callId || !rows.length), ...remote]);
+}
+
+export function noteCall(scenario, result, owner) {
+  if (!owner || result.practice || ["harm", "unverified", "startup_failed", "error"].includes(result.reason)) return;
+  storeSkills(owner, [...readCalls(owner), summary(scenario.id, scenario.kind, result)]);
+}
+
+/** A skill is unknown until a call has tested it. */
 export function skills(owner) {
   const calls = readCalls(owner);
-  const share = list => (list.length ? Math.round(100 * list.filter(c => c.won).length / list.length) : null);
+  const share = (list, key = "won") => (list.length ? Math.round(100 * list.filter(c => c[key]).length / list.length) : null);
   const mean = list => (list.length ? Math.round(list.reduce((sum, n) => sum + n, 0) / list.length) : null);
   const wins = calls.filter(c => c.won);
   return {
     played: calls.length,
     bars: [
       ["Holds the line", share(calls.filter(c => c.kind === "number"))],
-      ["Keeps them calm", mean(calls.filter(c => c.kind !== "refuse").map(c => Math.max(0, Math.min(100, c.meter))))],      // on a scam call a calm caller is a bad sign
+      ["Keeps them calm", mean(calls.filter(c => c.kind !== "refuse" && Number.isFinite(c.meter)).map(c => Math.max(0, Math.min(100, c.meter))))],      // on a scam call a calm caller is a bad sign
       ["Gets the yes", share(calls.filter(c => c.kind === "persuade"))],
-      ["Closes fast", mean(wins.map(c => Math.max(0, Math.min(100, (12 - c.turns) / 9 * 100))))],
+      ["Closes fast", mean(wins.filter(c => c.turns > 0).map(c => Math.max(0, Math.min(100, (12 - c.turns) / 9 * 100))))],
       ["Gets to the point", mean(calls.map(c => c.direct).filter(n => typeof n === "number"))],
-      ["Spots a scam", share(calls.filter(c => c.kind === "refuse"))],
+      ["Spots a scam", share(calls.filter(c => c.kind === "refuse" && typeof c.recognised === "boolean"), "recognised")],
     ],
   };
 }

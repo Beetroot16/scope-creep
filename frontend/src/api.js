@@ -12,18 +12,6 @@ export async function loadCalls() {
   return response.json();
 }
 
-// Public-link guests have no login. Isolate their temporary server data per tab session.
-let guest;
-export function guestId() {
-  if (guest) return guest;
-  try { guest = sessionStorage.getItem("scopecreep.guest"); } catch { /* private window */ }
-  if (!guest) {
-    guest = crypto.randomUUID();
-    try { sessionStorage.setItem("scopecreep.guest", guest); } catch { /* memory only */ }
-  }
-  return guest;
-}
-
 export function openCallSocket() {
   const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/call");
   socket.binaryType = "arraybuffer";
@@ -67,6 +55,7 @@ export async function sayBack(target, onLevel = () => {}, lang) {
   socket.onopen = async () => {                 // the target goes first, then whatever was said while connecting
     const proof = await token().catch(() => null);
     if (socket.readyState !== WebSocket.OPEN) return;
+    if (!proof) { socket.close(); return; }
     socket.send(JSON.stringify({ token: proof, target, lang }));
     greeted = true;
     flush();
@@ -117,10 +106,11 @@ export async function sayBack(target, onLevel = () => {}, lang) {
 /** A call the player described: the server writes the caller and returns the call, ready to play. */
 async function customRequest(request) {
   const proof = await token().catch(() => null);
+  if (!proof) throw new Error("Sign in with Google first.");
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(BACKEND.replace(/^http/, "ws") + "/make");
     const timer = setTimeout(() => socket.close(), request.list ? 10000 : 130000);
-    socket.onopen = () => socket.send(JSON.stringify({ ...request, token: proof, guest: proof ? undefined : guestId() }));
+    socket.onopen = () => socket.send(JSON.stringify({ ...request, token: proof }));
     socket.onmessage = ({ data }) => {
       const { call, calls, error } = JSON.parse(data);
       call || calls ? resolve(call || calls) : reject(new Error(error));

@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 
 import insights
+from engine import learning
 import scenarios
 from game import Game
 from roman import roman, roman_all
@@ -85,7 +86,9 @@ class Library:
             audio = path.with_suffix(".wav")
             return insights.load(path.stem, data, audio, audio.exists())
         words = bool(data["data"]["turns"])
-        return insights.load(path.stem, data["data"], CALLS / f"{path.stem}.wav", words, data)
+        call = insights.load(path.stem, data["data"], CALLS / f"{path.stem}.wav", words, data)
+        call["_sample"] = learning.sample(data["data"], data)
+        return call
 
     def _unfinished(self, row):
         """A call that started and has not reported back: being played now, or it crashed."""
@@ -159,7 +162,9 @@ class Handler(BaseHTTPRequestHandler):
             calls = self.library.calls()
             same = asked.get("have") == str(self.library.version)
             self.json({"credits": insights.credits_left(self.library.balance, calls), "version": self.library.version, "broken": self.library.broken, "notice": self.library.notice, "me": self.library.me, "issues": insights.ISSUES,
-                       "calls": None if same else [roman_all(c, insights.language(c["scenario"])) for c in calls]})      # shown in English letters; the files keep the original script
+                       "study": learning.report(c.get("_sample") for c in calls) if not same else None,
+                       "calls": None if same else [roman_all({k: v for k, v in c.items() if k != "_sample"},
+                                                             insights.language(c["scenario"])) for c in calls]})      # shown in English letters; the files keep the original script
         elif url.path == "/api/search":
             self.library.calls()
             found = self.library.search.find(asked.get("q", "")[:500], asked.get("mode", "both"), asked.get("who", ""))

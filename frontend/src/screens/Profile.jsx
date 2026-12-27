@@ -5,6 +5,7 @@ import { countsForProgress } from "../progress.js";
 import { amount, clock, together } from "../format.js";
 import { WAYS, setSpokenTo, spokenTo } from "../me.js";
 import { Arrow, Check, Tokens } from "../ui.jsx";
+import { HintReview } from "./HintStudy.jsx";
 import { Note } from "./Result.jsx";
 import { AccountGate, AccountNav } from "./AccountLayout.jsx";
 
@@ -40,7 +41,7 @@ function Patience({ turns, name, picked, onPick }) {
 }
 
 /** One past call: what the result screen showed, how the meter moved, and the whole conversation. */
-function PastCall({ me, call, scenarios, onBack }) {
+function PastCall({ me, call, scenarios, onPractice, onBack }) {
   const [shown, setShown] = useState(undefined);         // undefined: loading. null: not kept.
   const [picked, setPicked] = useState(-1);
   const [sound, setSound] = useState("");                // "", "loading", an address, or "none"
@@ -49,6 +50,8 @@ function PastCall({ me, call, scenarios, onBack }) {
   useEffect(() => () => { if (sound.startsWith("blob:")) URL.revokeObjectURL(sound); }, [sound]);
 
   const turns = shown?.turns || [], result = shown?.result;
+  const scenario = scenarios.find(s => s.id === call.scenario);
+  const link = shown?.practice_link;
   const stopped = ["harm", "unverified"].includes(result?.reason);
   const losses = turns.map((t, i) => ({ ...t, i, by: i ? t.meter - turns[i - 1].meter : 0 })).filter(t => t.by < 0 && t.heard).sort((a, b) => a.by - b.by).slice(0, 3);
   const listen = () => { setSound("loading"); myRecording(me, call.id).then(setSound).catch(() => setSound("none")); };
@@ -70,6 +73,13 @@ function PastCall({ me, call, scenarios, onBack }) {
               {result && !stopped && <span className="display">{result.score}</span>}
             </section>
 
+            {!stopped && scenario && link?.handle && link.expires * 1000 > Date.now() && Number.isInteger(result?.weakest) &&
+              <section>
+                <button className="soft" onClick={() => onPractice(scenario, link.handle, result.weakest + 1)}>
+                  Retry turn {result.weakest + 1} <Arrow/>
+                </button>
+                <p className="soft-line">Practice until {when(link.expires * 1000)}. {me.tokens !== null && "Uses 1 token."}</p>
+              </section>}
             {!stopped && turns.length > 1 && <section><h2>{shown.meter}</h2><Patience turns={turns} name={shown.meter} picked={picked} onPick={setPicked} /></section>}
 
             {!stopped && losses.length > 0 && (
@@ -80,6 +90,11 @@ function PastCall({ me, call, scenarios, onBack }) {
             )}
 
             {!stopped && shown.debrief && <section className="coach"><Note coach={shown.debrief} /></section>}
+
+            {!stopped && scenario && result?.hint_review?.length > 0 &&
+              <HintReview history result={result} scenario={scenario} turns={turns.slice(1).map((t, i) => ({
+                said: t.heard, offerBefore: turns[i].offer, offerAfter: t.offer
+              }))} />}
 
             {turns.length > 0 && (
               <section>
@@ -108,10 +123,11 @@ function PastCall({ me, call, scenarios, onBack }) {
 }
 
 /** The player's account: tokens left, levels, and every past call. */
-export default function Profile({ account, scenarios, notice, onSignIn, onSignOut, onBack }) {
+export default function Profile({ account, studyAvailable, scenarios, notice, onSignIn, onSignOut, onPractice, onBack }) {
   const me = account.me;
   const [calls, setCalls] = useState(null);
   const [retry, setRetry] = useState(0);
+  const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState("");
   const [open, setOpen] = useState(null);
   const [as, setAs] = useState(spokenTo);
@@ -119,18 +135,22 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
   useEffect(() => {
     if (!me) return;
     setProblem("");
+    setPending(false);
     let timer, tries = 0, gone = false;
     const load = () => myCalls().then(all => {
       if (gone) return;
       setCalls(all);
-      if (all[0] && !all[0].saved && all[0].reason !== "startup_failed" && tries++ < 6) timer = setTimeout(load, 5000);      // the last call is still being saved
+      if (all.some(c => !c.saved && c.reason !== "startup_failed" && Date.now() - Date.parse(c.started_at) < 600000)) {
+        if (tries++ < 6) timer = setTimeout(load, 5000);
+        else setPending(true);
+      }
     }).catch(() => { if (!gone) setProblem("Could not load your calls."); });
     load();
     return () => { gone = true; clearTimeout(timer); };
   }, [me?.id, retry]);
 
   if (!me) return <AccountGate page="profile" {...{account, notice, onSignIn, onBack}}/>;
-  if (open) return <PastCall me={me} call={open} scenarios={scenarios} onBack={() => setOpen(null)} />;
+  if (open) return <PastCall me={me} onPractice={onPractice} call={open} scenarios={scenarios} onBack={() => setOpen(null)} />;
 
   const best = new Map();
   for (const c of calls || []) if (countsForProgress(c)) {
@@ -155,6 +175,11 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
               {WAYS.map(([id, name, how]) => <button key={id} aria-pressed={as === id} onClick={() => { setSpokenTo(id); setAs(id); }}><b>{name}</b><small>{how}</small></button>)}
             </div>
           </section>
+          {studyAvailable && <section className="study-invite">
+            <h2>Do hints help?</h2>
+            <p className="soft-line">Help test what sticks after a call with Mehta.</p>
+            <a href="#hint-study">See the playtest <Arrow/></a>
+          </section>}
           {packs.length > 0 && (
             <section>
               <h2>Levels</h2>
@@ -169,6 +194,7 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
         </div>
         <section className="history">
           <h2>Past calls</h2>
+          {pending && <p role="status">Some calls are still syncing. <button className="soft" onClick={() => setRetry(n => n+1)}>Check again</button></p>}
           {problem && <p role="alert">{problem} <button className="soft" onClick={() => setRetry(n => n+1)}>Try again</button></p>}
           {!calls && !problem && <p role="status">Loading your calls…</p>}
           {calls && <>
@@ -180,7 +206,7 @@ export default function Profile({ account, scenarios, notice, onSignIn, onSignOu
                   <button disabled={!c.saved} onClick={() => setOpen(c)}>
                     {scenario && <div className="past-face" style={sceneOf(scenario)}><Character id={scenario.cast[0].id} size={62} tall={92} eyes={42}/></div>}
                     <span><b>{titleOf(c, scenarios)}</b><small>{[callerOf(c, scenarios), when(c.started_at), paid(c.play_tokens)].filter(Boolean).join(" / ")}</small>
-                      <small>{c.practice && "Practice · "}{c.reason === "startup_failed" ? "Call didn’t start" : c.saved ? c.verdict || "You hung up" : "Saving…"}</small></span>
+                      <small>{c.practice && "Practice · "}{c.reason === "startup_failed" ? "Call didn’t start" : c.saved ? c.verdict || "You hung up" : pending || Date.now() - Date.parse(c.started_at) >= 600000 ? "Sync pending" : "Saving…"}</small></span>
                     {c.score != null && !["harm", "unverified", "startup_failed"].includes(c.reason) && <em data-won={c.won || undefined}>{c.won ? "Won" : "Lost"} {c.score}</em>}
                   </button>
                 </li>;

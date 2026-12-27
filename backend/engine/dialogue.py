@@ -6,7 +6,7 @@ from engine.rules import money
 
 
 NO = re.compile(r"\b(no|never|nope|won't|can't|cannot|refuse|not|nahi[n]?)\b|n't\b|नहीं|नही|नको|नाही", re.I)
-YES = re.compile(r"\b(yes|agreed|accepted|deal|done|pakka|haan|you (?:can|may) go|i agree|go ahead)\b|(?<![\u0900-\u0963])हाँ(?![\u0900-\u0963])|पक्का|मंज़ूर|मान लिया|जा सकते|जा सकती|मान्य", re.I)
+YES = re.compile(r"\b(yes|agreed|accepted|deal|done|pakka|haan|you (?:can|may) go|i agree|go ahead)\b|(?<![\u0900-\u0963])हाँ(?![\u0900-\u0963])|पक्क[ाीे]|मंज़ूर|मान लिया|जा सकते|जा सकती|मान्य", re.I)
 HESITATION = re.compile(r"\b(maybe|perhaps|possibly|think about it|might|let me check|not sure|dekhte hain)\b|शायद|देखते हैं|सोचूँगा", re.I)
 CONDITIONAL = re.compile(r"\b(if|unless|maybe|perhaps|only after)\b|अगर|शायद|[?？]", re.I)
 
@@ -64,11 +64,10 @@ def number_problem(scenario, lines, offer, require_number, theirs=()):
     numbers = [n for line in lines for n in spoken.said(line["say"])]
     if scenario.get("unit") == "LPA":
         numbers = [n / 100000 if n >= 100000 else n for n in numbers]
-    if theirs and offer in numbers and NO.search(" ".join(l["say"] for l in lines)) and all(n == offer or n in theirs for n in numbers):
-        return None
-    if any(n != offer for n in numbers) or (require_number and not numbers):
-        return f"Say exactly {money(scenario, offer)}, in digits. Do not mention any other number."
     text = " ".join(l["say"] for l in lines)
+    quoted = theirs and offer in numbers and NO.search(text) and all(n == offer or n in theirs for n in numbers)
+    if (not quoted and any(n != offer for n in numbers)) or (require_number and not numbers):
+        return f"Say exactly {money(scenario, offer)}, in digits. Do not mention any other number."
     if numbers and any(unit != scenario.get("unit") and re.search(pattern, text, re.I) for unit, pattern in UNITS.items()):
         return f"Use the exact amount and unit: {money(scenario, offer)}."
     return None

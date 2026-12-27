@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Hints } from "./hints.js";
 import { Playback } from "./playback.js";
-import { guestId, openCallSocket } from "./api.js";
+import { openCallSocket } from "./api.js";
 import { token } from "./auth.js";
 import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
@@ -52,7 +53,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
 
   const start = useCallback(async (scenario, options = {}) => {
     stop();
-    const c = { live: true, speaking: true, finished: false, began: 0, loud: 0,
+    const c = { hints: new Hints(), live: true, speaking: true, finished: false, began: 0, loud: 0,
                 turns: [], said: null, game: quiet(scenario).game,       // turns: what the player said and what it did to the meter
                 leaving: false, muted: false, sent: false,      // sent: they pressed send, and the server has not answered yet
                 spokeAt: 0, waited: null, frameAt: 0, mutedAt: performance.now(), retryAt: 0, reopening: false };      // when the player was last loud, how long the reply took, when the microphone last sent      // leaving: the player cut a scam call and is waiting for the result
@@ -149,9 +150,10 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     let why = "The call dropped. Pick up again.";
     socket.onopen = async () => {
       const proof = await token().catch(() => null);
+      if (!proof) { why = "Sign in with Google again to play."; socket.close(); return; }
       if (c.live && socket.readyState === 1) socket.send(JSON.stringify({
-        scenario: scenario.id, token: proof, guest: proof ? undefined : guestId(), page: __CODE__,
-        as: spokenTo() || "n", them: themOf(scenario) || undefined, retry: options.retry, hard: options.hard, again: options.again,
+        scenario: scenario.id, token: proof, page: __CODE__,
+        as: spokenTo() || "n", them: themOf(scenario) || undefined, retry: options.retry, hard: options.hard, again: options.again, study: options.study,
       }));
     };
     function exchange(game, lines) {
@@ -191,6 +193,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       if (m.t === "lines") {
         if (c.said === null && !c.turns.length) c.opening = m.lines;
         exchange(m.game, m.lines);
+        patch({ nudge: c.hints.begin(m.game.turn) });
         if (c.leaving) return;
         c.speaking = true;
         c.interruptible = m.interruptible;
@@ -203,7 +206,10 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         });
         if (c.context.state !== "running") c.context.resume().catch(() => {});
       }
-      if (m.t === "nudge" && !c.leaving && m.turn === c.game.turn) patch({ nudge: m.text });      // comes while the caller is talking, and is shown when it is the player's turn
+      if (m.t === "nudge" && !c.leaving && !c.finished) {
+        const nudge = c.hints.receive(m.turn, m.text);
+        if (nudge && !c.sent) patch({ nudge });
+      }
       if (m.t === "captions" && !c.leaving) patch({ caption: m.text, speaker: "Audio interrupted" });
       if (m.t === "next_line") c.index = m.index;
       if (m.t === "audio_end") c.playback?.finish(acknowledge);
@@ -216,7 +222,9 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
         if (c.game.elapsed != null && c.turns.length) c.turns.at(-1).elapsed = c.game.elapsed;
         c.frameAt = performance.now();
         c.speaking = c.sent = false;
-        patch({ game: c.game, phase: "listening", status: "Your turn. Speak.", interruptible: false });
+        // A hint may have landed during playback while the previous answer was still marked sent.
+        patch({ game: c.game, phase: "listening", status: "Your turn. Speak.", interruptible: false,
+          nudge: c.hints.forTurn(c.game.turn) });
       }
       if (m.t === "heard") {
         c.said = m.text;
@@ -319,5 +327,11 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     setView(v => ({ ...v, phase: "sending" }));
   }, []);
 
-  return { ...view, stage, start, ready, stop, hangUp, mute, send, interrupt, retry };
+  const sawHint = useCallback(turn => {
+    const c = call.current;
+    if (!c?.live || c.finished || c.leaving || c.speaking || c.sent || c.socket?.readyState !== 1) return;
+    if (c.hints.acknowledge(turn)) c.socket.send("hint_seen " + turn);
+  }, []);
+
+  return { ...view, stage, start, ready, stop, hangUp, mute, send, interrupt, retry, sawHint };
 }

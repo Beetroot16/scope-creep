@@ -1,12 +1,15 @@
 """Branch a committed call for practice. No API clients, recordings or pending work survive."""
 from collections import OrderedDict
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
 import secrets
 import threading
 import time
 
 import context
+from engine.memory import Commitment, Memory
+from language import Speaking
 from usage import Usage
 
 
@@ -26,6 +29,32 @@ def _branch(game):
 class Checkpoint:
     def __init__(self, game):
         self._before = _branch(game)
+
+    def dump(self):
+        # Local, versioned JSON. Never serialize clients, traces, pending jobs or recordings.
+        state = {name: value for name, value in vars(self._before).items()
+                 if name not in ("client", "trace", "usage", "scored", "checkpoints", "memory", "scam_skills")}
+        state["scam_skills"] = sorted(self._before.scam_skills)
+        state["memory"] = {**asdict(self._before.memory), "tactics": sorted(self._before.memory.tactics)}
+        return json.dumps(state, ensure_ascii=False)
+
+    @classmethod
+    def load(cls, body):
+        from game import Game
+        state = json.loads(body)
+        mem = state.pop("memory")
+        state["memory"] = Memory(commitments=tuple(Commitment(**c) for c in mem["commitments"]),
+                                 resolved_concerns=tuple(mem["resolved_concerns"]),
+                                 unresolved_concerns=tuple(mem["unresolved_concerns"]),
+                                 contradictions=tuple(mem["contradictions"]), trust=mem["trust"],
+                                 pressure=mem["pressure"], tactics=frozenset(mem["tactics"]))
+        state["speaking"] = Speaking(*state["speaking"])
+        state["scam_skills"] = set(state["scam_skills"])
+        for name in ("transcript", "marks", "grounds"):
+            state[name] = [tuple(row) for row in state[name]]
+        game = Game.__new__(Game)
+        vars(game).update(state)
+        return cls(game)
 
     def resume(self, client):
         game = _branch(self._before)

@@ -220,7 +220,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
         })}
       </div>
       <div className="catalog-extra">
-        <div id="custom-call"><Custom onMade={onPick} onSignIn={account.needed && !account.me ? onSignIn : null}/></div>
+        <div id="custom-call"><Custom onMade={onPick} onSignIn={!account.me ? onSignIn : null}/></div>
         <div>
           {skill.played >= 2 && <section className="skills" id="skills" aria-label="Your skills">
             <h2>Your skills <small>last {skill.played} calls</small></h2>

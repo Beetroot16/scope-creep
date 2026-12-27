@@ -2,8 +2,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import tempfile
 import threading
+import json
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import server
 from scenarios import BY_ID
@@ -25,6 +27,51 @@ class StorageFixture(unittest.TestCase):
 
 
 class Storage(StorageFixture):
+    def test_signed_in_retry_survives_restart_without_exposing_other_accounts(self):
+        from test_rules import Game, Script, play
+        g = Game(Script({"tactics": ["plan"], "push": "good", "commitment_item": "demo", "deadline": "Friday"},
+                        opinions={"reason": .9}), BY_ID["pm"], seed="demo")
+        g.opening()
+        play(g, "I can have a demo ready by Friday.")
+        play(g, "I need time.")
+        first = self.server()
+        with patch("time.time", return_value=100):
+            handle = first.replays.save("alice", g, 1)
+        with patch("time.time", return_value=86400):
+            second = self.server()
+            self.assertIsNone(second.replays.get("bob", "pm", handle))
+            self.assertIsNone(second.replays.get("alice", "guitar", handle))
+            branch = second.replays.get("alice", "pm", handle).checkpoint.resume(Script())
+            before = g.checkpoint(1).resume(None)
+            self.assertEqual(branch.memory, before.memory)
+            self.assertEqual(branch.history_for_page(), before.history_for_page())
+            self.assertEqual(branch.transcript, before.transcript)
+            self.assertTrue(branch.practice)
+            play(branch, "Nothing can be delivered until next month.")
+            self.assertTrue(branch.impacts[-1]["conflict"])
+            self.assertEqual(second.replays.get("alice", "pm", handle).checkpoint.resume(None).turn, 1)
+        with patch("time.time", return_value=100 + 7 * 86400):
+            self.assertIsNone(second.replays.get("alice", "pm", handle))
+
+    def test_all_scenarios_can_roundtrip_practice_state(self):
+        from engine.state import Checkpoint
+        from test_rules import Game, Script, play
+        for name, scenario in BY_ID.items():
+            with self.subTest(name=name):
+                game = Game(Script(), scenario, seed="roundtrip")
+                game.opening()
+                play(game, "Can you tell me why?")
+                saved = Checkpoint(game)
+                branch = Checkpoint.load(saved.dump()).resume(Script())
+                self.assertEqual(branch.state(), game.state())
+                self.assertEqual(branch.memory, game.memory)
+                self.assertEqual(branch.speaking, game.speaking)
+                self.assertEqual(branch.history_for_page(), game.history_for_page())
+                self.assertEqual(branch.opening(), saved.resume(Script()).opening())
+                if not branch.over:
+                    play(branch, "Could we look at the other options?")
+                    self.assertEqual(branch.turn, 2)
+
     def test_daily_slot_survives_restart_and_resets_next_day(self):
         with patch.object(server, "MAX_CALLS", 1):
             first = self.server()
@@ -89,10 +136,7 @@ class Storage(StorageFixture):
 
 class Gates(StorageFixture):
     # Exercise the real request routing with a stand-in account and no speech service.
-    def route(self, name, *, won=False, started=True, lost_response=False, retry=None):
-        import json
-        from types import SimpleNamespace
-        from unittest.mock import Mock
+    def route(self, name, *, won=False, started=True, lost_response=False, retry=None, **options):
         account = Mock()
         account.account.return_value = {"id": "alice", "name": "Alice", "tokens": 1, "admin": False}
         account.session.return_value = {"user": "alice"}
@@ -105,16 +149,57 @@ class Gates(StorageFixture):
         svc.team = Mock()
         svc.team.player.return_value = account
         ws = Mock(request=SimpleNamespace(path="/call", headers={}))
-        ws.recv.return_value = json.dumps({"scenario": name, "carry": ["player-forged"], "token": "fake", "retry": retry})
+        ws.recv.return_value = json.dumps({"scenario": name, "carry": ["player-forged"], "token": "fake", "retry": retry, **options})
         def run(on_open=None, **kwargs):
             if not started:
                 raise ConnectionError("opening failed")
             if on_open:
                 on_open()
         with patch("version.still"), patch("version.page", return_value="local"), patch("server.Call") as call:
+            call.return_value.study = None
+            call.return_value.follow_up = False
             call.return_value.run.side_effect = run
             svc.handle(ws)
         return account, svc, ws, call
+
+    def test_visitors_cannot_spend_host_tokens_even_on_a_public_link(self):
+        for public in (True, False):
+            with patch("server.PUBLIC", public), patch("version.still"), patch("version.page", return_value="local"):
+                svc = self.server()
+                if public:
+                    self.addCleanup(svc.personal.close)
+                svc.team = Mock(url="https://auth.example", key="test")
+                svc.team.player.side_effect = lambda token: server.Team.player(svc.team, token)
+                catalogue = svc.page(None, SimpleNamespace(path="/api/scenarios", headers={}))
+                self.assertTrue(json.loads(catalogue.body)["signin"])
+                self.assertEqual(json.loads(catalogue.body)["hint_study"], not public)
+                for path in ("/call", "/make", "/say"):
+                    ws = Mock(request=SimpleNamespace(path=path, headers={}))
+                    ws.recv.side_effect = [json.dumps({"scenario": "pm", "study": "mehta-v1", "guest": "g" * 24,
+                                                      "text": "Help with a deadline"}), bytes(server.MIC_RATE), "done"]
+                    svc.handle(ws)
+                    self.assertIn("Sign in with Google", ws.send.call_args.args[0])
+                svc.team.account.assert_not_called()
+                svc.team.start.assert_not_called()
+                self.assertEqual(svc.store.db.execute("select count(*) from daily").fetchone()[0], 0)
+
+    def test_study_confirms_the_usual_token_first_and_only_assigns_once(self):
+        opt_in = {"study": "mehta-v1"}
+        for options in ({}, dict(opt_in, hard=True), dict(opt_in, started=False), {"study": "wrong"}):
+            _, svc, _, call = self.route("pm", **options)
+            self.assertIsNone(call.return_value.study)
+            self.assertFalse(svc.store.study_active("alice"))
+        account, svc, _, call = self.route("pm", **opt_in)
+        svc.team.player.assert_called_once_with("fake")
+        account.start.assert_called_once()
+        account.settle.assert_called_once()
+        self.assertTrue(account.settle.call_args.args[-1])
+        self.assertIn(call.return_value.study, ("hint", "coach"))
+        for options in ({}, opt_in):
+            _, _, _, later = self.route("pm", **options)
+            self.assertIsNone(later.return_value.study)
+            self.assertTrue(later.return_value.follow_up)
+        self.assertFalse(svc.store.study_active("bob"))
 
     def test_direct_socket_cannot_start_a_locked_level(self):
         account, _, ws, _ = self.route("founder")

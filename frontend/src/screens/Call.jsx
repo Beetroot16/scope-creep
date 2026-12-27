@@ -60,6 +60,23 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const state = before ? "ringing" : { connecting: "ringing", talking: "idle", listening: "listening", missed: "listening", sending: "thinking", thinking: "thinking" }[call.phase] || "idle";
   const length = call.caption.length;
   const hint = mine && call.nudge;
+  const sawHint = call.sawHint;
+  useEffect(() => {
+    if (!hint || !sawHint) return;
+    let frame;
+    const confirm = () => {
+      cancelAnimationFrame(frame);
+      if (!document.hidden) frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => { if (!document.hidden) sawHint(game.turn); });
+      });
+    };
+    confirm();
+    document.addEventListener("visibilitychange", confirm);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", confirm);
+    };
+  }, [game.turn, hint, sawHint]);
 
   return (
     <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !game.safety && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>

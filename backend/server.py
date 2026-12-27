@@ -11,7 +11,7 @@ Serves the game API at http://127.0.0.1:8765:
 The page is on Vercel. This server runs on a host behind an https proxy (see
 Hosting in the README), or on a tester's own computer. SIGTERM, which a deploy
 sends, lets calls in progress finish first. Opening this server's address sends the browser there. Only --public serves a
-built copy of the page (../frontend/dist), for guests: it prints a temporary
+built copy of the page (../frontend/dist). It prints a temporary
 public link (needs cloudflared) that works while this is running.
 
 ALLOWED_ORIGINS is a comma-separated list of sites allowed to use this server
@@ -21,14 +21,14 @@ It only starts when the code is committed and pushed (version.py). Players sign
 in with Google on the page. Each call is logged in Supabase as it begins, with
 the player's name and the commit; a call that cannot be logged is not played.
 Logging it also takes one of the player's tokens (supabase/migrations).
-With --public, guests need no account and calls are logged under whoever is
-signed in on this machine's dashboard.
+The same player login and token checks apply on a --public tunnel. The
+dashboard account never pays for a visitor's call.
 
 Every call is saved in private/calls as a .json (what was said, the meter and
 offer after each turn, timings, tokens and cost, result, coaching note) and a
 .wav of both sides, then uploaded. dashboard.py shows them. private/ is never
-committed. With --public only numbers are kept, no words or audio, because
-those players have not agreed to be recorded; add --save to keep everything.
+committed. With --public only numbers are kept, no words or audio. Use --save
+only for a recorded test, with the participants' permission.
 """
 import io
 import json
@@ -37,6 +37,7 @@ import queue
 import re
 import secrets
 import signal
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -66,10 +67,11 @@ from voice import work
 from voice.playback import Speech, StreamError
 import version
 from engine.state import Replays
+from engine import learning
 from game import Game
 from interpreter import Interpreter
 from team import Team, TeamError
-from storage import Daily, Store
+from storage import Daily, Store, SavedReplays
 from usage import cost, key_id
 
 ROOT = Path(__file__).resolve().parent
@@ -200,7 +202,7 @@ class Recording:
                  "lines": [{"name": names[l["who"]], "text": l.get("shown", l["say"])} for l in t.get("spoken", t["lines"])]}
                 for t in self.data["turns"]]
         return roman_all({"title": s["title"], "caller": " & ".join(names.values()), "cast": list(names), "goal": s["goal"], "kind": s["kind"],
-                          "unit": s.get("unit"), "meter": s["meter"], "turns": said, "result": self.data["result"], "debrief": self.data["debrief"]},
+                          "unit": s.get("unit"), "meter": s["meter"], "turns": said, "practice_link": self.data.get("practice_link"), "result": self.data["result"], "debrief": self.data["debrief"]},
                          s.get("lang", "hi-IN"))
 
     def close(self):
@@ -230,6 +232,7 @@ class WebMic:
         self.closed = self.left = self.speaking = self.interruptible = False
         self.acknowledged = self.interrupted = self.audio_error = False
         self.waited = None
+        self.hint_turn, self.seen = None, set()
         threading.Thread(target=self._read, daemon=True).start()
 
     def begin_playback(self, interruptible):
@@ -250,6 +253,8 @@ class WebMic:
                     self.departure.set()
                     self.frames.put(None)
                     self.played.set()
+                elif not self.speaking and self.hint_turn is not None and message == f"hint_seen {self.hint_turn}":
+                    self.seen.add(self.hint_turn)
                 elif message == "send" and not self.speaking:
                     self.frames.put(turns.SEND)
                 elif message == "retry" and not self.speaking:
@@ -290,6 +295,8 @@ class WebMic:
 
 class Call:
     """One player on one call."""
+    study = None
+    follow_up = False
     TRANSLATIONS = ThreadPoolExecutor(8, thread_name_prefix="interpret")
 
     def __init__(self, client, ws, scenario, carry, recording, player="n", them=None, campaign=None, hard=False, replay=None):
@@ -427,6 +434,9 @@ class Call:
                 return False
             self.send(t="lines", game=game.state(), format="pcm16", rate=VOICE_RATE, interruptible=can_interrupt,
                       lines=[{"who": l["who"], "name": game.cast[l["who"]]["name"], "text": l.get("shown", l["say"])} for l in self._aloud(turn)])
+            # Publish the new turn before even the quickest hint can arrive.
+            if can_interrupt:
+                self.nudge()
             began = time.monotonic()
             partial = False
             try:
@@ -477,7 +487,6 @@ class Call:
             self.sighed = self.game.turn
         self.game.apply(said, turn, said, reply.speech_s)
         self.send(t="heard", text=turn.get("said", reply.heard))
-        self.nudge()
         delay = round(time.perf_counter() - stopped_at, 2)
         m = reply.marks
         stages = {"hear": round(m["heard"] - m["asked"], 2), "think": round(m["thought"] - m["heard"], 2),
@@ -493,11 +502,16 @@ class Call:
     def nudge(self):
         """Look for a hint while the caller is talking, so nobody waits for it. The page shows it when it is the player's turn."""
         turn = self.game.turn
+        self.mic.hint_turn = None
+        if self.study and self.game.nudges:
+            return  # The experiment compares one hint with ordinary post-call coaching.
 
         def look():
             try:
                 if (text := work.Budget(9, self.mic.departure).run(self.game.nudge)) and self.game.turn == turn and not self.mic.departure.is_set():
-                    self.send(t="nudge", text=text, turn=turn)
+                    if self.study != "coach":
+                        self.mic.hint_turn = turn
+                        self.send(t="nudge", text=text, turn=turn)
             except (Exception, CancelledError) as error:      # a hint is a bonus: the call goes on without it
                 print(f"No hint: {str(error)[-160:]}", flush=True)
         if self.game.over is None:
@@ -543,6 +557,18 @@ class Call:
         if ended == "startup_failed" or (ended == "hung_up" and game.turn == game.initial_turn):
             return
         result = game.result(ended, elapsed)
+        if SAVE and not PUBLIC and result["reason"] not in ("harm", "unverified"):
+            if (self.study or self.follow_up) and (evidence := learning.events(game, self.mic.seen, self.study)):
+                self.recording.data["learning"] = evidence
+            if self.study:
+                result["study"] = True
+            if not game.practice:
+                # Only a rendered hint with a subsequent answer can be reviewed.
+                reviews = [{"turn": h["turn"] + 1, "hint": h["text"], "effect": game._effect(h["turn"]),
+                            "forward": bool(game.impacts[h["turn"]].get("forward"))}
+                           for h in game.nudges if h["turn"] in self.mic.seen and h["turn"] < game.turn]
+                if reviews:
+                    result["hint_review"] = reviews
         actions = on_result(result, None) or {}
         self.recording.data["result"] = result if SAVE else {
             k: v for k, v in result.items() if k in ("score", "points", "won", "reason", "elapsed", "meter",
@@ -565,24 +591,15 @@ class Server:
     def __init__(self, client, code, team):
         self.client, self.code, self.team = client, code, team
         self.live = threading.Semaphore(MAX_LIVE)
-        self.replays = Replays()
         folder = ROOT / "private"
         folder.mkdir(parents=True, exist_ok=True)
         self.store = Store(folder / "game.sqlite3")
-        # Public guests never leave personal scenarios or promises on the host.
+        self.replays = SavedReplays(self.store) if SAVE and not PUBLIC else Replays()
+        # A temporary tunnel keeps personal scenarios and promises in memory.
         self.personal = Store() if PUBLIC else self.store
         self.calls = Daily(MAX_CALLS, self.store)
         self.made = Daily(MAX_MADE, self.store, "make")
         self.said = Daily(MAX_SAID, self.store, "say")
-
-    @staticmethod
-    def owner(who, hello):
-        if not PUBLIC:
-            return who["id"]
-        guest = hello.get("guest")
-        if not isinstance(guest, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{20,80}", guest):
-            raise TeamError("Reload the page to start a guest session.")
-        return "guest-" + guest
 
     def allowed(self, origin):
         return not ALLOWED_ORIGINS or not origin or origin.rstrip("/") in ALLOWED_ORIGINS
@@ -595,8 +612,9 @@ class Server:
                 return None
             body, kind, status = b"This site may not use the game server.", "text/plain", HTTPStatus.FORBIDDEN
         elif path == "/api/scenarios":
-            signin = None if PUBLIC else {"url": self.team.url, "key": self.team.key}      # both are public values
-            body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin}).encode()
+            signin = {"url": self.team.url, "key": self.team.key}      # both are public values
+            body = json.dumps({"scenarios": scenarios.public(), "recording": SAVE, "signin": signin,
+                               "hint_study": SAVE and not PUBLIC}).encode()
             kind, status = "application/json", HTTPStatus.OK
         elif path == "/health":
             body, kind, status = f"ok {self.code['commit']}".encode(), "text/plain", HTTPStatus.OK      # a deploy can check it took
@@ -616,8 +634,8 @@ class Server:
         return Response(status.value, status.phrase, headers, body)
 
     def account(self, token):
-        """Who is asking. On a public link, guests count as the host."""
-        return (self.team if PUBLIC else self.team.player(token)).account()
+        """All model-backed requests belong to the signed-in visitor."""
+        return self.team.player(token).account()
 
     def make_call(self, ws):
         """A call the player described: {"text", "food", "token"} in, {"call"} or {"error"} out."""
@@ -625,7 +643,7 @@ class Server:
             asked = json.loads(ws.recv(timeout=10))
             text, food = str(asked.get("text", "")).strip()[:custom.TEXT_LIMIT], str(asked.get("food", ""))
             who = self.account(asked.get("token"))
-            owner = self.owner(who, asked)
+            owner = who["id"]
             if asked.get("list") is True:
                 answer = {"calls": [roman_all(custom.public(s)) for s in self.personal.scenarios(owner)]}
             else:
@@ -657,7 +675,7 @@ class Server:
         return {"call": roman_all(custom.public(scenario))}
 
     def frontend_file(self, path):
-        """A file from the built frontend, for guests."""
+        """A file from the built frontend on a temporary tunnel."""
         if not DIST.is_dir():
             return b"The page is not built. Run npm run build in frontend/.", "text/plain", HTTPStatus.NOT_FOUND
         file = (DIST / path.lstrip("/")).resolve()
@@ -756,9 +774,9 @@ class Server:
         try:
             version.still(self.code)
             code = {**self.code, "page": version.page(self.code, hello.get("page"), ws.request.headers.get("Origin"))}
-            player = self.team if PUBLIC else self.team.player(hello.get("token"))
+            player = self.team.player(hello.get("token"))
             who = player.account()
-            owner = self.owner(who, hello)
+            owner = who["id"]
             scenario = scenarios.BY_ID.get(name) or self.personal.scenario(owner, name)
             if not scenario:
                 return self.end(ws, "That call is unavailable. Pick another one.")
@@ -790,6 +808,14 @@ class Server:
                 nonlocal confirmed
                 player.settle(slot, ticket, True)
                 confirmed = True
+                if SAVE and not PUBLIC and name == "pm" and not hard and not replay:
+                    try:
+                        if hello.get("study") == "mehta-v1":
+                            call.study = self.store.enrol(owner)
+                        if not call.study:
+                            call.follow_up = self.store.study_active(owner)
+                    except sqlite3.Error as error:
+                        print(f"Playtest unavailable: {type(error).__name__}", flush=True)
 
             def remember(result, note):
                 if scenario.get("level") and result["reason"] not in ("harm", "unverified") and not result.get("practice"):
@@ -802,7 +828,14 @@ class Server:
                 if note or result["reason"] in ("harm", "unverified") or result.get("practice"):
                     return {}
                 index = result.get("weakest") if SAVE else None
-                handle = self.replays.save(owner, call.game, index)
+                try:
+                    handle = self.replays.save(owner, call.game, index)
+                except (sqlite3.Error, TypeError, ValueError) as error:
+                    # A missing practice link must never discard a completed result.
+                    print(f"Practice unavailable: {type(error).__name__}", flush=True)
+                    return {}
+                if index is not None and not PUBLIC:
+                    new.data["practice_link"] = {"handle": handle, "expires": int(time.time()) + self.replays.lifetime}
                 return {"again": handle, **({"retry": handle} if index is not None else {})}
 
             call = Call(self.client, ws, scenario, carry, recording, player_as, them, campaign=history, hard=hard, replay=replay)
@@ -872,10 +905,9 @@ def main():
         sys.exit("Put your key in .env first: SARVAM_API_KEY=...")
     try:
         code, team = version.check(), Team()
-        host = team.me() if PUBLIC else None
     except (version.Blocked, TeamError) as error:
         sys.exit(f"Not started. {error}")
-    print(f"Running commit {code['commit'][:7]} ({code['branch']}): {code['message']}" + (f"\nGuests' calls are logged under {host}." if host else ""), flush=True)
+    print(f"Running commit {code['commit'][:7]} ({code['branch']}): {code['message']}", flush=True)
     threading.Thread(target=team.upload_waiting, daemon=True).start()
     server = Server(SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=20), code, team)
     tunnel = None

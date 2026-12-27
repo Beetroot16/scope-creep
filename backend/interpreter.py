@@ -14,6 +14,8 @@ import unicodedata
 import language
 import roman
 import spoken
+from engine import dialogue
+from engine.rules import money
 from voice import work
 from game import HARM, REWRITER, answers, clean
 
@@ -29,6 +31,22 @@ LETTERS = {"en-IN": "All of it must be in English, with no Hindi words, also non
            "hi-IN": "Everyday Hinglish: Hindi words in Devanagari, English words in English letters."}
 YOU = {"f": "The one listening is a woman.", "m": "The one listening is a man.", "n": "You do not know if the one listening is a man or a woman: use words that fit anyone, and no sir or ma'am."}
 SAY = {"type": "string"}
+
+# A translated numeric agreement is a receipt. Use the same terms for both
+# channels, including the unit from the scenario, without another model call.
+AGREED = {
+    "en-IN": ("Agreed", "Agreed"),
+    "hi-IN": ("पक्का", "Pakka"),
+    "mr-IN": ("ठरलं", "Tharla"),
+    "bn-IN": ("রাজি", "Raji"),
+    "pa-IN": ("ਮਨਜ਼ੂਰ ਹੈ", "Manzoor hai"),
+    "gu-IN": ("મંજૂર છે", "Manjur chhe"),
+    "od-IN": ("ରାଜି", "Raji"),
+    "ta-IN": ("சம்மதம்", "Sammadham"),
+    "te-IN": ("ఒప్పుకుంటున్నాను", "Oppukuntunnanu"),
+    "kn-IN": ("ಒಪ್ಪಿಗೆ ಇದೆ", "Oppige ide"),
+    "ml-IN": ("സമ്മതം", "Sammatham"),
+}
 
 
 def digits(text):
@@ -91,7 +109,7 @@ class Interpreter:
     def _same_numbers(new, text, offer):
         """Whether a translation kept the numbers that matter: the one on the table and any big one, with no new one.
         Small ones may go: "एक बात बताओ" is "tell me something"."""
-        had, has = set(spoken.said(text)), set(spoken.said(digits(new)))
+        had, has = set(spoken.said(digits(text))), set(spoken.said(digits(new)))
         written = {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", digits(new))}
         return {n for n in had if n > 12 or n == offer} <= has and all(n in had or any(n * scale in had for scale in (100, 1000, 100000)) for n in written)
 
@@ -99,6 +117,29 @@ class Interpreter:
         """Whether a translation can be spoken: in the right language, with the same numbers, and not much longer."""
         if not new or len(new) > 2.5 * len(text) + 40 or not self._same_numbers(new, text, offer):
             return False
+        if offer is not None:
+            # Even a small number matters on a negotiation. Never drop its unit
+            # or introduce an agreement or refusal that was absent in the source.
+            numeric = digits(new)
+            old, changed = set(spoken.said(digits(text))), set(spoken.said(numeric))
+            if old != changed:
+                return False
+            unit = self.game.s.get("unit")
+            if changed and unit in dialogue.UNITS:
+                if not re.search(dialogue.UNITS[unit], numeric, re.I) or any(
+                        key != unit and re.search(pattern, numeric, re.I) for key, pattern in dialogue.UNITS.items()):
+                    return False
+            if dialogue.NO.search(numeric) and not dialogue.NO.search(text):
+                return False
+            if changed and code == "en-IN" and dialogue.NO.search(text) and not dialogue.NO.search(numeric):
+                return False
+            if dialogue.YES.search(numeric) and not dialogue.YES.search(text):
+                return False
+            if changed and dialogue.YES.search(text) and not dialogue.NO.search(text):
+                if code == "en-IN" and not re.search(r"\b(?:yes|done|deal|agree[d]?|accept(?:ed)?)\b", numeric, re.I):
+                    return False
+                if dialogue.CONDITIONAL.search(numeric) or dialogue.HESITATION.search(numeric):
+                    return False
         if code == "en-IN":
             return new.isascii() or not re.search(r"[\u0900-\u0dff]", new) and not language.ROMAN & set(re.findall(r"[a-z]+", new.lower()))
         said, shown = language.of(new)
@@ -125,13 +166,31 @@ class Interpreter:
         if draft.get("ending") == "harm" or text == HARM.get(self.home):      # these words are never written by a model. Without them in the player's language, English is understood by more people
             words = HARM.get(code, HARM["en-IN"])
             return {**line, "say": words, "shown": words}
+        offer = draft.get("offer") if game.kind == "number" else None
+        if offer is not None and draft.get("agreed") and (code != self.home or self._needed(text, code)):
+            spoken_yes, shown_yes = AGREED[code]
+            amount = money(game.s, offer)
+            primary = line["who"] == (draft.get("lines") or [line])[0]["who"]
+            suffix = f", {amount}." if primary else "."
+            return {**line, "say": spoken_yes + suffix, "shown": shown_yes + suffix}
         if not self._needed(text, code):
             return same
-        offer = draft.get("offer") if game.kind == "number" else None
+
+        def rendered(new, caption):
+            # A separate transliteration must not be allowed to rewrite a term.
+            shown = self._letters(caption, new, tongue)
+            if offer is not None and spoken.said(digits(new)):
+                if not self._fits(shown, text, "en-IN", offer):
+                    shown = new
+            elif not self._same_numbers(shown, text, offer):
+                shown = new
+            return {**line, "say": new, "shown": shown}
         who, tongue = game.cast[line["who"]], language.NAMES[code]
         letters = LETTERS.get(code, f"{tongue} words in {tongue} letters; everyday English words may stay in English letters. No Hindi.")
         system = OUT.format(tongue=tongue, how=letters, speaker=who["name"] + {"f": ", a woman,", "m": ", a man,"}.get(who.get("gender"), ""),
                             you=game.s.get("seen", "someone"), gender=YOU[game.player])
+        if offer is not None:
+            system += f" Keep amounts in digits with the unit {game.s.get('unit', '')} in English letters. This is not an agreement."
         shown = f"{tongue}_in_english_letters"
         fields = {"say": SAY} if code == "en-IN" else {"say": SAY, shown: SAY}
         system += f'\nReply with ONLY JSON:\n- say: the line in {tongue}.' + ("" if code == "en-IN" else "\n" + SHOWN.format(what="line", tongue=tongue))
@@ -142,12 +201,11 @@ class Interpreter:
                 continue
             new = clean(data.get("say", ""))[:400]
             if self._fits(new, text, code, offer):
-                caption = self._letters(data.get(shown), new, tongue)
-                return {**line, "say": new, "shown": caption if self._same_numbers(caption, text, offer) else new}
+                return rendered(new, data.get(shown))
         try:
             new = clean(self._translated(text, self.home, code))
             if self._fits(new, text, code, offer):
-                return {**line, "say": new, "shown": self._letters("", new, tongue)}
+                return rendered(new, "")
         except Exception as error:
             print(f"    Could not put a line into {tongue}: {str(error)[-120:]}", flush=True)
         return same
@@ -157,7 +215,7 @@ class Interpreter:
     def note(self, note, code):
         """The coach's note for the player's language. The advice stays in English, as for everyone: only what is quoted from the
         call, and the line to say back, are in the language the player spoke. The page shows English letters."""
-        if not note or code == self.home:
+        if not note or code == self.home or note.get("lang") == "en-IN":
             return note
         out, tongue = {**note, "lang": code}, language.NAMES[code]
         for key in ("headline", "worked", "missed"):
