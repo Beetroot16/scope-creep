@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from engine import learning
 from storage import Store
-from test_nudge import Coach, Game, BY_ID, hints, play
+from test_nudge import Coach, Game, BY_ID, play
 
 
 def row(person, stamp, arm=None, shown=False, moved=False, skills=(), hint=True):
@@ -34,7 +34,9 @@ class Learning(unittest.TestCase):
 
     def test_display_requires_ack_and_does_not_follow_a_retry(self):
         g = Game(Coach(), BY_ID["pm"], seed="test")
-        hints(g, 3)
+        for _ in range(3):
+            play(g, "Please give me more time.")
+        self.assertTrue(g.nudge())
         g.client.score.update(push="good", reason="a staged demo", tactics=["plan"])
         g.client.opinions["reason"] = .95
         play(g, "First the demo and then the rest.")

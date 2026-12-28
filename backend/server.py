@@ -67,7 +67,7 @@ from voice import work
 from voice.playback import Speech, StreamError
 import version
 from engine.state import Replays
-from engine import learning
+from engine import learning, nudge
 from game import Game
 from interpreter import Interpreter
 from team import Team, TeamError
@@ -237,6 +237,7 @@ class WebMic:
 
     def begin_playback(self, interruptible):
         self.played.clear()
+        self.hint_turn = None
         self.waited = None
         self.acknowledged = self.interrupted = self.audio_error = False
         self.interruptible, self.speaking = interruptible, True
@@ -298,6 +299,7 @@ class Call:
     study = None
     follow_up = False
     TRANSLATIONS = ThreadPoolExecutor(8, thread_name_prefix="interpret")
+    HINTS = ThreadPoolExecutor(MAX_LIVE, thread_name_prefix="hint")
 
     def __init__(self, client, ws, scenario, carry, recording, player="n", them=None, campaign=None, hard=False, replay=None):
         self.client, self.ws, self.mic = client, ws, WebMic(ws)
@@ -429,14 +431,13 @@ class Call:
         mic.begin_playback(can_interrupt)
         mic.drop_backlog()
         last = 0
+        pending = None
         try:
             if mic.departure.is_set():
                 return False
             self.send(t="lines", game=game.state(), format="pcm16", rate=VOICE_RATE, interruptible=can_interrupt,
                       lines=[{"who": l["who"], "name": game.cast[l["who"]]["name"], "text": l.get("shown", l["say"])} for l in self._aloud(turn)])
-            # Publish the new turn before even the quickest hint can arrive.
-            if can_interrupt:
-                self.nudge()
+            pending = self.prepare_hint() if can_interrupt else None
             began = time.monotonic()
             partial = False
             try:
@@ -459,15 +460,22 @@ class Call:
             mic.played.wait(seconds + 6)
             if mic.acknowledged and not partial:
                 game.credit_playback(min(seconds, time.monotonic() - began))
-            if (partial or mic.audio_error) and not mic.departure.is_set() and "decision" in turn:
+            captions = (partial or mic.audio_error) and not mic.departure.is_set() and "decision" in turn
+            if captions:
                 self.send(t="captions", text=" ".join(line.get("shown", line["say"]) for line in self._aloud(turn)))
-                return True
-            return mic.acknowledged or mic.interrupted
+            played = mic.acknowledged or mic.interrupted or captions
+            if pending and played and not mic.departure.is_set():
+                self.send_hint(pending)
+            return played
         except CancelledError:
             if not mic.departure.is_set():
                 raise
             return False
         finally:
+            if pending:
+                _, budget, future = pending
+                budget.cancelled.set()
+                future.cancel()
             audio.cancel()
             save()
             self.recording.felt(mic.waited)
@@ -499,23 +507,33 @@ class Call:
             return True
         return False
 
-    def nudge(self):
-        """Look for a hint while the caller is talking, so nobody waits for it. The page shows it when it is the player's turn."""
-        turn = self.game.turn
-        self.mic.hint_turn = None
-        if self.study and self.game.nudges:
-            return  # The experiment compares one hint with ordinary post-call coaching.
+    def prepare_hint(self):
+        """Draft only on eligible turns, in parallel with the caller's audio."""
+        game = self.game
+        if not nudge.due(game):
+            return None
+        # Keep the opt-in experiment's longer opening and single opportunity.
+        if self.study and (game.idle < 3 or game.nudges):
+            return None
+        budget = work.Budget(9, self.mic.departure)
+        return game.turn, budget, self.HINTS.submit(budget.run, nudge.draft, game)
 
-        def look():
-            try:
-                if (text := work.Budget(9, self.mic.departure).run(self.game.nudge)) and self.game.turn == turn and not self.mic.departure.is_set():
-                    if self.study != "coach":
-                        self.mic.hint_turn = turn
-                        self.send(t="nudge", text=text, turn=turn)
-            except (Exception, CancelledError) as error:      # a hint is a bonus: the call goes on without it
-                print(f"No hint: {str(error)[-160:]}", flush=True)
-        if self.game.over is None:
-            threading.Thread(target=look, daemon=True).start()
+    def send_hint(self, pending):
+        """The microphone is about to open. Use a local hint if the draft isn't ready."""
+        turn, _, future = pending
+        try:
+            suggestion = future.result(timeout=0)
+        except (TimeoutError, CancelledError):
+            suggestion = None
+        except Exception as error:
+            print(f"Using a local hint: {str(error)[-160:]}", flush=True)
+            suggestion = None
+        if self.mic.departure.is_set():
+            return
+        text = nudge.commit(self.game, turn, suggestion)
+        if text and self.study != "coach":
+            self.mic.hint_turn = turn
+            self.send(t="nudge", text=text, turn=turn)
 
     def run(self, on_open=lambda: None, on_result=lambda result, note: None):
         game, scenario = self.game, self.game.s

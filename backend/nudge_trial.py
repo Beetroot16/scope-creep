@@ -90,7 +90,7 @@ def play(game, said):
     else:
         gain = meter - game.meter if game.kind == "refuse" else game.meter - meter
     return {"said": said, "push": turn.get("push"), "tone": turn.get("tone"), "gain": round(gain, 1), "meter": game.meter - meter, "idle": game.idle, "over": game.over,
-            "forward": game.idle == 0 or game.kind == "refuse" and game.over in ("walked", "rage"),      # getting off a scam call is the point of it
+            "forward": bool(game.impacts[-1]["forward"]) or game.kind == "refuse" and game.over in ("walked", "rage"),
              "reply": game._spoken(turn), "fallback": turn.get("fallback"), "reason": turn.get("reason"), "missing": turn.get("would_help")}
 
 

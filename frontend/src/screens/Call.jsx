@@ -2,7 +2,7 @@ import CallBackdrop from "./CallBackdrop.jsx";
 import { useEffect, useRef, useState } from "react";
 import { Character, heatFor, moodFor, spot } from "../cast.jsx";
 import { amount, clock, moodColour } from "../format.js";
-import { Flag, Mic, MicOff, PhoneDown, Send, Words } from "../ui.jsx";
+import { Bulb, Flag, Mic, MicOff, PhoneDown, Send, Words } from "../ui.jsx";
 import Intro, { waiting } from "./Intro.jsx";
 
 /** What is on the table, where it started, and where it has to get to. */
@@ -79,7 +79,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   }, [game.turn, hint, sawHint]);
 
   return (
-    <main className="screen call" ref={call.stage} data-phase={call.phase} data-low={(game.meter < 25 && !game.safety && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
+    <main className="screen call" ref={call.stage} data-phase={call.phase} data-hint={hint ? "" : undefined} data-low={(game.meter < 25 && !game.safety && !scenario.gentle && !scam) || undefined} data-scam={scam || undefined} data-intro={before || undefined}>
       <div className="call-place"><CallBackdrop scenario={scenario} /></div>
       <header className="call-top"><span>{scenario.title}</span>{!before && scenario.kind !== "stall" && <span className="clock">{clock(seconds)}</span>}</header>
 
@@ -116,7 +116,10 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
         })}
       </div>
 
-      {hint ? <p className="nudge" role="status" key={hint}><small>Hint</small>{hint}</p> : call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
+      <div className="hint-slot" role="status" aria-atomic="true">
+        {hint && <p className="nudge" key={game.turn}><strong><Bulb />Hint</strong> {hint}</p>}
+      </div>
+      {!hint && call.heard && <p className="heard" key={call.heard}><small>You</small>{call.heard}</p>}
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 

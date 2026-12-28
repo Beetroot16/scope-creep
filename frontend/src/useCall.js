@@ -234,7 +234,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       }
       if (m.t === "again" && !c.leaving) {
         c.sent = false;
-        patch({ phase: "missed", status: "Missed that. Say it again." });
+        patch({ phase: "missed", status: "Missed that. Say it again.", nudge: c.hints.forTurn(c.game.turn) });
       }
       if (m.t === "retry" && !c.leaving) {
         c.sent = true;
@@ -317,7 +317,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     c.socket.send("interrupt");
     c.speaking = c.sent = c.interruptible = false;
     c.frameAt = performance.now();
-    setView(v => ({ ...v, phase: "listening", interruptible: false }));
+    setView(v => ({ ...v, phase: "listening", interruptible: false, nudge: c.hints.forTurn(c.game.turn) }));
   }, []);
 
   const retry = useCallback(() => {

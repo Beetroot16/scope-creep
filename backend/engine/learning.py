@@ -85,7 +85,7 @@ def report(samples):
         later = follow_up("pm")
         if not later:
             continue
-        # Hints start only after turn three. Never count assisted turns.
+        # The first two replies are unassisted in both calls.
         out["returned"] += 1
         before = any(t["forward"] for t in first["steps"][:2])
         after = any(t["forward"] for t in later["steps"][:2])

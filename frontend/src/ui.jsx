@@ -24,6 +24,11 @@ export const Sound = ({ on }) => <Icon size={22}><path d="M4 10v4h4l5 4V6l-5 4z"
 export const Pause = ({ size = 18 }) => <Icon size={size} fill="currentColor" w={0}><rect x="6" y="5" width="4.500" height="14" rx="1.500" /><rect x="13.500" y="5" width="4.500" height="14" rx="1.500" /></Icon>;
 export const Play = ({ size = 18 }) => <Icon size={size} fill="currentColor" w={0}><path d="M8 5.2v13.6c0 .8.9 1.300 1.600.8l10-6.800a1 1 0 0 0 0-1.600l-10-6.800C8.900 3.900 8 4.400 8 5.200z" /></Icon>;
 export const Flag = ({ size = 16 }) => <Icon size={size} w={2.6}><path d="M6 21V4" /><path d="M6 4h11l-2.500 4L17 12H6z" fill="currentColor" /></Icon>;
+export const Bulb = () => <Icon size={23} w={2}>
+  <path d="M9 17c0-3-3-3-3-7a6 6 0 0 1 12 0c0 4-3 4-3 7Z" fill="var(--cream)" />
+  <path d="M9.5 20h5M11 22.5h2M12 17v-5m-2-2 2 2 2-2" />
+  <path className="rays" d="M12 1v.5M4 3l1 1M1 10h1.5M20 3l-1 1M23 10h-1.5" />
+</Icon>;
 
 /** A headline whose letters drop in one by one. tilt is [degrees, pixels down] for each letter, for words that misbehave. */
 /** Each word of a text with the position of its first letter. */

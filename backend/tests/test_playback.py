@@ -120,7 +120,7 @@ class Playback(unittest.TestCase):
             yield b"\x00\x01"*480
         self.addCleanup(blocked.set)
         self.call._speak = chunks
-        self.game.turn = 1
+        self.game.turn = self.game.idle = 2
         turn = {**self.opening, "decision": object()}
         speech = self.call.say(turn)
         done = threading.Event()
@@ -131,3 +131,6 @@ class Playback(unittest.TestCase):
         self.assertTrue(done.wait(.2))
         self.assertFalse(self.call.mic.acknowledged)
         self.assertTrue(self.call.mic.interrupted)
+        hints = [m for m in self.socket.sent if isinstance(m, dict) and m["t"] == "nudge"]
+        self.assertEqual([m["turn"] for m in hints], [2])
+        self.assertTrue(self.game.nudges[0]["fallback"])

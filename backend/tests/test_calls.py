@@ -3,13 +3,12 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 from tempfile import TemporaryDirectory
-import threading
 import unittest
 from unittest.mock import patch
 
 import server
 from scenarios import BY_ID
-from test_nudge import Coach, HINT
+from test_nudge import Coach
 from test_playback import Socket
 from test_rules import Script
 from test_voice import Transcript
@@ -24,9 +23,7 @@ class SimulatedCall(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         scenario = BY_ID[scenario]
         client = Coach(score) if study else Script(score)
-        candidate = threading.Event()
-        if study:
-            client.text = SimpleNamespace(translate=lambda **kwargs: SimpleNamespace(translated_text="Tell me more."))
+        client.text = SimpleNamespace(translate=lambda **kwargs: SimpleNamespace(translated_text="Tell me more."))
         socket, transcriber = Socket(), Transcript(*words)
         client.text_to_speech = self
         socket.ack = ack
@@ -40,12 +37,9 @@ class SimulatedCall(unittest.TestCase):
             if isinstance(message, bytes):
                 return
             event = json.loads(message)
-            if event["t"] == "nudge":
-                candidate.set()
             if event["t"] in ("listening", "retry"):
                 if study and event.get("game", {}).get("turn") == 3:
-                    # Wait for the background writer, never for the withheld message.
-                    self.assertTrue(candidate.wait(2))
+                    self.assertEqual(len(call.game.nudges), 1)
                     client.score.update(push="good", reason="demo and rest", tactics=["plan"])
                     client.opinions["reason"] = .99
                 for m in next(events, ("hangup",)):
@@ -59,16 +53,7 @@ class SimulatedCall(unittest.TestCase):
             record = server.Recording(scenario, [], {}, "Local", "owner")
             record.data["started_at"] = "2026-12-27T00:00:00Z"
             call = server.Call(client, socket, scenario, [], record)
-            if study:
-                call.study = study
-                find = call.game.nudge
-
-                def find_candidate():
-                    text = find()
-                    if text and study == "coach":
-                        candidate.set()
-                    return text
-                call.game.nudge = find_candidate
+            call.study = study
             try:
                 call.run(on_open=lambda: open_calls.append(True))
             finally:
@@ -82,6 +67,23 @@ class SimulatedCall(unittest.TestCase):
         if self.fail_after and self.lines >= self.fail_after:
             raise OSError("stream dropped after the first audio chunk")
         yield bytes(960)
+
+    def test_ordinary_call_has_a_hint_before_the_mic_opens_even_without_a_writer(self):
+        speak = [LOUD] * 12 + ["send"]
+        for push in ("none", "chat"):
+            with self.subTest(push=push):
+                messages, _, data = self.run_call(
+                    [speak, speak, ["hint_seen 2", *speak]], "Please give me more time.",
+                    "I just need more time.", "Can we try a demo first?", scenario="pm", score={"push": push})
+                hints = [m for m in messages if m["t"] == "nudge"]
+                self.assertEqual([m["turn"] for m in hints], [2])
+                hint = hints[0]
+                self.assertTrue(hint["text"].startswith("Try "))
+                self.assertEqual(messages[messages.index(hint) + 1]["t"], "listening")
+                self.assertTrue(data["context"]["nudges"][0]["fallback"])
+                self.assertNotIn("learning", data)
+                review, = data["result"]["hint_review"]
+                self.assertEqual((review["turn"], review["hint"]), (3, hint["text"]))
 
     def test_playtest_distinguishes_displayed_withheld_and_unseen_hints(self):
         speak = [LOUD] * 12 + ["send"]
@@ -104,11 +106,12 @@ class SimulatedCall(unittest.TestCase):
                 self.assertTrue(data["learning"]["steps"][3]["forward"])
                 result = next(m["result"] for m in messages if m["t"] == "result")
                 self.assertEqual("hint_review" in result, shown)
+                candidate = data["context"]["nudges"][0]["text"]
                 if shown:
-                    self.assertEqual(result["hint_review"][0]["hint"], HINT)
+                    self.assertEqual(result["hint_review"][0]["hint"], candidate)
                     self.assertEqual(result["hint_review"][0]["turn"], 4)
                 else:
-                    self.assertNotIn(HINT, json.dumps(data["shown"]))
+                    self.assertNotIn(candidate, json.dumps(data["shown"]))
 
     def test_original_scam_timing_repro(self):
         for end in ([LOUD] * 12 + ["hangup"], [LOUD] * 12 + [QUIET] * 15 + ["hangup"],

@@ -34,3 +34,14 @@ test("a hint received during playback is available when listening begins", () =>
   hints.begin(4);
   assert.equal(hints.forTurn(4), "");
 });
+
+test("a missed reply can show the same hint again without counting another display", () => {
+  const hints = new Hints();
+  hints.begin(2);
+  const text = hints.receive(2, "Try naming a concrete milestone");
+  assert.equal(hints.acknowledge(2), true);
+  assert.equal(hints.receive(2, "A late replacement"), "");
+  assert.equal(hints.forTurn(2), text);
+  assert.equal(hints.acknowledge(2), false);
+  assert.equal(hints.begin(3), "");
+});

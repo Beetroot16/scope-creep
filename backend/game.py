@@ -185,7 +185,7 @@ class Game:
         self.ground, self.grounds = self.offer, []      # where the caller stood before and after each message
         self.used, self.warmed, self.moves = [], 0, 0      # reasons that have counted, friendly messages that have, and times the caller has given ground
         self.stuck = 0         # turns in a row that did not move the caller, whatever was said
-        self.idle, self.nudged_at, self.nudges, self.missing = 0, 0, [], ""      # hints on the player's screen: engine/nudge.py. No request that scores or speaks may read these
+        self.idle, self.nudges, self.missing = 0, [], ""      # hints on the player's screen: engine/nudge.py. No request that scores or speaks may read these
         self.cut = ""          # why the caller cut the call, for the result
         self.wronged = False   # whether the caller's last line misunderstood or blamed the player unfairly
         self.flat = 0          # turns in a row that gave the caller no reason to move
@@ -841,8 +841,9 @@ class Game:
         return True
 
     def nudge(self):
-        """A hint for a player who is stuck, or "". Only the player sees it."""
-        return nudge.find(self) if nudge.due(self) else ""
+        """Synchronous version for simulations. Voice calls draft during playback."""
+        turn = self.turn
+        return nudge.commit(self, turn, nudge.draft(self)) if nudge.due(self) else ""
 
     def _write_nudge(self, parts, why):
         fields = nudge.FIELDS
