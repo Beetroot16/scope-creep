@@ -49,6 +49,6 @@ export function HintReview({ result, turns, scenario, history = false }) {
           forward ? effect?.why || "Your next answer moved the call forward." : "No clear progress on this turn."}</b>
       </div>;
     })}
-    {!history && result.study && <p>Thanks for taking part. A fresh Mehta call within seven days lets us compare your first two answers without hints. It’s optional and uses the usual call token.</p>}
+    {!history && result.study && <p>Thanks for taking part. Within seven days, try Mehta again or negotiate a guitar price with Rohit. We compare your first two answers before any hints. Both are optional recorded calls at the usual token cost.</p>}
   </section>;
 }

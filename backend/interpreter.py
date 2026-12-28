@@ -5,9 +5,10 @@ remembers the call in that language and never learns that the player spoke Tamil
 and the coach work the same for everyone. What the player says is put into English on its way in, which the game reads as
 well as Hindi, and the finished, checked line is put into the player's language on its way out, just before it is voiced.
 
-A player who speaks the game's own language costs nothing extra: no request and no wait. For the others each way is one
+A player who speaks the game's own language needs no translation during a turn. For the others each way is one
 short request to the model that writes fastest: 0.1 to 0.25 s, where Sarvam's translation API took 1.3 to 1.9 s (27 December 2026).
 """
+import json
 import re
 import unicodedata
 
@@ -26,7 +27,6 @@ Keep the meaning, the attitude, the length and the names. Keep a refusal a refus
 {speaker} says it to {you}. {gender}"""
 SHOWN = "- {tongue}_in_english_letters: the {what} again, still in {tongue}, typed in English letters only, the way people type {tongue} in a chat."
 LETTERS_ONLY = """Write this {tongue} text in English letters, the way people type {tongue} in a chat. Do not translate it. Reply with ONLY this JSON: {{"letters": "..."}}"""
-NOTE = """Below is part of a coach's note about a practice phone call. {task} Keep names, dishes and places as they are. Keep the meaning, the length and every number, and add nothing. Reply with ONLY this JSON: {{"say": "..."}}"""
 LETTERS = {"en-IN": "All of it must be in English, with no Hindi words, also none in English letters.",
            "hi-IN": "Everyday Hinglish: Hindi words in Devanagari, English words in English letters."}
 YOU = {"f": "The one listening is a woman.", "m": "The one listening is a man.", "n": "You do not know if the one listening is a man or a woman: use words that fit anyone, and no sir or ma'am."}
@@ -213,40 +213,31 @@ class Interpreter:
     # ---- the coach's note ----
 
     def note(self, note, code):
-        """The coach's note for the player's language. The advice stays in English, as for everyone: only what is quoted from the
-        call, and the line to say back, are in the language the player spoke. The page shows English letters."""
-        if not note or code == self.home or note.get("lang") == "en-IN":
+        """Model notes already target the caller's language. Localise offline English templates too."""
+        if not note or note.get("lang") == code:
             return note
-        out, tongue = {**note, "lang": code}, language.NAMES[code]
-        for key in ("headline", "worked", "missed"):
-            if note.get(key) and (language.ROMAN & set(re.findall(r"[a-z]+", note[key].lower())) or re.search(r"[\"'\u2018\u201c]", note[key])):
-                out[key] = self._reworded(note[key], "Write it again in plain English. If it quotes Hindi words, give the quote in English instead.", tongue) or note[key]
-        if note.get("try_saying"):
-            out["try_saying"] = self._to_say(note["try_saying"], code, tongue)
-        return out
-
-    def _to_say(self, text, code, tongue):
-        """The line to say back, or "": one in a language they do not speak is no use. It comes as Hindi in English letters, which the
-        fast model leaves as it is, so this goes by the translation API, through English. Nobody is on the phone any more."""
+        tongue = language.NAMES[code]
+        fields = {key: note[key] for key in ("headline", "worked", "missed", "try_saying") if note.get(key)}
+        if not fields:
+            return note
+        prompt = (f"Translate each field of this coaching note into conversational {tongue} written in English "
+                  "letters. Preserve all amounts, units, names and intent. Keep numbers in digits and units in English. "
+                  "Return only JSON with the original keys. Add nothing.")
         try:
-            line = clean(self._translated(text, self.home, "en-IN"))
-            if not self._is_english(line) or language.ROMAN & set(re.findall(r"[a-z]+", line.lower())):
-                return ""
-            if code != "en-IN":
-                line = clean(self._translated(line, "en-IN", code))
-                if language.of(line)[0] != code and code != "hi-IN":
-                    return ""
-                line = roman.roman(line, code) if code == "hi-IN" else self._letters("", line, tongue)
-            return "" if re.search(r"[\u0900-\u0dff]", line) else line[:300]
+            data, _ = self.game._ask([("system", "Translation", prompt),
+                                      ("user", "Coach's note", json.dumps(fields, ensure_ascii=False))],
+                                     max_tokens=600, temperature=0.1, model=REWRITER, purpose="coach",
+                                     schema=answers("line", {key: SAY for key in fields}), why=f"Coach in {tongue}")
+            translated = {key: clean(data[key]) for key in fields}
+            for key, line in translated.items():
+                if (not line or len(line) > 300 or re.search(r"[\u0900-\u0dff]", line)
+                        or re.findall(r"\d+", line) != re.findall(r"\d+", fields[key])):
+                    return note
+                unit = self.game.s.get("unit")
+                if unit in dialogue.UNITS and re.search(r"\d", fields[key]) and (
+                        not re.search(dialogue.UNITS[unit], line, re.I)
+                        or any(re.search(pattern, line, re.I) for other, pattern in dialogue.UNITS.items() if other != unit)):
+                    return note
+            return {**note, **translated, "lang": code}
         except Exception:
-            return ""
-
-    def _reworded(self, text, task, tongue):
-        """One part of the note, or "" if it did not work. Much longer than it was means something was made up."""
-        try:
-            data, _ = self.game._ask([("system", "The interpreter's instructions", NOTE.format(task=task)), ("user", "From the coach's note", text)], max_tokens=300, temperature=0.2,
-                                     schema=answers("line", {"say": SAY}), model=REWRITER, purpose="coach", why=f"The player spoke {tongue}")
-            new = clean(data["say"])[:300]
-            return new if len(new) <= 1.7 * len(text) + 20 else ""
-        except Exception:
-            return ""
+            return note

@@ -107,7 +107,7 @@ def find(game):
     for _ in range(2):
         data = game._write_nudge([*parts, ("user", "Why it was asked again", wrong)] if wrong else parts, wrong)
         text = " ".join(str(data.get("nudge") or "").split()).rstrip(".!")
-        wrong = problem(text) or (REPEAT if any(text.casefold() == old["text"].casefold() for old in game.nudges) else "")
+        wrong = problem(text) or (REPEAT if any(text.casefold() == old.get("source", old["text"]).casefold() for old in game.nudges) else "")
         if not wrong and game._noul({"done": DONE}, f"{call}\nHINT: {text}", "Is the hint something new?").get("done", 0) >= DONE_AT:
             wrong = f'"{text}" is what the player has already done. Suggest a different move.'
         if not wrong:
@@ -115,6 +115,12 @@ def find(game):
     if wrong or game.turn != turn or game.over:      # no hint is better than a bad one, or one for the turn before
         return ""
     move = data.get("move")
-    game.nudges.append({"turn": turn, "text": text, "idle": idle, "move": move if move in MOVES else None})
+    source = text
+    local = " ".join(str(data.get("local") or "").split())
+    if (game.speaking.now != "en-IN" and 2 <= len(local.split()) <= 12 and len(local) <= 100
+            and re.fullmatch(r"[A-Za-z ,.’'?!-]+", local)):
+        if not any(local.casefold() == old["text"].casefold() for old in game.nudges):
+            text = local
+    game.nudges.append({"turn": turn, "text": text, "source": source, "idle": idle, "move": move if move in MOVES else None})
     game.nudged_at = idle
     return text

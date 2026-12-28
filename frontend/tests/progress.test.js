@@ -74,3 +74,21 @@ test("restore up to 30 unique calls across devices without treating absent data 
   assert.equal(skills("me").played, 30);
   assert.equal(Object.fromEntries(skills("me").bars)["Spots a scam"], 100);
 });
+
+test("coach picks an available exercise for the lowest measured skill", async () => {
+  const { trainingPlan } = await import("../src/progress.js");
+  const kyc = { id: "kyc", kind: "refuse" };
+  const skill = { bars: [["Holds the line", 75], ["Closes fast", null], ["Spots a scam", 0]] };
+  assert.equal(trainingPlan(skill, [...calls,kyc], {}).call.id, "kyc");
+  assert.equal(trainingPlan(skill, calls, {}).call.id, "pm");
+  assert.equal(trainingPlan({bars: []}, calls, {}), null);
+});
+
+test("practice earns its own milestones without inflating ranked wins", async () => {
+  const { milestones } = await import("../src/progress.js");
+  const attempt = { ...old, verified:true, practice:true };
+  const report = milestones([attempt, {...attempt, verified:false}, {...attempt, reason:"harm"}]);
+  assert.equal(report.attempts, 1);
+  assert.equal(report.wins, 0);
+  assert.ok(report.badges.includes("Practice win"));
+});

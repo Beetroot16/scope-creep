@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { myCall, myCalls, myRecording } from "../auth.js";
 import { Character, sceneOf } from "../cast.jsx";
-import { countsForProgress } from "../progress.js";
+import { countsForProgress, milestones } from "../progress.js";
 import { amount, clock, together } from "../format.js";
 import { WAYS, setSpokenTo, spokenTo } from "../me.js";
 import { Arrow, Check, Tokens } from "../ui.jsx";
@@ -75,7 +75,7 @@ function PastCall({ me, call, scenarios, onPractice, onBack }) {
 
             {!stopped && scenario && link?.handle && link.expires * 1000 > Date.now() && Number.isInteger(result?.weakest) &&
               <section>
-                <button className="soft" onClick={() => onPractice(scenario, link.handle, result.weakest + 1)}>
+                <button className="soft" onClick={() => onPractice(scenario, link.handle, result.weakest + 1, result.score)}>
                   Retry turn {result.weakest + 1} <Arrow/>
                 </button>
                 <p className="soft-line">Practice until {when(link.expires * 1000)}. {me.tokens !== null && "Uses 1 token."}</p>
@@ -152,6 +152,7 @@ export default function Profile({ account, studyAvailable, scenarios, notice, on
   if (!me) return <AccountGate page="profile" {...{account, notice, onSignIn, onBack}}/>;
   if (open) return <PastCall me={me} onPractice={onPractice} call={open} scenarios={scenarios} onBack={() => setOpen(null)} />;
 
+  const achievements = milestones(calls || []);
   const best = new Map();
   for (const c of calls || []) if (countsForProgress(c)) {
     const old = best.get(c.scenario) || { score: 0, won: false };
@@ -175,6 +176,11 @@ export default function Profile({ account, studyAvailable, scenarios, notice, on
               {WAYS.map(([id, name, how]) => <button key={id} aria-pressed={as === id} onClick={() => { setSpokenTo(id); setAs(id); }}><b>{name}</b><small>{how}</small></button>)}
             </div>
           </section>
+          {achievements.badges.length > 0 && <section>
+            <h2>Personal milestones</h2>
+            <p className="soft-line">{achievements.attempts} practice attempts · {achievements.wins} different calls won in verified history</p>
+            <ul className="milestones">{achievements.badges.map(b => <li key={b}>{b}</li>)}</ul>
+          </section>}
           {studyAvailable && <section className="study-invite">
             <h2>Do hints help?</h2>
             <p className="soft-line">Help test what sticks after a call with Mehta.</p>

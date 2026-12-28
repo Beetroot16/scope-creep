@@ -98,3 +98,15 @@ class Learning(unittest.TestCase):
         data, remote = row("alice", 1, "hint")
         self.assertIsNone(learning.sample(data, None))
         self.assertIsNone(learning.sample(data, {**remote, "verified": False}))
+
+    def test_transfer_is_independent_of_same_caller_recall(self):
+        start = learning.sample(*row("a", 0, "hint", shown=True))
+        start["hints"][0]["move"] = "trade"
+        data, remote = row("a", 4, skills=["trade"], moved=True)
+        data["scenario"] = "guitar"
+        transfer = learning.sample(data, remote)
+        counts = learning.report([transfer, start, transfer])["hint"]
+        self.assertEqual((counts["returned"], counts["transfer"], counts["transfer_match"]), (0, 1, 1))
+        start["hints"][0]["move"] = "plan"
+        self.assertEqual(learning.report([start, transfer])["hint"]["transfer_tagged"], 0)
+        self.assertIsNone(learning.events(Game(Coach(), BY_ID["kyc"]), set(), None))

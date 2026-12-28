@@ -200,6 +200,10 @@ class Gates(StorageFixture):
             self.assertIsNone(later.return_value.study)
             self.assertTrue(later.return_value.follow_up)
         self.assertFalse(svc.store.study_active("bob"))
+        for option, active in (({}, False), ({"study": "transfer-v1"}, True)):
+            _, _, _, guitar = self.route("guitar", **option)
+            self.assertEqual(guitar.return_value.follow_up, active)
+            self.assertIsNone(guitar.return_value.study)
 
     def test_direct_socket_cannot_start_a_locked_level(self):
         account, _, ws, _ = self.route("founder")

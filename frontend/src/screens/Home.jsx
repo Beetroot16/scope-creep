@@ -2,7 +2,7 @@ import { previews } from "../previews.js";
 import { useEffect, useRef, useState } from "react";
 import { Character, sceneOf, spot } from "../cast.jsx";
 import { findCalls, languageNote, together } from "../format.js";
-import { skills, unlocked } from "../progress.js";
+import { skills, unlocked, trainingPlan } from "../progress.js";
 import "../home-extras.css";
 import "../catalog.css";
 import CallBackdrop from "./CallBackdrop.jsx";
@@ -142,6 +142,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
   const next = (fresh && scenarios.find(s => s.id === "pm")) || nextUp(scenarios, progress);
   const today = Object.values(progress).some(p => p.won) ? callOfTheDay(scenarios, progress) : null;
   const skill = skills(account.owner);
+  const plan = account.me && trainingPlan(skill, scenarios, progress);
   const found = findCalls(scenarios,query);
   const quick = ["chai","goa","guitar","salary","arrest","kt","crush","cafe","smoking"].map(id => scenarios.find(s => s.id === id)).filter(Boolean);
   const picks = [...new Set([today,...quick])].filter(s => s && (s !== next || s.pack === "Warm-up"));
@@ -210,6 +211,11 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
       <div hidden={searching}>
         {next && <Feature calls={featured} next={next} today={today} progress={progress} onPick={onPick} onTour={onTour} onAbout={onAbout}/>}
         {!next && !notice && <p className="catalog-notice" role="status">Loading calls…</p>}
+        {plan && <section className="training" aria-label="Your next exercise">
+          <div><small>Coach’s pick · {plan.label} · {plan.value}/100</small>
+            <h2>{plan.goal}</h2></div>
+          <button onClick={() => onPick(plan.call)}>See {plan.call.cast[0].name}’s brief <Arrow size={20}/></button>
+        </section>}
         {picks.length > 0 && <Shelf title="Quick picks" calls={picks}>{picks.map(tile)}</Shelf>}
         {packs.filter(pack => pack !== "Warm-up").map(pack => {
           const calls = scenarios.filter(s => s.pack === pack);
@@ -229,6 +235,7 @@ export default function Home({ scenarios, progress, notice, account = { needed: 
               <i role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value ?? 0}><b style={{width:(value ?? 0)+"%"}}/></i>
               <em>{value ?? "–"}</em>
             </li>)}</ul>
+            {skill.played >= 3 && <p className="mastery">{skill.bars.filter(([,v]) => v >= 80).length} skills at 80+ · {skill.bars.filter(([,v]) => v != null).length} measured</p>}
           </section>}
           <button className="about-link" onClick={onAbout}>About Scope Creep <Arrow size={20}/></button>
           <p className="credit">Voices, ears and brains by Sarvam AI.</p>

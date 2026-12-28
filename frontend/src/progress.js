@@ -112,3 +112,36 @@ export function nextLevel(scenario, scenarios, progress) {
   const next = scenarios.find(s => s.pack === scenario.pack && s.level === scenario.level + 1);
   return next && unlocked(next, scenarios, progress) ? next : null;
 }
+
+const drills = {
+  "Holds the line": [["guitar", "Offer to buy today in exchange for a discount."], ["pm", "Offer a smaller first delivery before agreeing to a date."]],
+  "Keeps them calm": [["goa", "Acknowledge one worry before you offer a solution."], ["leave", "Start with how you’ll cover the release."]],
+  "Gets the yes": [["goa", "Give a concrete safety plan and ask what still worries them."], ["anime", "Ask for one episode and offer a stopping point."]],
+  "Closes fast": [["chai", "Make one counteroffer and close when you reach your target."]],
+  "Gets to the point": [["salary", "Name your target salary in your first 20 words."], ["pm", "Name a realistic deadline in your first 20 words."]],
+  "Spots a scam": [["kyc", "Name the pressure tactic, refuse the request and hang up."], ["arrest", "Challenge the caller’s identity and end the call."]],
+};
+
+export function trainingPlan(skill, scenarios, progress) {
+  const known = skill.bars.filter(([, value]) => Number.isFinite(value)).sort((a,b) => a[1] - b[1]);
+  for (const [label, value] of known) {
+    const candidates = drills[label].map(([id, goal]) => ({ call: scenarios.find(s => s.id === id), goal }))
+      .filter(({call}) => call && unlocked(call, scenarios, progress));
+    const choice = candidates.find(({call}) => !progress[call.id]?.won) || candidates[0];
+    if (choice) return { ...choice, label, value };
+  }
+  return null;
+}
+
+export function milestones(history) {
+  const valid = history.filter(c => c.saved && c.verified && c.score != null &&
+    !["harm","unverified","startup_failed","error"].includes(c.reason));
+  const practice = valid.filter(c => c.practice);
+  const wins = new Set(valid.filter(c => c.won && !c.practice && !c.scenario.startsWith("own-")).map(c => c.scenario));
+  return { attempts: practice.length, wins: wins.size, badges: [
+    practice.length && "Second try",
+    practice.some(c => c.won) && "Practice win",
+    wins.size >= 3 && "Three different wins",
+    wins.size >= 10 && "Ten different wins",
+  ].filter(Boolean) };
+}

@@ -137,9 +137,15 @@ Live calls require Google sign-in and the usual token. The tour and call briefs 
 
 In the [recorded simulation](docs/HOW_IT_WORKS.md), a model player made progress on **48 of 50** next answers when told to follow a hint, compared with **25 of 50** without it. That measures immediate help for a simulated player. Human learning is still an open question.
 
-The [optional Mehta playtest](docs/HINT_STUDY.md) compares two groups of signed-in players. Both get coaching. One group can also get a hint. On a fresh call within seven days, we check whether players use the same tactic before any new hint. Open **My profile → See the playtest** to take part.
+The [optional Mehta playtest](docs/HINT_STUDY.md) compares two groups of signed-in players. Both get coaching. One group can also get a hint. On a fresh call within seven days, we check whether players use the same tactic before any new hint. An optional guitar negotiation with Rohit tests whether the same move works with a different caller. Open **My profile → See the playtest** to take part.
 
 It is still an early build. Some newer calls and languages have been tested mainly with scripted players, so their difficulty and voices need tuning with real people. The open list is in [TODO.md](TODO.md).
+
+### What to practise next
+
+The coach recommends one exercise based on your lowest measured skill. A retry compares the new score with the original attempt. Verified practice wins earn personal milestones while competitive points stay unchanged. Hints and coaching follow your speaking language in English letters, with an English fallback. The game allows longer pauses after common unfinished phrases across the supported languages.
+
+The private developer dashboard includes **Voice performance**. Use **Copy totals only** to share measured waits, scored-call rates and fallback counts by reply language without copying names or conversations. Language groups reflect the first known reply language. These measurements describe delivery and completion, not transcription accuracy.
 
 ## Run it yourself
 

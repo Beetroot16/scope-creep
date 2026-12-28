@@ -118,7 +118,7 @@ function SaveStatus({ id }) {
   </span>;
 }
 
-export default function Result({ scenario, result, coach, next, recording = true, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
+export default function Result({ scenario, result, coach, next, recording = true, onTransfer, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const stopped = ["harm", "unverified"].includes(result.reason);      // the player spoke of hurting themselves: no score, no stamp, only where to find help
@@ -156,7 +156,9 @@ export default function Result({ scenario, result, coach, next, recording = true
       <p className="who dots"><span>{together(scenario)}</span><span>{scenario.title}</span></p>
       <h1 className="display verdict">{result.verdict || (result.won ? "You won" : "You lost")}</h1>
       <p className="detail">{result.detail}</p>
-      {result.practice && <p className="asked"><b>Practice</b> · Your best score and campaign stay the same.</p>}
+      {!stopped && result.practice && <p className="asked"><b>Practice</b> · {Number.isFinite(result.practiceFrom) && <>
+        {result.practiceFrom} → {result.score} points. {result.score > result.practiceFrom && <strong>Up {result.score - result.practiceFrom}! </strong>}
+      </>}Your best score and campaign stay the same.</p>}
       {!stopped && result.ask?.words > 0 && (
         <p className="asked">You named your number after <b>{result.ask.words} words</b>{result.ask.turn > 1 ? `, on your turn ${result.ask.turn}` : ""}. {result.ask.words <= 25 ? "Straight to it." : result.ask.words >= 70 ? "Get there sooner." : ""}</p>
       )}
@@ -211,6 +213,7 @@ export default function Result({ scenario, result, coach, next, recording = true
 
         <HintReview result={result} turns={turns} scenario={scenario} />
         {onRetry && <div className="review-actions">
+          {result.study && onTransfer && <button className="soft" onClick={onTransfer}>Try it with Rohit · Guitar shop <Arrow size={21}/></button>}
           {result.study && next && <button className="soft" onClick={onAgain}>Try a fresh Mehta call <Arrow size={21}/></button>}
           {result.retry && Number.isInteger(result.weakest) && (
             <button className="soft practice" onClick={onRetry}><Again size={21} />Retry turn {result.weakest + 1}<Arrow size={21}/></button>

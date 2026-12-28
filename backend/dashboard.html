@@ -243,9 +243,41 @@ function studyReport() {
         metric("Made progress only on the fresh opening", "improved", "returned"),
         metric("Made progress only on the original opening", "regressed", "returned"),
         metric("Matched the suggested tactic · fresh opening", "applied", "tagged"),
-        metric("Used it immediately, then again with progress · fresh opening", "repeated", "tagged")))),
-    h("p", { class: "soft small" }, "All verified study calls, regardless of filters. Both groups get the same coaching process. A valid suggestion counts as an opportunity, even when withheld or unseen. Missing replies count against next-answer progress. Opening comparisons use the first two answers from returners. The final two rows require a classified suggestion. Small samples and selective returns can mislead."),
+        metric("Used it immediately, then again with progress · fresh opening", "repeated", "tagged"),
+        metric("Opted into the guitar follow-up", "transfer", "eligible"),
+        metric("Progress with Rohit before hints", "transfer_gain", "transfer"),
+        metric("Same tactic with progress · Rohit", "transfer_match", "transfer_tagged")))),
+    h("p", { class: "soft small" }, "All verified study calls, regardless of filters. Both groups get the same coaching process. A valid suggestion counts as an opportunity, even when withheld or unseen. Missing replies count against next-answer progress. Opening comparisons use the first two answers from returners. Rohit is a separate optional follow-up. Tactic matches require a classified move. The guitar comparison excludes staged delivery. Small samples and selective returns can mislead."),
     h("p", { class: "soft small" }, "Separate model simulation · 48/50 next answers advanced with a hint, 25/50 without. No human participants in that simulation."));
+}
+
+function voiceReport(calls) {
+  const sessions = calls.filter(c => c.verified_session);
+  const groups = new Map([["All", sessions]]);
+  for (const call of sessions) {
+    const code = call.turns.find(t => t.heard && t.language)?.language;
+    const lang = /^[a-z]{2}-IN$/.test(code) ? code : "Unknown";
+    if (!groups.has(lang)) groups.set(lang, []);
+    groups.get(lang).push(call);
+  }
+  const rows = [...groups].map(([lang, group]) => {
+    const replies = group.flatMap(c => c.turns.filter(t => t.heard));
+    const times = replies.map(t => t.felt).filter(Number.isFinite).sort((a,b) => a-b);
+    const scored = group.filter(c => ["won","lost"].includes(c.outcome)).length;
+    return [lang, group.length, group.length ? Math.round(100*scored/group.length)+"%" : "—", replies.filter(t => t.fallback).length + " of " + replies.length, times.length,
+      times.length ? secs(median(times)) : "—", times.length ? secs(times[Math.ceil(times.length*.95)-1]) : "—"];
+  });
+  const labels = ["Reply language", "Calls", "Scored", "Fallback turns", "Timed replies", "Median wait", "95th percentile"];
+  return h("section", null, h("h2", null, "Voice performance"),
+    h("p", {class:"soft"}, "Verified private sessions in this view, grouped by first known reply language. Scored includes wins and losses. Fallback counts turns marked as using a backup reply. Practice and safety stops are excluded. Wait is measured from the last word to playback."),
+    h("div", {class:"scroll"}, h("table", null, h("thead", null, h("tr",null,labels.map(v=>h("th",null,v)))),
+      h("tbody",null,rows.map(row=>h("tr",null,row.map(v=>h("td",null,String(v)))))))),
+    h("button", {class:"btn", onclick: async e => {
+      try {
+        await navigator.clipboard.writeText(["Scope Creep · Verified private sessions by first known reply language, excluding practice and safety stops", labels.join("\t"), ...rows.map(r=>r.join("\t"))].join("\n"));
+        e.target.textContent = "Copied totals";
+      } catch { e.target.textContent = "Select the table to copy"; }
+    }}, "Copy totals only"));
 }
 
 function overview() {
@@ -268,6 +300,7 @@ function overview() {
     money(calls),
     guess > 0 && h("p", { class: "soft small", style: "margin-top:10px" }, `~ means estimated. ${guess === calls.length ? "All" : guess} of these calls ${guess === 1 ? "was" : "were"} saved before usage was recorded, so tokens and cost are worked out from the transcript. Unused replies and cache savings are not in those figures. Prices exclude GST.`)));
 
+  box.push(voiceReport(calls));
   if (state.study) box.push(studyReport());
   const counts = Object.entries(state.issues).map(([k, name]) => ({ k, name, hits: calls.flatMap(c => c.issues.filter(i => i.kind === k).map(i => ({ c, i }))) })).filter(x => x.hits.length)
     .sort((a, b) => b.hits.length - a.hits.length);

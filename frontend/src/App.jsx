@@ -183,7 +183,7 @@ export default function App() {
         save(old => mergeCalls(old, [{ ...r, scenario: scenario.id, saved: true }]));
       }
       setTurns(moves || []);
-      setResult({ ...r, before });
+      setResult({ ...r, before, practiceFrom: options.practiceFrom });
       setCoach(stopped ? null : undefined);
       move(() => { if (identity.current === version) setScreen("result"); });
     },
@@ -331,15 +331,16 @@ export default function App() {
   else if (screen === "study") page = <HintStudy account={account} notice={notice} available={studyAvailable}
     mehta={scenarios.find(s => s.id === "pm")} onSignIn={startSignIn} onBack={home}
     onStart={s => open(s, true, { study: "mehta-v1" })} />;
-  else if (screen === "profile") page = <Profile account={account} studyAvailable={studyAvailable} scenarios={scenarios} onPractice={(s, retry, turn) => open(s, true, { retry, turn })} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
+  else if (screen === "profile") page = <Profile account={account} studyAvailable={studyAvailable} scenarios={scenarios} onPractice={(s, retry, turn, practiceFrom) => open(s, true, { retry, turn, practiceFrom })} notice={notice} onSignIn={startSignIn} onSignOut={() => { leave(); home(); }} onBack={home} />;
   else if (screen === "leaderboard") page = <Leaderboard account={account} notice={notice} onSignIn={startSignIn} onBack={home} />;
   else if (screen === "call") page = <Call scenario={scenario} call={call} onHangUp={home} intro={{ recording, tokens: account.me?.tokens, beat, needsSignIn, checking: !account.checked, options, notice, onStart: pickUp, onCancel: home }} />;
   else if (screen === "result") {
     const next = result.won && !result.practice ? nextLevel(scenario, scenarios, progress) : null;
-    page = <Result me={account.me} recording={recording} scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
+    const transfer = result.study && scenarios.find(s => s.id === "guitar");
+    page = <Result onTransfer={transfer ? () => open(transfer, true, { study: "transfer-v1" }) : null} me={account.me} recording={recording} scenario={scenario} result={result} coach={coach} next={next} turns={turns} beat={beat} tokens={account.me?.tokens}
                    onNext={() => open(next)} onAgain={() => open(scenario)}
                    onHarder={() => open(scenario, true, { hard: true, again: result.again })}
-                   onRetry={() => open(scenario, true, { retry: result.retry, turn: result.weakest + 1 })} onBack={home} />;
+                   onRetry={() => open(scenario, true, { retry: result.retry, turn: result.weakest + 1, practiceFrom: result.score })} onBack={home} />;
   } else page = <Home key={account.owner || "anonymous"} scenarios={scenarios} progress={progress} notice={notice} account={account} onSignIn={startSignIn} onLeaderboard={() => move(() => setScreen("leaderboard"))} onProfile={() => move(() => setScreen("profile"))} onPick={open} onTour={tour} onAbout={() => move(() => setScreen("about"))} />;
 
   return <div className="phone" ref={phone}>{page}{elsewhere && <Elsewhere onClose={() => setElsewhere(false)} onAnyway={() => { setElsewhere(false); startSignIn(true); }} />}</div>;

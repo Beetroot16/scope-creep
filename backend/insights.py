@@ -176,7 +176,7 @@ def load(id, data, audio=None, has_audio=False, row=None):
         if opened is not None:
             opened = [*opened, *(t.get("told") or {})]
         mine = [e for e in (recorded or {}).get("events", []) if e.get("turn") == t["turn"]]
-        turns.append({"turn": t["turn"], "heard": t["heard"], "mood_change": t["mood_change"], "meter": t["meter"], "offer": t["offer"],
+        turns.append({"turn": t["turn"], "language": t.get("language"), "fallback": t.get("fallback"), "heard": t["heard"], "mood_change": t["mood_change"], "meter": t["meter"], "offer": t["offer"],
                       "agreed": t["agreed"], "failed": t["failed"], "delay": t["reply_delay_s"], "felt": t.get("felt_delay_s"), "stages": t.get("stages_s"),
                       "at": t["audio_at_s"], "reply_at": t.get("reply_at_s"),
                       # what the model heard the player ask for or accept, and the judge's two opinions (calls from 25 December 2026 on)
@@ -199,6 +199,8 @@ def load(id, data, audio=None, has_audio=False, row=None):
         "caller": " and ".join(names.values()), "kind": scenario.get("kind"), "unit": scenario.get("unit"),
         "goal": scenario.get("goal"), "meter_name": scenario.get("meter", "Patience"), "started": data["started"],
         "outcome": outcome,
+        "verified_session": bool(row and row.get("verified") and data.get("complete") and not data.get("public_link")
+                                 and not (result or {}).get("practice") and ending not in ("harm", "unverified")),
         "ending": (scenario.get("kind") == "refuse" and result and SCAM_ENDINGS.get(ending)) or ENDINGS.get(ending, "No result saved"),
         "score": result["score"] if rated else None,
         "verdict": result.get("verdict") if result else None,

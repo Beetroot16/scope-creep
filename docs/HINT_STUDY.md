@@ -28,3 +28,9 @@ The [report code](../backend/engine/learning.py) uses account IDs for matching a
 Report both groups with raw counts. For example, fill in **“Of __ players who reached a hint opportunity, __ replied and __ made progress. __ returned. Of __ returners with a classified suggestion, __ used that move immediately and then again with progress before another hint.”**
 
 Ten people can show whether the measurement works. A small, self-selected group, different calls, coaching and repeat exposure can all affect the outcome. A same-day return tests short-term recall. Even a successful retest on Mehta does not establish a lasting change in real workplace conversations. If nobody returns, report that directly and leave learning unmeasured.
+
+## Can the player switch callers?
+
+After the first playtest, **Try it with Rohit** opens an optional guitar negotiation brief. Picking up uses the normal token and recording rules. Only this explicit follow-up sends `transfer-v1`. Ordinary guitar calls stay out of the experiment. The dashboard compares the first two answers of the first verified, eligible guitar follow-up within seven days against the suggestion on the initial Mehta call. It reports progress separately from same-tactic progress. Trades, evidence and questions can transfer. A software delivery plan has no direct counterpart in a guitar purchase.
+
+The two follow-ups are independent. A player may choose either, both or neither. Report return rates alongside results. Differences in caller difficulty and voluntary participation can affect these comparisons.

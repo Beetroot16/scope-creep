@@ -114,12 +114,12 @@ Result: {outcome}
 
 You get the whole call, and then the two moments to write about, already chosen from the scores. Write about those two and no others. What the caller said after a moment cannot be held against the answer before it.
 {extra}One polite complaint backed up with a reason is fair bargaining: do not call it a mistake.
-Write JSON with these five fields. Short, plain English sentences a tired person understands at once: no metaphors, no idioms. Say "you", never "the player", everywhere except in carry. Quotes from the call and example lines are in {language} written in English letters, never in another script.
+Write JSON with these five fields. Write short, plain {language} sentences in English letters. Address the listener directly in the second person except in carry. Avoid idioms. Quotes from the call and example lines are in {language} written in English letters, never in another script.
 - headline: how it went for you, in under 10 plain words.
 - worked: one sentence about THE BEST MOMENT: what you said, and why it helped. Leave it "" if there is no best moment.
 - missed: one or two sentences about THE WEAKEST MOMENT: what the caller wanted to hear just then, and why your answer did not settle it. Leave it "" if there is no weakest moment.
 - try_saying: what you could have said at THE WEAKEST MOMENT instead: one short spoken sentence with one idea in it, under 20 words, in {language} in English letters. An offer, a promise or a question that you did not say anywhere on the call. No new facts about your life or plans, because the coach cannot know them: never an offer, a proof or a plan you did not mention. If a fact was what the caller needed, offer a trade or ask what they would accept. Leave it "" if there is no weakest moment.
-- carry: one sentence of facts, in third person, about what the player promised or how they behaved, the way office gossip would report it."""
+- carry: one English sentence of facts, in third person, about what the player promised or how they behaved, the way office gossip would report it."""
 
 # The judge reads the coach's note against the call before the player sees it. On 26 December 2026 a player who had answered
 # "hotel ka naam?" with "Taj, 30th December" was told they had ignored the question, and to say "Taj, 30th December".
@@ -851,7 +851,12 @@ class Game:
             parts = [*parts, ("user", "Describe your suggestion", "Also return move, the action suggested by your hint. "
                               "plan = phased delivery, evidence = a reason with proof, trade = exchange scope or priorities, "
                               "inquiry = ask about the client's needs, other = none of these.")]
-        return self._ask(parts, max_tokens=200, temperature=0.3, schema=answers("nudge", fields), purpose="nudge", why=why)[0]
+        if self.speaking.now != "en-IN":
+            fields = {**fields, "local": {"type": "string"}}
+            parts = [*parts, ("user", "Display language",
+                     f"Keep nudge in English for review. In local, translate exactly that hint into casual "
+                     f"{language.NAMES[self.speaking.now]} in English letters, under 12 words. No numbers or quotes.")]
+        return self._ask(parts, max_tokens=260, temperature=0.3, schema=answers("nudge", fields), purpose="nudge", why=why)[0]
 
     def credit_playback(self, seconds):
         """Only acknowledged audio paired with meaningful player speech counts, once."""
@@ -897,13 +902,14 @@ class Game:
                  "The right moves are to refuse, share no code or number, hang up, and then call the bank's own number or 1930. "
                  "try_saying must be one firm refusal that ends the call: never a question, and never a promise to check and come back.\n\n") if self.kind == "refuse" else ""
         parts = [("system", "Coach's instructions", DEBRIEF.format(you=self.s["you"], goal=self.s["goal"], outcome=outcome, extra=extra,
-                                                                   language=LANGUAGES[self.s.get("lang", "hi-IN")][0]) + "\n\n" + gender.COACH[self.player]),
+                                                                   language=language.NAMES[self.speaking.now]) + "\n\n" + gender.COACH[self.player]),
                  ("user", "The whole call", f"The whole call:\n{transcript}\n\n{moments}\n\nWrite the coaching note now.")]
         def write(why=""):
             data, _ = self._ask([*parts, ("user", "Why it was asked again", why)] if why else parts, max_tokens=700, temperature=0.4, schema=DEBRIEF_SCHEMA, model=COACH_MODEL, purpose="coach", options={"timeout_in_seconds": 9, "max_retries": 0}, why=why)
             note = {k: clean(data.get(k, ""))[:300] for k in DEBRIEF_FIELDS}
             for k in ("headline", "worked", "missed", "try_saying"):      # it slips into Devanagari
-                note[k] = roman.roman(note[k], self.s.get("lang", "hi-IN"))
+                note[k] = roman.roman(note[k], self.speaking.now)
+            note["lang"] = self.speaking.now
             if best is None:
                 note["worked"] = ""
             if not note["missed"] or weakest is None:

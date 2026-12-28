@@ -808,7 +808,8 @@ class Server:
                 nonlocal confirmed
                 player.settle(slot, ticket, True)
                 confirmed = True
-                if SAVE and not PUBLIC and name == "pm" and not hard and not replay:
+                transfer = name == "guitar" and hello.get("study") == "transfer-v1"
+                if SAVE and not PUBLIC and (name == "pm" or transfer) and not hard and not replay:
                     try:
                         if hello.get("study") == "mehta-v1":
                             call.study = self.store.enrol(owner)

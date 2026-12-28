@@ -72,3 +72,14 @@ class Agreements(unittest.TestCase):
                         self.assertIn("Rs " if scenario["unit"] == "rupees" else scenario["unit"], reply[field])
                     self.assertEqual(reply["who"], line["who"])
                 ask.assert_not_called()
+
+    def test_template_translation_is_atomic_and_cannot_change_terms(self):
+        game = Game(None, BY_ID["pm"])
+        interpreter = Interpreter(game, "hi-IN")
+        original = {"headline": "Only 2 days", "missed": "Ask for 30 days", "lang": "en-IN", "carry": "keep"}
+        for amount in ("30 days", "3 days", "30 hours"):
+            reply = {"headline": "Sirf 2 days", "missed": f"{amount} maango"}
+            with patch.object(game, "_ask", return_value=(reply, {})) as ask:
+                note = interpreter.note(original, "hi-IN")
+                ask.assert_called_once()
+                self.assertEqual(note, {**original, **reply, "lang": "hi-IN"} if amount == "30 days" else original)

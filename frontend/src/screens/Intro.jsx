@@ -78,7 +78,7 @@ export default function Intro({ scenario, call, intro }) {
   const many = scenario.cast.length;
   return (
     <section className="intro" ref={card} aria-label="Incoming call" data-gone={!up || undefined} inert={!up} aria-hidden={!up || undefined}>
-      <p className="ringing"><i />{retry ? "Practice · Turn " + turn : hard ? "Hard mode" : study ? "Hint playtest" : many > 2 ? "Incoming group call" : many > 1 ? "Incoming situation" : "Incoming call"}</p>
+      <p className="ringing"><i />{retry ? "Practice · Turn " + turn : hard ? "Hard mode" : study === "transfer-v1" ? "Playtest · First two replies compared" : study ? "Hint playtest" : many > 2 ? "Incoming group call" : many > 1 ? "Incoming situation" : "Incoming call"}</p>
       <h2 className="intro-who"><b className="display">{together(scenario)}</b><span className="dots">{scenario.cast.map(c => <span key={c.id}>{c.role}</span>)}</span></h2>
       {!retry && intro.beat > 0 && <p className="dare"><b>Challenge</b>Beat {intro.beat} points</p>}
       <p className="situation">{retry ? "Pick up where you left off. You’ll hear the last line again, with your earlier promises intact. Practice doesn’t change your score or unlock calls." : scenario.brief}</p>

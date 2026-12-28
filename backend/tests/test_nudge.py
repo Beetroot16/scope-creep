@@ -209,3 +209,33 @@ class Canned(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class LocalFeedback(unittest.TestCase):
+    def test_pause_extends_for_unfinished_phrases_only(self):
+        from voice.endpointing import Pauses
+        waits = Pauses()
+        for word in "because क्योंकि आणि কারণ ਕਿਉਂਕਿ પરંતુ କିନ୍ତୁ ஆனால் కానీ ಆದರೆ പക്ഷേ yenna".split():
+            self.assertGreater(waits.wait(word), waits.wait(word + "."), word)
+
+    def test_translated_hint_keeps_review_source_and_blocks_changed_amounts(self):
+        from language import Speaking
+        from unittest.mock import patch
+        for local, expected in [("Mudhalil oru demo kaattunga", "Mudhalil oru demo kaattunga"),
+                                ("30 days kelunga", HINT)]:
+            game = Game(Coach(), BY_ID["pm"])
+            game.speaking = Speaking("ta-IN")
+            with patch.object(game, "_write_nudge", return_value={"nudge": HINT,"local": local}):
+                self.assertEqual(hints(game, 3)[-1], expected)
+                self.assertEqual(game.nudges[0]["source"], HINT)
+
+    def test_coach_targets_current_language_and_keeps_campaign_separate(self):
+        from language import Speaking
+        from unittest.mock import patch
+        game = Game(Coach(), BY_ID["pm"])
+        play(game, "I need more time.")
+        game.speaking = Speaking("ta-IN")
+        with patch.object(game, "_ask", return_value=({"headline":"Nalla muyarchi", "carry":"A delay"}, {})) as ask:
+            note = game.debrief(game.result("hung_up", 15))
+        self.assertEqual(note["lang"], "ta-IN")
+        self.assertIn("Tamil", str(ask.call_args))
+        self.assertEqual(note["carry"], "A delay")
