@@ -94,3 +94,9 @@ Why things are the way they are, and which real call each rule came from. These 
 - **The call card asks for the microphone.** Until it is on, a box with "Allow microphone" stands in place of "Pick up"; tapping it brings up the browser's own question. If the browser has blocked the microphone it will not ask again, so the box says how to switch it on for that browser, and "Pick up" comes back as soon as it is on. Code: `frontend/src/mic.js` and `frontend/src/screens/MicBox.jsx`.
 - **Sign-in remembers the call you picked.** A signed-out player who taps a call is sent to Google and, on the way back, lands on that call with "Pick up", the same way a friend's link is kept.
 - **Two calls removed.** "Canteen Ki Rani" (Tanya) and "Nahi Aunty, Rehne Do" (Bua ji and Mummy) are out of the game. Saved calls of either still open in the profile and the dashboard.
+
+### Spoken replies and Instagram Stories (29 December 2026)
+
+- When the offer holds, callers respond to what the player just said. They can quote the terms when asked. A new offer or a confirmed deal still needs the exact amount. If a draft fails review, two rewrites run in parallel. When the drafts are unusable, `backend/engine/replies.py` supplies a short line for that caller using only the information available to them.
+- A drop into a worse mood can change the voice on the first line of a reply. Staying at low patience alone won’t trigger another shout. A reluctant concession can draw a sigh once per call.
+- On a scored catalogue result, **Share to Instagram Stories** previews a 1080 × 1920 PNG made in the browser from the character art and the result. Choose **Share image** to open the device’s share sheet when available, or **Save image** to add it in Instagram. **Copy challenge link** supplies the call and score for a Link sticker. The image excludes player details, audio and transcripts. Practice, custom calls, the tutorial and unscored endings have no Story button.

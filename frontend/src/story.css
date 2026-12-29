@@ -1,0 +1,61 @@
+.result .ig-story-trigger {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 7px 15px 7px 8px;
+  border: 1px solid #fff3; border-radius: 36px; background: #ffffff13; width: fit-content;
+  font-size: 16px; line-height: 1.15; font-weight: 720; transition: background .2s;
+}
+.ig-story-trigger:hover, .ig-story-trigger:focus-visible { background: #ffffff24; }
+.ig-story-camera { display: grid; place-items: center; flex: none; width: 35px; height: 35px; border-radius: 50%; color: white;
+  background: radial-gradient(circle at 23% 95%, #ffb400, #e8115b 47%, #9033dd 79%); }
+.ig-story-trigger > svg { flex: none; }
+.ig-story-sheet {
+  position: fixed; inset: 0; margin: auto; padding: 0; color: var(--cream); background: #21183b;
+  width: min(416px, 94vw); max-width: none; max-height: 94dvh; border-radius: 32px;
+  border: 1px solid #ffffff30; box-shadow: 0 30px 90px #07051db3; overscroll-behavior: contain;
+  font: 600 16px/1.28 var(--text); text-align: center; overflow: auto;
+}
+.ig-story-sheet::backdrop { background: #0a071ada; }
+.ig-story-inner { display: grid; gap: 14px; padding: 19px; align-items: center; justify-items: center; }
+.ig-story-sheet h2 { font-size: clamp(19px, 5.6vw, 25px); line-height: 1.25; padding-inline: 28px; }
+.ig-story-sheet .ig-story-close { position: absolute; right: 8px; top: 10px; }
+.ig-story-art {
+  width: min(100%, 27dvh); aspect-ratio: 9/16; border-radius: 18px; background: var(--night);
+  overflow: hidden; display: grid; place-items: center; box-shadow: 0 8px 26px #08011673;
+}
+.ig-story-art img { width: 100%; height: 100%; display: block; }
+.ig-story-art p { padding: 8px; }
+.ig-story-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 9px; align-items: center; justify-content: center; }
+.ig-story-actions p { flex-basis: 100%; }
+.ig-story-actions .soft { flex: 1 1 auto; text-decoration: none; color: var(--cream); padding: 0 11px; font-size: 16px; min-height: 48px; gap: 7px; white-space: nowrap; }
+.ig-story-actions .ig-story-primary { background: var(--gold); color: var(--ink); font-weight: 800; }
+.ig-story-copy { display: flex; width: 100%; justify-content: center; gap: 6px; align-items: center; font-weight: 700; color: var(--gold); min-height: 42px; }
+.ig-story-actions input { width: 100%; padding: 10px; font: inherit; border-radius: 12px; }
+@media (max-width: 649px) and (max-height: 680px) {
+  .ig-story-inner { padding: 15px 12px 10px; gap: 9px; }
+  .ig-story-art { width: min(100%, 24dvh); }
+  .ig-story-actions { gap: 6px; font-size: 15px; }
+  .ig-story-actions .soft { padding: 0 8px; min-height: 44px; gap: 5px; font-size: 15px; }
+}
+@media (min-width: 650px), (min-width: 480px) and (max-height: 500px) {
+  .ig-story-sheet { width: min(700px, 94vw); text-align: left; }
+  .ig-story-inner { padding: 26px; column-gap: 26px; grid-template-columns: min(40%, 43dvh) 1fr; grid-template-rows: 1fr 1.7fr; }
+  .ig-story-art { grid-area: 1/1/3/2; width: 100%; align-self: center; }
+  .ig-story-sheet h2 { align-self: end; justify-self: start; padding: 0; font-size: clamp(24px, 4vw, 36px); }
+  .ig-story-actions { align-self: start; gap: 12px; }
+  .ig-story-actions .soft { flex-basis: 100%; }
+  .ig-story-actions p { margin-bottom: 6px; font-size: 18px; }
+}
+@media (max-height: 520px) and (min-width: 480px) {
+  .ig-story-inner { padding: 14px; gap: 8px 16px; grid-template-rows: auto auto; }
+  .ig-story-sheet h2 { font-size: 20px; padding-right: 32px; }
+  .ig-story-actions { gap: 5px; }
+  .ig-story-actions p { font-size: 15px; margin-bottom: 2px; }
+  .ig-story-actions .soft, .ig-story-copy { min-height: 41px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ig-story-trigger:hover .ig-story-camera { rotate: -9deg; scale: 1.08; }
+  .ig-story-camera { transition: rotate .25s var(--spring), scale .25s var(--spring); }
+  .ig-story-sheet[open] { animation: ig-story-in .28s var(--out) both; }
+  .ig-story-art img { animation: print-story .44s var(--out) both; }
+  @keyframes ig-story-in { from { transform: translateY(24px) scale(.97); opacity: .25; } }
+  @keyframes print-story { from { transform: translateY(12%) rotate(-4deg) scale(.92); } }
+}

@@ -10,7 +10,7 @@ import wave
 
 import server
 from scenarios import BY_ID
-from test_rules import Script
+from test_rules import Game, Script
 
 
 class Socket:
@@ -134,3 +134,32 @@ class Playback(unittest.TestCase):
         hints = [m for m in self.socket.sent if isinstance(m, dict) and m["t"] == "nudge"]
         self.assertEqual([m["turn"] for m in hints], [2])
         self.assertTrue(self.game.nudges[0]["fallback"])
+
+    def test_emotion_tags_follow_changes_not_every_turn_at_low_patience(self):
+        turn = {**self.opening, "mood_change": -3}
+        self.game.meter = 39
+        self.assertEqual(self.call.feeling(turn), "<angry> ")
+        self.game.meter = 19
+        self.assertEqual(self.call.feeling(turn), "<shout> ")
+        self.game.meter = 15
+        self.assertEqual(self.call.feeling(turn), "")
+        self.assertEqual(self.call.feeling({**turn, "mood_change": 5}), "")
+
+    def test_only_a_reluctant_concession_can_trigger_a_sigh_once(self):
+        self.call.game = Game(None, BY_ID["pm"])
+        turn = {**self.call.game.opening(), "offer": 10, "mood_change": -2}
+        self.assertEqual(self.call.feeling({**turn, "mood_change": 4}), "")
+        self.assertEqual(self.call.feeling(turn), "[SIGH] ")
+        self.call.sighed = True
+        self.assertEqual(self.call.feeling(turn), "")
+
+    def test_a_group_does_not_echo_the_same_voice_cue(self):
+        self.call.game = Game(None, BY_ID["goa"])
+        self.call.game.meter = 39
+        lines = [{"who": "papa", "say": "I'm worried."}, {"who": "mummy", "say": "Can we talk?"}]
+        draft = {**self.call.game.opening(), "mood_change": -3, "spoken": lines}
+        with patch.object(server, "VOICE_MODEL", "expressive"), patch.object(server, "PLAIN_ONLY", set()), \
+                patch.object(self.call, "_speak", return_value=[b"audio"]) as speak:
+            for line in lines:
+                list(self.call.voice(line, draft))
+        self.assertEqual([call.args[0] for call in speak.call_args_list], ["<angry> I'm worried.", "Can we talk?"])

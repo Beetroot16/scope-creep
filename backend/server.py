@@ -311,7 +311,7 @@ class Call:
         self.recording = recording
         self.language = scenario.get("lang", "hi-IN")      # the game's own, for the whole call
         self.interpreter = Interpreter(self.game, self.language)
-        self.sighed = -9      # the turn of the caller's last sigh
+        self.sighed = False
 
     def send(self, **message):
         """To the page. What it shows is written in English letters; the game and the saved call keep the original."""
@@ -357,13 +357,15 @@ class Call:
         if turn.get("ending") == "harm" or game.s.get("gentle") or turn["agreed"] or turn["failed"]:
             return ""
         meter = game.meter + turn["mood_change"]      # voiced before the turn counts, so the meter has not moved yet
-        if meter < 18:                                # the same levels at which the face turns furious, then angry
+        # Act out a change of mood. Replaying the same cue on every line at
+        # low patience made even a calm answer or an apology sound hostile.
+        if meter < 18 <= game.meter:
             return "<shout> "
-        if meter < 38 or (turn["mood_change"] <= -12 and game.kind != "refuse"):      # a scammer loses ground at every refusal: that alone is not anger
+        if meter < 38 <= game.meter or (turn["mood_change"] <= -12 and game.kind != "refuse"):
             return "<angry> "
-        if game.kind == "number" and None not in (turn["offer"], game.offer) and turn["offer"] != game.offer and game.turn - self.sighed >= 2:
-            if (turn["offer"] > game.offer) == (game.s["better"] == "high"):      # giving ground, and not happy about it
-                return "[SIGH] "
+        if (game.kind == "number" and not self.sighed and turn["mood_change"] < 0
+                and None not in (turn["offer"], game.offer) and game._better(turn["offer"], game.offer)):
+            return "[SIGH] "
         return ""
 
     def _speak(self, text, speaker, model, code):
@@ -392,7 +394,7 @@ class Call:
         if code in (None, "en-IN"):
             code = draft.get("language", self.language)
         feeling = self.feeling(draft)
-        if feeling == "[SIGH] " and line is not self._aloud(draft)[0]:
+        if line is not self._aloud(draft)[0]:
             feeling = ""
         models = [PLAIN_VOICE_MODEL] if speaker in PLAIN_ONLY or VOICE_MODEL == PLAIN_VOICE_MODEL else [VOICE_MODEL, PLAIN_VOICE_MODEL]
         for model in models:
@@ -492,7 +494,7 @@ class Call:
 
         audio = reply.audio[0].result()
         if self.feeling(turn) == "[SIGH] ":
-            self.sighed = self.game.turn
+            self.sighed = True
         self.game.apply(said, turn, said, reply.speech_s)
         self.send(t="heard", text=turn.get("said", reply.heard))
         delay = round(time.perf_counter() - stopped_at, 2)

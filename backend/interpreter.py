@@ -121,6 +121,8 @@ class Interpreter:
             # Even a small number matters on a negotiation. Never drop its unit
             # or introduce an agreement or refusal that was absent in the source.
             numeric = digits(new)
+            if dialogue.STOCK_OFFER.search(numeric):
+                return False
             old, changed = set(spoken.said(digits(text))), set(spoken.said(numeric))
             if old != changed:
                 return False

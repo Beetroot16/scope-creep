@@ -342,7 +342,7 @@ export default function Tutorial({ scenarios = [], account = { needed: false, me
   let screen;
   if (step.screen === "home") screen = <Home key={step.id} scenarios={calls} progress={NONE} notice="" account={account} onSignIn={nothing} onProfile={nothing} onLeaderboard={nothing} onPick={nothing} onAbout={nothing} />;
   else if (step.screen === "call") screen = <Call key={"call" + fresh} scenario={mehta} call={call} intro={intro} onHangUp={nothing} />;
-  else screen = <Result key="result" scenario={mehta} result={RESULT} coach={COACH} next={null} turns={TURNS} onNext={nothing} onAgain={nothing} onBack={nothing} />;
+  else screen = <Result key="result" tutorial scenario={mehta} result={RESULT} coach={COACH} next={null} turns={TURNS} onNext={nothing} onAgain={nothing} onBack={nothing} />;
 
   const hole = spot?.hole, waits = over && !step.last;
   return (

@@ -56,6 +56,7 @@ STUCK = 2                 # after this many turns that got nowhere, the caller l
 # comes back out of its mouth. "अच्छा, दो महीने बाद!" stood here once as an example, and Papa said it to a player who had
 # never mentioned a date (26 December 2026). Rules, opinions and scores belong to the referee.
 TALK = """Reply to the last thing they said, the way this person really would on the phone. One or two short sentences, spoken aloud. At most one question, and often none.
+React to the particular detail that matters to you. Answer a direct question first. If they addressed your concern, acknowledge what changed instead of asking it again. Vary how you start and stop. Skip filler, summaries and invitations to keep speaking.
 You know only what is written here and what has been said on this call. Never assume or invent anything about them or their plans: if you want to know, ask, one thing at a time. If you got something wrong, accept it and move on.
 Text in square brackets is how you feel and what you have decided. Follow it. Never say it."""
 
@@ -454,7 +455,8 @@ class Game:
         elif turn.get("waiting"):
             note.append("You do not know why they called." + (" Ask them." if self.chats >= context.FREE_TALK - 1 and (self.chats - context.FREE_TALK + 1) % 3 == 0 else ""))
         elif self.kind == "number":
-            note.append((f"You move from {self.offer} to {turn['offer']} {unit}. Say {turn['offer']}, in digits." if turn["offer"] != self.offer else f"You stay at {self.offer} {unit}.")
+            note.append((f"You move from {self.offer} to {turn['offer']} {unit}. Say {turn['offer']}, in digits." if turn["offer"] != self.offer else
+                         f"Your position is unchanged ({self.offer} {unit}). Only repeat it if they asked for the terms or this is the last line. Otherwise leave the number out and respond to what they said.")
                         + " Do not mention any other number or say yes to the deal."
                         + (f" That is the time {s['counts']}, not for a part of it or a plan." if s.get("counts") else "")
                         + (f" They want {self._theirs(turn)}, and you have not agreed to that." if self._theirs(turn) is not None else "")
@@ -527,13 +529,13 @@ class Game:
         """The words of a draft that the caller has already said on this call, or "". Most of a line in common is the same
         line, and comes back whole; four words in a row are a phrase being used again."""
         def words(text):
-            return re.findall(r"[\w\u0900-\u097f']+", text.lower())
+            return re.findall(r"[\w\u0900-\u0963\u0966-\u097f']+", text.lower())  # ignore Hindi sentence punctuation too
         names = {c["name"] for c in self.cast.values()}
         before = [words(text) for who, text in self.transcript if who in names]
         used = {tuple(old[i:i + 4]) for old in before for i in range(len(old) - 3)}
         for line in turn["lines"]:
             now = words(line["say"])
-            if len(now) >= 3 and now in before or len(now) >= 6 and any(len(set(now) & set(old)) >= 0.7 * min(len(set(now)), len(set(old))) for old in before if len(old) >= 6):
+            if now in before or len(now) >= 6 and any(len(set(now) & set(old)) >= 0.7 * min(len(set(now)), len(set(old))) for old in before if len(old) >= 6):
                 return line["say"]
         for line in turn["lines"]:
             now = words(line["say"])
@@ -662,8 +664,10 @@ class Game:
         if work.leaving():
             return {**decided, "lines": []}, heard
         if wrong:      # two more at once, and the first that is right is said: no longer to wait than for one
-            tries = [DRAFTS.submit(work.bound(attempt, wrong)) for _ in range(2)]
-            drafts = []
+            # Give the second rewrite a different route out of the same mistake.
+            brief = wrong + " Keep it to one direct sentence. Answer their last point without a preamble."
+            tries = [DRAFTS.submit(work.bound(attempt, note)) for note in (wrong, brief)]
+            drafts = [(turn, used, wrong)]
             for done in as_completed(tries):
                 turn, used, wrong = done.result()
                 work.check()

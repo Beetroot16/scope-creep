@@ -5,6 +5,8 @@ import { Character, sceneOf, spot } from "../cast.jsx";
 import { together } from "../format.js";
 import { Again, Back, Arrow, Check, Count, Cross, Go, Mic, Quote, Share } from "../ui.jsx";
 import Replay from "./Replay.jsx";
+import StoryShare from "./StoryShare.jsx";
+import { canShareResult, challengeLink } from "../story.js";
 import { HintReview } from "./HintStudy.jsx";
 import "../result-extras.css";
 
@@ -118,7 +120,8 @@ function SaveStatus({ id }) {
   </span>;
 }
 
-export default function Result({ scenario, result, coach, next, recording = true, onTransfer, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
+export default function Result({ scenario, result, coach, next, recording = true, tutorial = false, onTransfer, turns = [], beat = 0, tokens, me, onNext, onAgain, onHarder, onRetry, onBack }) {
+  const portrait = useRef(null);
   const [shared, setShared] = useState(false);
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
   const stopped = ["harm", "unverified"].includes(result.reason);      // the player spoke of hurting themselves: no score, no stamp, only where to find help
@@ -127,8 +130,9 @@ export default function Result({ scenario, result, coach, next, recording = true
   const record = !result.practice && result.won && result.score > result.before;
   const turned = turningPoint(turns, result.turned);
 
+  const shareable = canShareResult(scenario, result);
+  const link = challengeLink(window.location.origin, scenario.id, result.score);
   async function share() {
-    const link = `${window.location.origin}/?call=${encodeURIComponent(scenario.id)}&beat=${result.score}`;      // opens this call, with this score to beat
     const text = `I got ${result.score} points against ${together(scenario)} on Scope Creep. Beat that: ${link}`;
     try {
       if (navigator.share) await navigator.share({ text });
@@ -144,7 +148,7 @@ export default function Result({ scenario, result, coach, next, recording = true
 
       <button className="round result-back" aria-label="Back to all calls" onClick={onBack}><Back /></button>
       <div className="result-top">
-        <div className="porthole" style={sceneOf(scenario)}>
+        <div className="porthole" ref={portrait} style={sceneOf(scenario)}>
           {scenario.cast.map((c, i) => (
             <Character key={c.id} id={c.id} size={three ? (i ? 72 : 84) : two ? 104 : 136} tall={190} eyes={three ? (i ? 76 : 62) : two ? 58 + i * 8 : 62} mood={mood} heat={mood === "furious" ? 0.9 : 0}
                        className={`rise ${spot(scenario.cast, i)}`} style={{ "--i": i }} />
@@ -170,6 +174,7 @@ export default function Result({ scenario, result, coach, next, recording = true
 
       {!stopped && !result.practice && scenario.pack !== "Yours" && typeof result.points === "number" && tokens !== undefined &&
         <p className="asked">Leaderboard score <b>{result.points} / 100</b></p>}
+      {shareable && !tutorial && <StoryShare scenario={scenario} score={result.score} won={result.won} deal={result.deal} portrait={portrait} link={link} />}
       {result.skills && <ul className="scam-skills" aria-label="Scam skills">
         {[["recognised", "Spotted the scam"], ["refused", "Refused the request"], ["verified", "Chose an independent check"], ["prompt", "Ended the call promptly"]].map(([key, label]) =>
           <li key={key} data-earned={result.skills[key] || undefined}>
@@ -225,7 +230,7 @@ export default function Result({ scenario, result, coach, next, recording = true
       </aside>}
 
       {!stopped && <div className="more">
-        {!result.practice && scenario.pack !== "Yours" && <button className="soft" onClick={share}><Share />{shared ? "Copied. Paste it anywhere." : "Send this to a friend"}</button>}
+        {shareable && <button className="soft" onClick={share}><Share />{shared ? "Copied. Paste it anywhere." : "Send this to a friend"}</button>}
         <button className="soft" onClick={onBack}>All calls</button>
       </div>}
 

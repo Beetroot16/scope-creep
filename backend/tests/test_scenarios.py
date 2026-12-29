@@ -39,7 +39,7 @@ class Catalogue(unittest.TestCase):
                 self.assertTrue(0 <= result["points"] <= 100)
                 if g.kind == "number":
                     self.assertFalse(g._better(g.offer, g.s["limit"]))
-                    self.assertIsNone(dialogue.number_problem(g.s, turn["lines"], g.offer, True))
+                    self.assertIsNone(dialogue.number_problem(g.s, turn["lines"], g.offer, g.offer != g.s["open"] or turn["agreed"]))
                 if g.kind == "persuade":
                     self.assertEqual(result["won"], turn["agreed"])
                 if not g.meter and g.kind != "refuse":

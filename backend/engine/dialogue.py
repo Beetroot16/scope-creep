@@ -2,6 +2,7 @@
 import re
 
 import spoken
+from engine import replies
 from engine.rules import money
 
 
@@ -9,6 +10,13 @@ NO = re.compile(r"\b(no|never|nope|won't|can't|cannot|refuse|not|nahi[n]?)\b|n't
 YES = re.compile(r"\b(yes|agreed|accepted|deal|done|pakka|haan|you (?:can|may) go|i agree|go ahead)\b|(?<![\u0900-\u0963])हाँ(?![\u0900-\u0963])|पक्क[ाीे]|मंज़ूर|मान लिया|जा सकते|जा सकती|मान्य", re.I)
 HESITATION = re.compile(r"\b(maybe|perhaps|possibly|think about it|might|let me check|not sure|dekhte hain)\b|शायद|देखते हैं|सोचूँगा", re.I)
 CONDITIONAL = re.compile(r"\b(if|unless|maybe|perhaps|only after)\b|अगर|शायद|[?？]", re.I)
+
+# A rejected stock line must not return via a generated draft or translation.
+STOCK_OFFER = re.compile(
+    r"(?:मेरी\s+तर[फफ़]़?\s+से|meri\s+tara(?:f|ph)\s+se).{0,60}(?:बोलो|bolo)"
+    r"|\d\s*(?:दिन|मिनट|रुपये|days?|minutes?|rupees|marks|LPA|%|extra features?)?[\s,.।!?]+(?:बोलो|bolo)[.?!।]*$"
+    r"|(?:हम्म[।,. ]+अभी तो|देखो[।,. ]+बात \d).{0,40}(?:ही है|पर है)"
+    r"|\b(?:my offer is .{1,40}what do you think|it's still .{1,40}from my side)\b", re.I)
 
 # Used only when two drafts, a translation or a missing judge leave the agreement in doubt.
 # Each line says exactly what that caller is allowed to grant.
@@ -74,7 +82,7 @@ def number_problem(scenario, lines, offer, require_number, theirs=()):
 
 
 def valid_opening(game, lines):
-    if any(YES.search(line["say"]) for line in lines):
+    if any(YES.search(line["say"]) or STOCK_OFFER.search(line["say"]) for line in lines):
         return False
     return game.kind != "number" or not number_problem(game.s, lines, game.offer, True)
 
@@ -84,6 +92,10 @@ def mismatch(game, turn):
     lines, yes, end = turn["lines"], turn["agreed"], turn.get("ending")
     text = game._spoken(turn)
     if game.kind == "number":
+        if STOCK_OFFER.search(text):
+            return "React to their point without asking them to speak. Keep the exact amount if it changed or you agreed."
+        if replies.bare_repeat(game, turn, text):
+            return "They know the amount. Explain what still bothers you about their proposal."
         problem = number_problem(game.s, lines, turn["offer"], yes or turn["offer"] != game.offer,
                                  () if yes else spoken.said(turn.get("heard") or ""))
         if problem:
@@ -117,22 +129,6 @@ def mismatch(game, turn):
     return None
 
 
-HOLDS = {      # said when no draft would do. The caller never says the same one twice while another is left
-    "hi-IN": ("ज़रा और समझाओ।", "हम्म। बात अभी जमी नहीं।", "रुको, पूरी बात ठीक से बताओ।", "इतने से तसल्ली नहीं हुई।"),
-    "mr-IN": ("थोडं अजून सांग.", "हं. अजून पटलं नाही.", "नीट सगळं सांग."),
-    "en-IN": ("Tell me a little more.", "Hmm. I'm still not sure about this.", "Go on, I'm listening."),
-}
-OFFERS = {
-    "hi-IN": ("मेरी तरफ़ से {}। बोलो?", "हम्म। अभी तो {} ही है।", "देखो, बात {} पर है।"),
-    "en-IN": ("My offer is {}. What do you think?", "Hmm. It's still {} from my side.", "Look, we're at {}."),
-}
-
-
-def _unsaid(game, lines):
-    said = {text for who, text in game.transcript if who != "Player"}
-    return next((line for line in lines if line not in said), lines[game.turn % len(lines)])
-
-
 def fallback(game, turn, lang):
     """Short, safe, playable lines. In particular, a deal must never use a neutral holding line."""
     who = game.s["cast"][0]["id"]
@@ -145,13 +141,7 @@ def fallback(game, turn, lang):
         else:
             text = "Let's stop here. Goodbye."
     elif game.kind == "number":
-        amount = money(game.s, turn["offer"])
-        if turn["agreed"]:
-            text = f"Agreed. It's {amount}." if lang == "en-IN" else f"ठीक है, {amount} पक्का।"
-        elif end == "timeout":
-            text = f"My final offer is {amount}." if lang == "en-IN" else f"आख़िरी बात, {amount}।"
-        else:
-            text = _unsaid(game, [line.format(amount) for line in OFFERS.get(lang, OFFERS["hi-IN"])])
+        text = replies.counteroffer(game, turn, lang)
     elif turn["agreed"]:
         text = YES_LINES.get(game.s["id"], "Yes, I agree. Let's do that.")
         if isinstance(text, dict):
@@ -159,5 +149,5 @@ def fallback(game, turn, lang):
     elif end == "timeout":
         text = {"hi-IN": "अभी बात पूरी नहीं हुई। फ़ोन रखना होगा।", "mr-IN": "आता फोन ठेवते."}.get(lang, "I have to go now.")
     else:
-        text = _unsaid(game, HOLDS.get(lang, HOLDS["en-IN"]))
+        text = replies.hold(game, turn, lang)
     return [{"who": who, "say": text}]
