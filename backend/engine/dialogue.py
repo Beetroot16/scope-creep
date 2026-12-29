@@ -81,8 +81,20 @@ def number_problem(scenario, lines, offer, require_number, theirs=()):
     return None
 
 
+# In school calls the named teacher is the speaker. The player is a student.
+SCHOOL = {"kt", "toilet", "exam"}
+TEACHER_ADDRESS = re.compile(
+    r"(?:^|[,!?.।:])\s*(?:ma['’]?am|madam|mam|sir|professor|teacher|kulkarni|deshmukh|मैडम|मैम|सर|कुलकर्णी|देशमुख)"
+    r"(?=\s|[,!?.।:]|$)|\byou(?:'re| are) (?:the |my )?(?:teacher|professor|examiner)\b"
+    r"|(?:तुम|आप) (?:ही )?(?:टीचर|प्रोफेसर|शिक्षक|examiner|teacher) (?:हैं|हो)", re.I)
+
+
+def wrong_address(scenario, text):
+    return scenario.get("id") in SCHOOL and bool(TEACHER_ADDRESS.search(text or ""))
+
+
 def valid_opening(game, lines):
-    if any(YES.search(line["say"]) or STOCK_OFFER.search(line["say"]) for line in lines):
+    if any(YES.search(line["say"]) or STOCK_OFFER.search(line["say"]) or wrong_address(game.s, line["say"]) for line in lines):
         return False
     return game.kind != "number" or not number_problem(game.s, lines, game.offer, True)
 
@@ -91,7 +103,12 @@ def mismatch(game, turn):
     """A judge may veto wording. It cannot vote a deal into or out of existence."""
     lines, yes, end = turn["lines"], turn["agreed"], turn.get("ending")
     text = game._spoken(turn)
+    if wrong_address(game.s, text):
+        return "You are the teacher speaking to your student. Do not address them by your name or title."
     if game.kind == "number":
+        if game.s["id"] == "kt" and not end and not yes and turn["offer"] == game.offer and replies.role_correction(turn):
+            if not re.search(r"sorry|apologi[sz]e|my mistake|माफ़? करना|मेरी गलती", text, re.I):
+                return "Apologize briefly for the mix-up. You grade the work. Return to reviewing their answer."
         if STOCK_OFFER.search(text):
             return "React to their point without asking them to speak. Keep the exact amount if it changed or you agreed."
         if replies.bare_repeat(game, turn, text):

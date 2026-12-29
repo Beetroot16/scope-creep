@@ -108,3 +108,35 @@ class Replies(unittest.TestCase):
         self.assertEqual(game._spoken(turn), line)
         self.assertEqual(game.offer, 2)
         self.assertIsNone(game.over)
+
+    def test_teacher_translation_keeps_student_as_listener(self):
+        from unittest.mock import patch
+        game = Game(None, BY_ID["kt"])
+        interpreter = Interpreter(game, "hi-IN")
+        line = {"who": "teacher", "say": "मैं तुम्हारा हल फिर से देखती हूँ।"}
+        good = "I'll check your working again."
+        for title in ("Madam Kulkarni", "Ma'am Kulkarni", "Kulkarni ma’am"):
+            bad = f"{title}, I'll check your working again."
+            with patch.object(interpreter, "_ask", side_effect=[({"say": bad}, {}), ({"say": good}, {})]) as ask, \
+                    patch.object(interpreter, "_letters", return_value=bad):
+                reply = interpreter.line(line, "en-IN", {"offer": 34})
+                self.assertEqual(ask.call_count, 2)
+                self.assertEqual(reply, {"who": "teacher", "say": good, "shown": good})
+
+    def test_teacher_cannot_call_student_by_teacher_title(self):
+        for key, text in (("kt", "मैडम, पेपर देखिए।"), ("exam", "Deshmukh sir, hear me out."),
+                          ("toilet", "You're the teacher here.")):
+            game = Game(Script({"push": "none"}, [text]), BY_ID[key])
+            reply = play(game, "Please explain.")
+            self.assertNotEqual(game._spoken(reply), text)
+        self.assertFalse(dialogue.wrong_address(BY_ID["pm"], "Sir, can you explain?"))
+
+    def test_kt_recheck_and_role_correction_keep_the_grade(self):
+        game = Game(Script({"push": "none"}, ["Question 5 has 5 marks."]), BY_ID["kt"])
+        first = play(game, "Please check question 5.")
+        self.assertIn("देखती हूँ", game._spoken(first))
+        game.client.lines = ["Don't teach me how to grade papers."]
+        second = play(game, "You are the teacher here. I am not the teacher.")
+        self.assertIn("माफ़ करना", game._spoken(second))
+        self.assertEqual(game.offer, 34)
+        self.assertIsNone(game.over)

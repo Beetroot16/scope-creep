@@ -24,7 +24,8 @@ IN = """You translate what a player said on a practice phone call in India, from
 Translate only what is there: keep every "not", who does what, when it happens, a question as a question, rudeness as rudeness, and names. Write every number in digits. Add nothing and leave nothing out."""
 OUT = """You translate one line of a phone call into {tongue}. Write casual spoken {tongue}, the way people really talk on the phone. {how}
 Keep the meaning, the attitude, the length and the names. Keep a refusal a refusal and a yes a yes. Write every number in full, in digits: 25,000, not 25 thousand.
-{speaker} says it to {you}. {gender}"""
+Speaker: {speaker}. Listener: {you}. {gender}
+Translate from the speaker's perspective. Never add a greeting, name or title. The speaker's name is not the listener's name."""
 SHOWN = "- {tongue}_in_english_letters: the {what} again, still in {tongue}, typed in English letters only, the way people type {tongue} in a chat."
 LETTERS_ONLY = """Write this {tongue} text in English letters, the way people type {tongue} in a chat. Do not translate it. Reply with ONLY this JSON: {{"letters": "..."}}"""
 LETTERS = {"en-IN": "All of it must be in English, with no Hindi words, also none in English letters.",
@@ -115,6 +116,8 @@ class Interpreter:
 
     def _fits(self, new, text, code, offer=None):
         """Whether a translation can be spoken: in the right language, with the same numbers, and not much longer."""
+        if dialogue.wrong_address(self.game.s, new):
+            return False
         if not new or len(new) > 2.5 * len(text) + 40 or not self._same_numbers(new, text, offer):
             return False
         if offer is not None:
@@ -181,6 +184,8 @@ class Interpreter:
         def rendered(new, caption):
             # A separate transliteration must not be allowed to rewrite a term.
             shown = self._letters(caption, new, tongue)
+            if dialogue.wrong_address(game.s, shown):
+                shown = new
             if offer is not None and spoken.said(digits(new)):
                 if not self._fits(shown, text, "en-IN", offer):
                     shown = new
@@ -189,14 +194,15 @@ class Interpreter:
             return {**line, "say": new, "shown": shown}
         who, tongue = game.cast[line["who"]], language.NAMES[code]
         letters = LETTERS.get(code, f"{tongue} words in {tongue} letters; everyday English words may stay in English letters. No Hindi.")
-        system = OUT.format(tongue=tongue, how=letters, speaker=who["name"] + {"f": ", a woman,", "m": ", a man,"}.get(who.get("gender"), ""),
+        system = OUT.format(tongue=tongue, how=letters, speaker=("the teacher" if game.s["id"] in dialogue.SCHOOL else who["name"])
+                            + {"f": " (woman)", "m": " (man)"}.get(who.get("gender"), ""),
                             you=game.s.get("seen", "someone"), gender=YOU[game.player])
         if offer is not None:
             system += f" Keep amounts in digits with the unit {game.s.get('unit', '')} in English letters. This is not an agreement."
         shown = f"{tongue}_in_english_letters"
         fields = {"say": SAY} if code == "en-IN" else {"say": SAY, shown: SAY}
         system += f'\nReply with ONLY JSON:\n- say: the line in {tongue}.' + ("" if code == "en-IN" else "\n" + SHOWN.format(what="line", tongue=tongue))
-        for again in ("", "\n\n[Your last translation was in the wrong language or changed a number. Keep every number, in digits.]"):
+        for again in ("", "\n\n[Keep the same speaker and listener. Add no names or titles. Use the requested language and keep every number in digits.]"):
             try:
                 data, _ = self._ask("The line", system, text + again, fields, f"The player speaks {tongue}" + (", second try" if again else ""), draft)
             except Exception:

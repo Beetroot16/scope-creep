@@ -23,7 +23,7 @@ LINES = {
     "chai": ("दूध का भाव भी तो देखो यार।", "रोज़ की चाय यहीं से होगी क्या?", "चलो, तुम्हारे लिए {} लगा देता हूँ।"),
     "guitar": ("इस guitar पे margin वैसे ही कम है।", "आज ही लेने का इरादा है क्या?", "इसका दाम {} कर सकता हूँ।"),
     "leave": ("Release भी तो इसी हफ़्ते है यार।", "तुम्हारी जगह काम कौन संभालेगा?", "अभी {} की छुट्टी निकाल सकता हूँ।"),
-    "kt": ("मुझे तुम्हारी answer sheet देखकर ही marks देने हैं।", "किस step के marks छूटे हैं?", "अभी तुम्हारे {} बनते हैं।"),
+    "kt": ("सिर्फ़ final answer नहीं, मैं पूरा तरीका देखती हूँ।", "मैं तुम्हारा हल फिर से देखती हूँ। शुरुआत कैसे की थी?", "अभी तुम्हारे {} बनते हैं।"),
     "cafe": ("अभी सारी tables भरी हुई हैं।", "Counter पर बैठना चलेगा?", "Wait घटाकर {} कर सकता हूँ।"),
     "bank": ("Rate बदलने के लिए मुझे branch में वजह देनी होगी।", "किसी और bank का written offer है आपके पास?", "आपके लिए {} का rate लगा सकता हूँ।"),
     "salary": ("मुझे ये बढ़ोतरी finance को समझानी पड़ेगी।", "इस role के लिए आपकी सबसे बड़ी strength क्या है?", "मेरे पास {} तक की गुंजाइश है।"),
@@ -58,6 +58,11 @@ def bare_repeat(game, turn, text):
     return words == str(game.offer) or any(words == _amount(game, game.offer, lang).casefold() for lang in ("hi-IN", "en-IN"))
 
 
+def role_correction(turn):
+    return re.search(r"\b(?:you(?:['’]re| are)?|i(?:['’]m| am)? not) (?:the |my |a )?(?:teacher|examiner)\b"
+                     r"|(?:आप|तुम) (?:ही )?(?:टीचर|teacher)|मैं (?:टीचर|teacher) नहीं", turn.get("heard") or "", re.I)
+
+
 def counteroffer(game, turn, lang):
     amount = _amount(game, turn["offer"], lang)
     english = lang == "en-IN"
@@ -88,6 +93,11 @@ def counteroffer(game, turn, lang):
         return f"{reaction} {line}" if reaction and not reaction.endswith("?") else line
     if asked:
         return _unsaid(game, [f"अभी तो {amount} है।", f"{amount} से आगे मुश्किल है।", f"फिलहाल {amount}।"])
+    if name == "kt":
+        if role_correction(turn):
+            return "माफ़ करना, जाँचने का काम मेरा है। मैं तुम्हारा हल देखती हूँ।"
+        if re.search(r"recheck|check|question|सवाल|जाँच|चेक", turn.get("heard") or "", re.I):
+            return _unsaid(game, ["मैं उस सवाल का हल फिर से देखती हूँ।", "मैं देखती हूँ कि हर सही step के marks जुड़े हैं या नहीं।", objection])
     if turn.get("corrects"):
         return _unsaid(game, ["अच्छा, मैंने ग़लत समझा था।", "वो बात समझने में मुझसे चूक हुई।", objection])
     last = next((text for who, text in reversed(game.transcript) if who != "Player"), "")
