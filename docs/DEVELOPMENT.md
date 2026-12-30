@@ -128,7 +128,7 @@ A restart lets calls in progress finish, so it can take several minutes; new cal
 | `GET /health` | `ok` and the running commit |
 | `WS /call` | Send `{scenario, token, page, as, them}` plus optional `retry` or `hard` and `again`. The [opt-in playtest](HINT_STUDY.md) adds `study: "mehta-v1"` to the first Mehta call. The server loads progression and earlier promises. |
 
-After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. When help is due, the server sends `nudge` (`{text, turn}`) at the end of playback or on interruption, before `listening`. Show it on the matching player turn, keep it through `again` and clear it on `heard`. Send `hint_seen <turn>` once after the hint paints in a visible tab. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
+After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_line` at speaker boundaries and `audio_end`. Acknowledge with `played` after the last buffer ends or `audio_error` on failure. Send `interrupt` only for interruptible replies. When help is due, the server sends `nudge` (`{text, turn}`) at the end of playback or on interruption, before `listening`. Show it on the matching player turn, keep it through `again` and clear it on `heard`. Send `hint_seen <turn>` once after the hint paints in a visible tab. On `listening`, stream 30 ms frames of 16 kHz mono PCM16. Use `send` for a forced endpoint, `retry` after a recoverable failure and `hangup` to finish. Open the socket only once the page's AudioContext is running. If the browser pauses it later, send `audio_paused` at once and `audio_running` when it plays again, whoever is speaking. While paused, send neither `played` nor `audio_error`: the server waits for the pause, then allows the full playback time again, up to 60 extra seconds for each reply. Results arrive before coaching. A null note, disconnect or 25-second wait ends the writing indicator.
 
 ## What each file does
 
@@ -146,6 +146,7 @@ After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_l
 | `backend/nearby.py` | Leaves out speech much quieter than the player's: a television, the next room |
 | `backend/server.py` | HTTP API, the audio WebSocket, and saving calls |
 | `frontend/src/useCall.js` | The call in the browser: microphone, playback, messages from the server |
+| `frontend/src/sound.js` | Notices when the browser pauses the sound, and tries to resume it |
 | `frontend/src/screens/` | Home, Tutorial (the guided tour), Call with Intro (the situation floated over it before it begins), Result and About screens |
 | `frontend/src/cast.jsx` | The characters, all food: each caller's shape, colours and live face, and the moods that follow the meter |
 | `frontend/src/paint.js` | Paints the shaded bodies in the browser, so there are no image files |
@@ -159,6 +160,8 @@ After `start` the server sends `lines`, binary 24 kHz mono PCM16 chunks, `next_l
 | `frontend/src/screens/Custom.jsx` | The "Make your own call" card: describe it, pick a food |
 
 Calls are saved to `backend/private/calls` (JSON and audio), which is never committed. They are then uploaded to Supabase, with the audio compressed. With `--public` only numbers are kept (length, cost, result), no words or audio, unless you add `--save`; the page then tells players the call is recorded.
+
+Each saved call has a `connection` field, and the server prints the same as one `ended:` line: `by` (`hangup` if the player pressed it, `socket` if their connection closed, `game` for the rest), the WebSocket `close_code` (null if the connection was still open) and `close_reason` (`hangup` if they pressed it before their first turn), `pauses` and `paused_s` for the browser's sound, whether the page sent `audio_error`, and the `browser` and `os` names. Without saving (`--public`), the reason, browser and system are left out.
 
 ## Developer dashboard
 

@@ -532,3 +532,8 @@ ol, ul { list-style: none; }
   .call[data-scam] .dock[data-action] .hangup { width: 54px; padding: 0; justify-content: center; }
   .call[data-scam] .dock[data-action] .hangup b { display: none; }
 }
+/* Sound paused: the message and its button need the room, and muting means nothing until it is back. */
+.dock[data-paused] .dock-mic { display: none; }
+.dock[data-paused] .dock-status { padding-left: 12px; }
+.call[data-scam] .dock[data-paused] .hangup { width: 54px; padding: 0; justify-content: center; }
+.call[data-scam] .dock[data-paused] .hangup b { display: none; }

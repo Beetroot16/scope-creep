@@ -5,9 +5,10 @@ import { openCallSocket } from "./api.js";
 import { token } from "./auth.js";
 import { spokenTo, themOf } from "./me.js";
 import { openMic } from "./mic.js";
+import { watchSound } from "./sound.js";
 
 // Before pickup: idle, asking or blocked. Then connecting, talking, listening (your turn), sending (you pressed send), thinking, missed (your turn again).
-const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", nudge: "", problem: "", game: null, seconds: 0, muted: false };
+const QUIET = { phase: "", status: "", speaker: "", who: "", caption: "", heard: "", nudge: "", problem: "", game: null, seconds: 0, muted: false, paused: false };
 /** A call that has not begun: who is calling, and the meter and the number it opens with. */
 const quiet = scenario => ({ ...QUIET, speaker: scenario.cast[0].name, who: scenario.cast[0].id, game: { meter: scenario.meter_start, offer: scenario.open ?? null } });
 
@@ -34,6 +35,8 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     if (!c) return;
     call.current = null;
     c.live = false;
+    c.unwatch?.();
+    c.running?.();
     clearInterval(c.ticker);
     clearTimeout(c.coachTimer);
     clearTimeout(c.leaveTimer);
@@ -80,7 +83,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
 
     try {
       c.context = new AudioContext();
-      c.context.resume();
+      c.context.resume().catch(() => {});
       c.stream = await openMic();
       await c.context.audioWorklet.addModule("/mic-worklet.js");
     } catch (error) {
@@ -98,6 +101,18 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       return;
     }
     patch({ phase: "connecting", status: "Connecting" });
+
+    // The opening line needs the sound on, so do not call before it is. stop() ends the wait too.
+    const tellSound = () => { if (c.greeted && c.socket.readyState === 1) c.socket.send(c.context.state === "running" ? "audio_running" : "audio_paused"); };
+    await new Promise(resolve => {
+      c.running = resolve;
+      c.unwatch = watchSound(c.context, {
+        onChange: running => { if (running) resolve(); tellSound(); },
+        onStuck: paused => patch({ paused }),
+        patience: () => (c.socket ? 600 : 1000),
+      });
+    });
+    if (!c.live) return;
 
     // The caller's mouth and the microphone bars follow the sound itself.
     const voice = c.context.createAnalyser();
@@ -128,6 +143,7 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     // wait for the sound to stop.
     c.watch = setInterval(async () => {
       const track = c.stream.getAudioTracks()[0], now = performance.now();
+      if (c.context.state !== "running") { c.frameAt = c.mutedAt = now; return; }      // paused, not gone
       if (!track?.muted) c.mutedAt = now;
       const gone = track?.readyState !== "live" || now - c.mutedAt > 2500 || now - c.frameAt > 2500;
       if (!c.live || c.speaking || c.reopening || document.hidden || !gone || now < c.retryAt) return;
@@ -151,10 +167,13 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     socket.onopen = async () => {
       const proof = await token().catch(() => null);
       if (!proof) { why = "Sign in with Google again to play."; socket.close(); return; }
-      if (c.live && socket.readyState === 1) socket.send(JSON.stringify({
+      if (!c.live || socket.readyState !== 1) return;
+      socket.send(JSON.stringify({
         scenario: scenario.id, token: proof, page: __CODE__,
         as: spokenTo() || "n", them: themOf(scenario) || undefined, retry: options.retry, hard: options.hard, again: options.again, study: options.study,
       }));
+      c.greeted = true;
+      if (c.context.state !== "running") tellSound();
     };
     function exchange(game, lines) {
       if (c.said !== null) {
@@ -242,6 +261,8 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
       }
       if (m.t === "result" && !c.finished) {
         c.finished = c.speaking = true;
+        c.unwatch();
+        patch({ paused: false });
         clearInterval(c.ticker);
         clearInterval(c.watch);
         clearTimeout(c.leaveTimer);
@@ -277,16 +298,18 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     if (c?.began && !c.finished && c.socket?.readyState === 1) {
       if (c.leaving) return true;
       c.leaving = c.speaking = true;
+      c.unwatch();
       c.playback?.stop();
       c.playback = null;
       c.stream.getTracks().forEach(track => track.stop());
       c.socket.send("hangup");
-      setView(v => ({ ...v, phase: "leaving", status: "Hanging up", heard: "" }));
+      setView(v => ({ ...v, phase: "leaving", status: "Hanging up", heard: "", paused: false }));
       c.leaveTimer = setTimeout(() => {
         if (call.current === c && !c.finished) { stop(); handlers.current.onDropped("Could not confirm the last answer. Check My profile for the result."); }
       }, 23000);
       return true;
     }
+    c?.socket?.close(1000, "hangup");      // for the server's log: pressed, not dropped
     stop();
     return false;
   }, [stop]);
@@ -327,11 +350,14 @@ export function useCall({ onResult, onCoach, onDropped, onLeft }) {
     setView(v => ({ ...v, phase: "sending" }));
   }, []);
 
+  /** The browser paused the sound, and lets it start again only from a tap. */
+  const resume = useCallback(() => { call.current?.context?.resume().catch(() => {}); }, []);
+
   const sawHint = useCallback(turn => {
     const c = call.current;
     if (!c?.live || c.finished || c.leaving || c.speaking || c.sent || c.socket?.readyState !== 1) return;
     if (c.hints.acknowledge(turn)) c.socket.send("hint_seen " + turn);
   }, []);
 
-  return { ...view, stage, start, ready, stop, hangUp, mute, send, interrupt, retry, sawHint };
+  return { ...view, stage, start, ready, stop, hangUp, mute, send, interrupt, retry, resume, sawHint };
 }

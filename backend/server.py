@@ -102,8 +102,21 @@ FRAME_BYTES = MIC_RATE * FRAME_MS // 1000 * 2
 MIN_SPEECH_MS = 250       # ignore clicks and coughs
 MAX_TURN_S = 28           # the speech API accepts at most 30 seconds
 IDLE_LIMIT_S = 45         # end the call if nobody speaks
+ACK_S = 6                 # how long after its last sound a line may take to be acknowledged
+PAUSE_LIMIT_S = 60        # how much longer a line may take because the browser paused its sound
 PUBLIC = "--public" in sys.argv
 SAVE = not PUBLIC or "--save" in sys.argv      # keep what was said, not only numbers
+
+BROWSERS = (("Instagram", "Instagram"), ("FBA", "Facebook"), ("SamsungBrowser", "Samsung Internet"), ("Edg", "Edge"), ("OPR/", "Opera"),
+            ("Firefox/", "Firefox"), ("FxiOS", "Firefox"), ("CriOS", "Chrome"), ("Chrome/", "Chrome"), ("Safari/", "Safari"))
+SYSTEMS = (("iPhone", "iOS"), ("iPad", "iOS"), ("Android", "Android"), ("Windows", "Windows"), ("CrOS", "ChromeOS"),
+           ("Macintosh", "macOS"), ("Linux", "Linux"))      # an iPad usually says it is a Macintosh
+
+
+def device(agent):
+    """The names of the browser and the system, and nothing else a User-Agent says."""
+    return {key: next((name for mark, name in names if mark in agent), "other") for key, names in (("browser", BROWSERS), ("os", SYSTEMS))}
+
 
 def wav_bytes(pcm, rate):
     buffer = io.BytesIO()
@@ -233,6 +246,8 @@ class WebMic:
         self.acknowledged = self.interrupted = self.audio_error = False
         self.waited = None
         self.hint_turn, self.seen = None, set()
+        self.pauses, self.paused_s, self.paused_at = 0, 0, None      # paused_at: since when the browser's sound has been paused
+        self.audio_errors = 0
         threading.Thread(target=self._read, daemon=True).start()
 
     def begin_playback(self, interruptible):
@@ -244,6 +259,28 @@ class WebMic:
         if self.departure.is_set():
             self.played.set()
 
+    def sound(self, running):
+        """The browser paused its sound, or it is playing again."""
+        if running and self.paused_at is not None:
+            self.paused_s += time.monotonic() - self.paused_at
+            self.paused_at = None
+        elif not running and self.paused_at is None:
+            self.pauses += 1
+            self.paused_at = time.monotonic()
+
+    def wait_played(self, seconds):
+        """Wait for the page to say how playback went. The full time starts again when paused sound comes back, within a limit."""
+        until = time.monotonic() + seconds
+        last, pauses, paused = until + PAUSE_LIMIT_S, self.pauses, False
+        while not self.played.is_set():
+            now, was = time.monotonic(), paused
+            paused = self.paused_at is not None
+            if paused or was or self.pauses != pauses:
+                until, pauses = min(now + seconds, last), self.pauses
+            if now >= until:
+                return
+            self.played.wait(min(until - now, .2))
+
     def _read(self):
         try:
             for message in self.ws:
@@ -254,6 +291,8 @@ class WebMic:
                     self.departure.set()
                     self.frames.put(None)
                     self.played.set()
+                elif message in ("audio_paused", "audio_running"):
+                    self.sound(message == "audio_running")
                 elif not self.speaking and self.hint_turn is not None and message == f"hint_seen {self.hint_turn}":
                     self.seen.add(self.hint_turn)
                 elif message == "send" and not self.speaking:
@@ -265,6 +304,7 @@ class WebMic:
                         self.interrupted = True
                     elif message == "audio_error":
                         self.audio_error = True
+                        self.audio_errors += 1
                     elif re.fullmatch(r"played(?: [0-9]{1,6})?", message):
                         self.acknowledged = True
                         self.waited = round(int(message[7:]) / 1000, 2) if " " in message else None
@@ -298,6 +338,7 @@ class Call:
     """One player on one call."""
     study = None
     follow_up = False
+    ended_by = None      # hangup: they pressed it. socket: their connection closed. game: anything else
     TRANSLATIONS = ThreadPoolExecutor(8, thread_name_prefix="interpret")
     HINTS = ThreadPoolExecutor(MAX_LIVE, thread_name_prefix="hint")
 
@@ -459,7 +500,7 @@ class Call:
             if not mic.played.is_set():
                 self.send(t="audio_end")
             seconds = sum(map(len, audio.parts)) / 2 / VOICE_RATE
-            mic.played.wait(seconds + 6)
+            mic.wait_played(seconds + ACK_S)
             if mic.acknowledged and not partial:
                 game.credit_playback(min(seconds, time.monotonic() - began))
             captions = (partial or mic.audio_error) and not mic.departure.is_set() and "decision" in turn
@@ -571,6 +612,7 @@ class Call:
                 raise
         finally:
             timer.cancel()
+            self.ended_by = "hangup" if self.mic.left else "socket" if self.mic.closed else "game"
             transcriber.close()
             elapsed = time.monotonic() - began
             self.recording.finish(game, ended, elapsed)
@@ -605,6 +647,19 @@ class Call:
         self.recording.data.update(debrief=debrief if SAVE else None, usage=game.usage.saved())
         self.recording.sent(game)
         self.send(t="debrief", debrief=debrief)
+
+
+    def explain(self):
+        """Save and log why the call ended. Never what was said or by whom."""
+        mic, since = self.mic, self.mic.paused_at
+        paused = mic.paused_s + (time.monotonic() - since if since is not None else 0)
+        about = {"by": self.ended_by, "close_code": self.ws.close_code, "pauses": mic.pauses, "paused_s": round(paused, 1),
+                 "audio_error": bool(mic.audio_errors)}
+        if SAVE:
+            agent = " ".join(self.ws.request.headers.get_all("User-Agent"))
+            about.update(close_reason=(self.ws.close_reason or "")[:120], **device(agent))
+        self.recording.data["connection"] = about
+        print(f"    ended: {self.recording.path.stem} {json.dumps({'ended': self.recording.data['ended'], **about})}", flush=True)
 
 
 class Server:
@@ -789,7 +844,7 @@ class Server:
             return self.end(ws, "That call does not exist. Go back and pick another.")
         if not self.live.acquire(blocking=False):
             return self.end(ws, "All lines are busy. Try again in a minute.")
-        why, recording, player, slot, confirmed = "", None, None, None, False
+        why, recording, player, slot, confirmed, call = "", None, None, None, False, None
         ticket = secrets.token_urlsafe(32)
         try:
             version.still(self.code)
@@ -882,6 +937,11 @@ class Server:
                     if recording:
                         recording.data["ended"] = "startup_failed"
                 if recording:
+                    if call:
+                        try:
+                            call.explain()
+                        except Exception as error:      # the call must still be saved
+                            print(f"    no reason logged: {type(error).__name__}", flush=True)
                     recording.close()
                     threading.Thread(target=player.upload_waiting, daemon=False).start()
             finally:

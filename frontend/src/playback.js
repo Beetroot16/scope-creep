@@ -8,6 +8,7 @@ export class Playback {
     this.sources = new Set();
     this.timers = [];
     this.next = 0;
+    this.expect = this.expect.bind(this);
   }
 
   push(bytes, line) {
@@ -31,7 +32,7 @@ export class Playback {
     node.onended = () => {
       this.sources.delete(node);
       node.disconnect();
-      if (!this.sources.size && this.done) this.complete(true);
+      if (!this.sources.size && this.done) this.expect();
     };
     node.start(start);
   }
@@ -39,20 +40,30 @@ export class Playback {
   finish(done) {
     if (this.stopped || this.done) return;
     this.done = done;
-    if (!this.sources.size) return this.complete(Boolean(this.next));
-    // Suspended/interrupted contexts must never confirm inaudible opening audio.
-    this.timers.push(setTimeout(() => this.complete(false), Math.max(0, this.next - this.context.currentTime) * 1000 + 2500));
+    if (!this.next) return this.complete(false);
+    this.context.addEventListener("statechange", this.expect);
+    this.expect();
+  }
+
+  /** Give up when the rest should have been heard by now. A paused context (suspended, or interrupted on iOS) gets the time again once it runs. */
+  expect() {
+    clearTimeout(this.deadline);
+    if (this.context.state !== "running") return;
+    if (!this.sources.size) return this.complete(true);
+    this.deadline = setTimeout(() => this.complete(false), Math.max(0, this.next - this.context.currentTime) * 1000 + 2500);
   }
 
   complete(ok) {
     const done = this.done;
     this.stop();
-    done?.(ok && this.context.state === "running");
+    done?.(ok);
   }
 
   stop() {
     this.stopped = true;
     this.done = null;
+    this.context.removeEventListener("statechange", this.expect);
+    clearTimeout(this.deadline);
     for (const timer of this.timers) clearTimeout(timer);
     for (const source of this.sources) {
       source.onended = null;

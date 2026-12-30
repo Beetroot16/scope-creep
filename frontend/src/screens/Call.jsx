@@ -28,7 +28,8 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const game = call.game || { meter: scenario.meter_start, offer: scenario.open };
   const seconds = scenario.kind === "stall" ? game.elapsed || 0 : call.seconds;
   const goal = goalOf(scenario, game, seconds);
-  const action = call.phase === "retry" || (call.phase === "talking" && call.interruptible && !call.muted);
+  const paused = call.paused;      // the browser paused the sound: nothing is heard, either way, until a tap
+  const action = paused || call.phase === "retry" || (call.phase === "talking" && call.interruptible && !call.muted);
   const done = Math.max(0, Math.min(1.18, goal.done || 0));
   const who = scenario.cast.find(c => c.id === call.who) || scenario.cast.find(c => c.name === call.speaker) || scenario.cast[0];
   const two = scenario.cast.length > 1, three = scenario.cast.length > 2;
@@ -47,7 +48,7 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
   const worse = jolt && (scam ? jolt.by > 0 : jolt.by < 0);
   const kick = jolt ? (worse ? "down" : "up") + (jolt.n % 2) : undefined;     // restarts the reaction each time
 
-  const status = {
+  const status = paused ? "Sound is paused" : {
     connecting: "Connecting…",
     talking: `${who.name} is talking`,
     listening: call.muted ? "You are muted" : "Your turn. Speak.",
@@ -123,14 +124,16 @@ export default function Call({ scenario, call, onHangUp, intro = null }) {
 
       {intro && <Intro scenario={scenario} call={call} intro={intro} />}
 
-      {!before && <div className="dock" data-action={action || undefined} data-mine={mine || undefined} data-muted={call.muted || undefined}>
+      {!before && <div className="dock" data-action={action || undefined} data-paused={paused || undefined} data-mine={(mine && !paused) || undefined} data-muted={call.muted || undefined}>
         <button className="dock-mic" aria-label={call.muted ? "Unmute your microphone" : "Mute your microphone"} title={call.muted ? "Unmute" : "Mute"} onClick={() => call.mute?.()}>{call.muted ? <MicOff /> : <Mic />}</button>
         <span className="bars" aria-hidden="true">{[0.5, 0.85, 1, 0.7, 0.95, 0.6].map((k, i) => <i key={i} style={{ "--k": k }} />)}</span>
         <span className="dock-status" role="status">{status}</span>
-        {action && (call.phase === "retry"
+        {action && (paused
+          ? <button className="dock-action" onClick={call.resume}>Tap to continue</button>
+          : call.phase === "retry"
           ? <button className="dock-action" onClick={call.retry}>Retry</button>
           : <button className="dock-action" onClick={call.interrupt}>Talk now</button>)}
-        {mine && <button className="dock-send" aria-label="Done speaking, send" title="Done speaking, send" onClick={() => call.send?.()}><Send /></button>}
+        {mine && !paused && <button className="dock-send" aria-label="Done speaking, send" title="Done speaking, send" onClick={() => call.send?.()}><Send /></button>}
         <button className="hangup" aria-label="Hang up" onClick={onHangUp} disabled={call.phase === "leaving"}><PhoneDown size={26} />{scam && <b>Hang up</b>}</button>
       </div>}
     </main>

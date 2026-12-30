@@ -6,6 +6,7 @@ prepared in the background, and it is dropped if the speaker carries on.
 import json
 import os
 import queue
+import socket
 import threading
 import time
 from concurrent.futures import CancelledError, ThreadPoolExecutor
@@ -14,6 +15,7 @@ from voice import work
 from voice.endpointing import Pauses
 
 import websockets.sync.client as ws_client
+from websockets.protocol import State
 
 URL = ("wss://api.sarvam.ai/speech-to-text-realtime/ws?language_code={language}&model=saaras:v4"
        "&stream_type=fast&mode=codemix&endpointing=manual&encoding=linear16&sample_rate=16000")
@@ -23,6 +25,18 @@ RESUME_FRAMES = 4    # this much new speech in a row cancels a prepared reply
 RETRY = object()     # process the retained audio/text again, without asking the player to repeat it
 SEND = object()      # among the microphone's frames: the player pressed send, so the turn ends here
 RETRY_S = 6          # a failed request is tried again only this long after the first try
+CLOSE_S = 1          # the longest that closing a live connection may hold up a call
+
+
+class Connection(ws_client.ClientConnection):
+    def close_socket(self):
+        """Wake the reader first. On Linux, closing a socket does not wake a thread that is reading from it. One waiting for the
+        rest of a TLS record would stay there, and the library waits for that thread without a limit: in close(), send() and recv()."""
+        try:
+            socket.socket.shutdown(self.socket, socket.SHUT_RDWR)      # the TCP socket's own: TLS may be in use by the reader
+        except OSError:
+            pass
+        super().close_socket()
 
 
 class LiveTranscriber:
@@ -45,8 +59,15 @@ class LiveTranscriber:
     def _connect(self):
         self.close()
         self.ws = ws_client.connect(
-            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=3, close_timeout=.3)
+            self.url, additional_headers={"api-subscription-key": os.environ["SARVAM_API_KEY"]}, open_timeout=3, close_timeout=.3,
+            create_connection=Connection)
         self.fed = 0
+
+    def _send(self, message):
+        """A connection that is closing is not worth waiting for: use the fallback."""
+        if self.ws.state is not State.OPEN:
+            raise ConnectionError("The live connection is closing")
+        self.ws.send(message)
 
     def begin(self, frames):
         self.sent = list(frames)
@@ -62,10 +83,10 @@ class LiveTranscriber:
             self.close()
 
     def _start(self):
-        self.ws.send(json.dumps({"event": "speech_start"}))
+        self._send(json.dumps({"event": "speech_start"}))
         self.start_s = self.fed / BYTES_PER_S
         for frame in self.sent:
-            self.ws.send(frame)
+            self._send(frame)
             self.streamed += len(frame)
             self.fed += len(frame)
 
@@ -73,7 +94,7 @@ class LiveTranscriber:
         self.sent.append(frame)
         if self.ws:
             try:
-                self.ws.send(frame)
+                self._send(frame)
                 self.streamed += len(frame)
                 self.fed += len(frame)
             except Exception:
@@ -92,7 +113,7 @@ class LiveTranscriber:
         self._count()
         if ws:
             try:
-                ws.send(json.dumps({"event": "speech_end"}))
+                self._send(json.dumps({"event": "speech_end"}))
             except Exception:
                 self.close()
                 ws = None
@@ -125,12 +146,19 @@ class LiveTranscriber:
         return twice(lambda: self.fallback(audio))
 
     def close(self):
-        if self.ws:
+        ws, self.ws = self.ws, None
+        if not ws:
+            return
+
+        def job():
             try:
-                self.ws.close()
+                ws.close()
             except Exception:
                 pass
-        self.ws = None
+
+        closing = threading.Thread(target=job, daemon=True)
+        closing.start()
+        closing.join(CLOSE_S)
 
 
 class TwoEars:
